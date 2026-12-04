@@ -1,0 +1,80 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Schedule.Web.Data;
+using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
+
+namespace Schedule.Web.Controllers;
+
+public record MonthRow(Employee Employee, Dictionary<DateOnly, Attendance> Days);
+public record MonthGroup(string Title, List<MonthRow> Rows);
+
+public class MonthViewModel
+{
+    public DateOnly First { get; init; }
+    public DateOnly Last { get; init; }
+    public DateOnly Today { get; init; }
+    public List<MonthGroup> Groups { get; init; } = [];
+    public Dictionary<string, AttendanceType> Types { get; init; } = [];
+    public Dictionary<string, ShiftType> Shifts { get; init; } = [];
+    /// <summary>每天輪休的班組（像紙本班表的「班別」列）。</summary>
+    public Dictionary<DateOnly, string> RestingCrews { get; init; } = [];
+    public SetupStatus Setup { get; init; } = new(true, 0, false);
+    public IEnumerable<DateOnly> Dates
+    {
+        get { for (var d = First; d <= Last; d = d.AddDays(1)) yield return d; }
+    }
+}
+
+/// <summary>月班表：每人一列、每天一格。不用登入。</summary>
+public class ScheduleController(AppDbContext db, TimeProvider clock) : Controller
+{
+    public async Task<IActionResult> Index(int? year, int? month)
+    {
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var first = new DateOnly(year ?? today.Year, month ?? today.Month, 1);
+        var last = first.AddMonths(1).AddDays(-1);
+
+        var attendances = await db.Attendances
+            .Where(a => a.WorkDate >= first && a.WorkDate <= last)
+            .Include(a => a.Employee)
+            .ToListAsync();
+        var crews = await db.Crews.Include(c => c.Segments).Where(c => c.IsActive).OrderBy(c => c.Code).ToListAsync();
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+
+        // 分組：依這個人當月第一筆出勤的「班組＋班別時段」（X 日、X 夜…）
+        var groups = attendances
+            .GroupBy(a => a.EmpNo)
+            .Select(g =>
+            {
+                var days = g.ToDictionary(a => a.WorkDate);
+                var firstWork = g.OrderBy(a => a.WorkDate).FirstOrDefault(a => a.ShiftCode != null);
+                var key = (Crew: g.OrderBy(a => a.WorkDate).First().CrewCode, Shift: firstWork?.ShiftCode ?? "");
+                return (Key: key, Row: new MonthRow(g.First().Employee!, days));
+            })
+            .GroupBy(x => x.Key)
+            .OrderBy(g => g.Key.Crew).ThenBy(g => g.Key.Shift)
+            .Select(g => new MonthGroup(
+                $"{g.Key.Crew} 班　{(shifts.TryGetValue(g.Key.Shift, out var s) ? s.Name : "")}",
+                g.Select(x => x.Row).OrderBy(r => r.Employee.EmpNo).ToList()))
+            .ToList();
+
+        var resting = new Dictionary<DateOnly, string>();
+        for (var d = first; d <= last; d = d.AddDays(1))
+        {
+            var day = d;
+            resting[d] = string.Concat(crews
+                .Where(c => c.Segments.Count > 0 && c.RuleType == Codes.RuleType.Cycle)
+                .Where(c => RotationCalculator.Resolve(c, day) == DayKind.Off)
+                .Select(c => c.Code));
+        }
+
+        return View(new MonthViewModel
+        {
+            First = first, Last = last, Today = today, Groups = groups,
+            Types = await db.AttendanceTypes.ToDictionaryAsync(t => t.Code),
+            Shifts = shifts, RestingCrews = resting,
+            Setup = await SetupStatus.LoadAsync(db)
+        });
+    }
+}

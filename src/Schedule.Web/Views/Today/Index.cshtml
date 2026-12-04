@@ -1,0 +1,65 @@
+@model Schedule.Web.Controllers.TodayViewModel
+@{
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+    ViewData["Title"] = Model.Date == Model.Today ? "今日" : $"{Model.Date:M/d}";
+    var total = Model.Working.Sum(g => g.People.Count);
+}
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="前一天">‹</a>
+    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）</h1>
+    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="後一天">›</a>
+    @if (Model.Date != Model.Today)
+    {
+        <a asp-action="Index" class="btn btn-link btn-sm">回到今天</a>
+    }
+    <form method="get" class="ms-auto d-flex gap-2">
+        <input type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control form-control-sm" aria-label="選擇日期" />
+        <button class="btn btn-outline-secondary btn-sm">查看</button>
+    </form>
+</div>
+
+@if (!Model.Setup.IsComplete)
+{
+    <partial name="_GettingStarted" model="Model.Setup" />
+}
+else if (Model.Working.Count == 0 && Model.NotWorking.Count == 0)
+{
+    <div class="alert alert-info d-flex align-items-center gap-3">
+        <span>這一天還沒有班表。</span>
+        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a>
+    </div>
+}
+else
+{
+    <p class="text-muted">上班 @total 人</p>
+    @foreach (var g in Model.Working)
+    {
+        <section class="today-group">
+            <h2>@g.Title <span class="text-muted fw-normal ms-2">@g.Time</span><span class="badge text-bg-secondary ms-2">@g.People.Count 人</span></h2>
+            <div class="people">
+                @foreach (var a in g.People)
+                {
+                    <span class="person">@a.Employee!.Name <small class="text-muted">@a.EmpNo</small></span>
+                }
+            </div>
+        </section>
+    }
+    @if (Model.NotWorking.Count > 0)
+    {
+        <h2 class="h6 text-muted mt-4">沒有上班</h2>
+        @foreach (var g in Model.NotWorking)
+        {
+            <section class="today-group">
+                <h2>@g.Title<span class="badge text-bg-secondary ms-2">@g.People.Count 人</span></h2>
+                <div class="people">
+                    @foreach (var a in g.People)
+                    {
+                        <span class="person">@a.Employee!.Name <small class="text-muted">@a.CrewCode 班</small></span>
+                    }
+                </div>
+            </section>
+        }
+    }
+    <p class="small text-muted">每個人今天做什麼工作，會在「工作分配」完成後顯示在這裡。</p>
+}

@@ -1,0 +1,25 @@
+@model Schedule.Web.Controllers.SetupInput
+@{ ViewData["Title"] = "建立管理員"; }
+
+<div class="row justify-content-center mt-5">
+    <div class="col-sm-8 col-md-5 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-2">建立第一組管理員</h1>
+                <p class="text-muted small mb-4">系統裡還沒有任何帳號。這個畫面只會在第一次使用時出現。</p>
+                <form asp-action="Setup" method="post">
+                    @foreach (var f in new[] { "Username", "DisplayName", "Password", "ConfirmPassword" })
+                    {
+                        var auto = f switch { "Username" => "username", "DisplayName" => "name", _ => "new-password" };
+                        <div class="mb-3">
+                            @Html.Label(f, null, new { @class = "form-label" })
+                            @Html.Editor(f, new { htmlAttributes = new { @class = "form-control", autocomplete = auto } })
+                            @Html.ValidationMessage(f, null, new { @class = "text-danger small" })
+                        </div>
+                    }
+                    <button type="submit" class="btn btn-primary w-100 mt-2">建立並登入</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,315 @@
+# 排班系統
+
+ASP.NET Core MVC（.NET 10）＋ EF Core ＋ PostgreSQL。
+規格、關聯圖、架構圖放在專案外的 `參考資料` 資料夾（含真實姓名，不進 Git）。
+每一份程式碼的詳細說明見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 專案結構
+
+```
+Schedule.slnx
+├ src/Schedule.Web            主程式
+│  ├ Data/Entities            20 張資料表的類別
+│  ├ Data/AppDbContext.cs     資料表設定（主鍵、外鍵、檢查條件、索引）
+│  ├ Data/SeedData.cs         初始資料（只有通用的出勤狀態、假別）
+│  ├ Data/Migrations          資料庫結構版本
+│  ├ Services                 排班推算、產生班表
+│  ├ Controllers / Views      一般畫面（不用登入）
+│  └ Areas/Admin              管理模式（需要登入）
+├ tests/Schedule.Tests        xUnit 測試（排班推算，用虛構的班組）
+└ docs/setup-db.sql           建立資料庫與帳號
+```
+
+## 開發環境第一次設定
+
+> 下面每個指令框都是**一整行**，在 PowerShell 裡從哪個資料夾執行都可以，複製貼上按 Enter 即可，不用改任何字。
+> 密碼一律由畫面詢問時輸入（畫面不顯示），**不要把密碼打進指令或這份文件**。
+>
+> 專案放在 `D:\claude\Schedule\APP`。放在別的位置時，把指令裡的 `D:\claude\Schedule\APP` 換成實際路徑。
+>
+> 畫面出現 `>>` 代表 PowerShell 以為指令沒打完：按 **Ctrl+C** 取消後重新貼一次。
+
+整體流程：
+
+| 步驟 | 做什麼 | 做幾次 |
+|---|---|---|
+| 1 | 安裝資料庫軟體 PostgreSQL，並鎖成只有本機能連 | 每台電腦一次 |
+| 2 | 在 PostgreSQL 裡建立空的 `schedule` 資料庫和兩個帳號 | 每台電腦一次 |
+| 3 | 告訴程式 `schedule_app` 的密碼 | 每台電腦一次（改密碼時再做） |
+| 4 | 在 `schedule` 資料庫裡建立 20 張資料表和初始資料 | 第一次，以及之後資料表結構有變動時 |
+| 5 | 啟動網站 | 每次要用時 |
+
+### 1. 安裝 PostgreSQL 17
+
+**這一步在做什麼**：PostgreSQL 是存放所有班表資料的資料庫軟體。開發機和正式伺服器要用同一個大版本（這裡用 17），避免開發機能用、伺服器不能用的情況。
+
+到 <https://www.postgresql.org/download/windows/> 下載 EDB 的 17.x 安裝程式，安裝過程：
+
+| 畫面 | 選擇 | 原因 |
+|---|---|---|
+| Select Components | 勾 PostgreSQL Server、Command Line Tools（pgAdmin 可選） | Server 是資料庫本體；Command Line Tools 含步驟 2 要用的 `psql`；pgAdmin 是看資料的視窗工具 |
+| Password | 設定 **postgres** 的密碼，自己記住 | postgres 是整套資料庫的超級管理員，只在步驟 2 用一次 |
+| Port | 保留 5432 | 程式預設連 5432；這只是本機內部的門牌號碼，下面會鎖成外部連不到 |
+| Locale | 選 **C** | 排序規則固定，開發機與伺服器結果一致 |
+| 結束時的 Stack Builder | 按 Cancel | 下載額外套件的工具，用不到 |
+
+裝完後，讓開發機的資料庫**只有本機連得到**（內網、ZeroTier、外部都連不到）。
+
+**為什麼**：安裝程式預設可能接受所有網路卡的連線；開發機只有自己的程式要連，不需要對外開放。
+
+1. 用系統管理員身分編輯 `C:\Program Files\PostgreSQL\17\data\postgresql.conf`，改成 `listen_addresses = 'localhost'`（行首若有 `#` 一併刪除）。
+   這行決定 PostgreSQL 在哪些網路介面上接受連線；`localhost` 表示只接受本機。
+2. 檢查同資料夾的 `pg_hba.conf`，`host` 開頭的規則只留 `127.0.0.1/32` 和 `::1/128`。
+   這個檔案決定「哪些 IP 可以用哪個帳號登入」；這兩個位址都代表本機。
+3. 用**系統管理員身分**開 PowerShell，重啟服務，讓上面的修改生效：
+
+```powershell
+Restart-Service postgresql-x64-17
+```
+
+| 參數 | 意思 |
+|---|---|
+| `Restart-Service` | PowerShell 指令：停止再啟動一個 Windows 服務 |
+| `postgresql-x64-17` | PostgreSQL 17 安裝後建立的服務名稱（可在「服務」管理員看到） |
+
+4. 確認只聽本機。結果只能看到 `127.0.0.1`、`::1`；看到 `0.0.0.0` 或 `::` 表示第 1 點沒改成功：
+
+```powershell
+Get-NetTCPConnection -LocalPort 5432 -State Listen | Format-Table LocalAddress,LocalPort
+```
+
+| 參數 | 意思 |
+|---|---|
+| `Get-NetTCPConnection` | 列出這台電腦的網路連線與等待連線的連接埠 |
+| `-LocalPort 5432` | 只看本機 5432 這個連接埠 |
+| `-State Listen` | 只看「正在等別人連進來」的狀態 |
+| `\|` | 把前面的結果交給後面的指令 |
+| `Format-Table LocalAddress,LocalPort` | 用表格只顯示「在哪個位址等」和「哪個連接埠」兩欄 |
+
+5. 確認防火牆沒有開放 PostgreSQL。要沒有任何結果；有的話到「Windows Defender 防火牆 → 進階設定 → 輸入規則」停用該規則：
+
+```powershell
+Get-NetFirewallRule -Direction Inbound -Enabled True | Where-Object { $_.DisplayName -like "*Postgre*" }
+```
+
+| 參數 | 意思 |
+|---|---|
+| `Get-NetFirewallRule` | 列出 Windows 防火牆規則 |
+| `-Direction Inbound` | 只看「輸入」規則（別人連進來） |
+| `-Enabled True` | 只看目前啟用中的規則 |
+| `Where-Object { ... }` | 篩選：只留下符合大括號條件的 |
+| `$_.DisplayName -like "*Postgre*"` | 條件：規則名稱含有 Postgre（`*` 代表任意文字） |
+
+### 2. 建立資料庫與帳號
+
+**這一步在做什麼**：用超級管理員 postgres 登入，執行 `docs\setup-db.sql`，內容是：
+
+1. 建立兩個帳號 `schedule_app`、`schedule_readonly`
+2. 建立空的資料庫 `schedule`（UTF8 編碼，擁有者是 `schedule_app`，所以程式能在裡面建資料表）
+3. 讓 `schedule_readonly` 只能查詢，包括之後才建立的資料表
+
+此時資料庫還是空的，資料表在步驟 4 才建立。
+
+```powershell
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -f "D:\claude\Schedule\APP\docs\setup-db.sql"
+```
+
+| 參數 | 意思 |
+|---|---|
+| `&` | PowerShell 執行「用引號包住的程式路徑」時要加在前面 |
+| `"C:\...\psql.exe"` | PostgreSQL 的命令列工具，用來連資料庫、執行 SQL |
+| `-U postgres` | 用哪個帳號登入（U = User），這裡用超級管理員 postgres |
+| `-f "...\setup-db.sql"` | 執行這個檔案裡的 SQL（f = file），執行完就結束 |
+| （沒寫的） | 主機預設 localhost、連接埠預設 5432、資料庫預設 postgres |
+
+會依序詢問三個密碼（輸入時畫面不顯示，打完按 Enter，不要留空）：
+
+| 順序 | 提示 | 輸入 |
+|---|---|---|
+| 1 | `使用者 postgres 的密碼` | 安裝時設定的 postgres 密碼 |
+| 2 | `Password for schedule_app` | **新設**：排班系統程式連線用（讀寫）。步驟 3 要再輸入一次同一個 |
+| 3 | `Password for schedule_readonly` | **新設**：給人查資料用（唯讀），與上一個不同 |
+
+三個帳號的用途：
+
+| 帳號 | 用途 |
+|---|---|
+| `postgres` | 整套 PostgreSQL 的超級管理員，只在這一步用 |
+| `schedule_app` | 排班系統程式用，只能存取 `schedule` 資料庫 |
+| `schedule_readonly` | 用 pgAdmin、Excel 等工具查資料，只能看不能改 |
+
+**成功**：看到 `CREATE ROLE`、`CREATE DATABASE`、`GRANT`，且沒有 `ERROR`。
+**注意**：只能跑一次；重跑會出現「role already exists」，表示之前已經建好了，不用再跑。
+
+### 3. 把 schedule_app 的密碼告訴程式
+
+**這一步在做什麼**：步驟 2 在 PostgreSQL 那邊設了 schedule_app 的密碼（裝鎖），這一步把**同一個密碼**交給程式（給鑰匙），程式連資料庫時才開得了鎖。
+
+密碼不寫在專案檔案裡（會進 Git），而是存在 Windows 使用者資料夾的 User Secrets：
+`%APPDATA%\Microsoft\UserSecrets\e591775c-537c-4111-85a9-6851956c5542\secrets.json`
+（專案資料夾外、不會進 Git、只在這台電腦、沒有加密）。程式啟動時會自動讀取。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "D:\claude\Schedule\APP\docs\set-db-password.ps1"
+```
+
+| 參數 | 意思 |
+|---|---|
+| `powershell` | 開一個新的 PowerShell 來執行腳本 |
+| `-ExecutionPolicy Bypass` | Windows 預設禁止執行 `.ps1` 腳本檔；這個參數只對這一次執行放行，不會改電腦的設定 |
+| `-File "...\set-db-password.ps1"` | 要執行的腳本檔 |
+
+腳本裡做的事：詢問密碼（`Read-Host -AsSecureString`，輸入不顯示）→ 執行
+`dotnet user-secrets set "Database:Password" <密碼> --project src\Schedule.Web`：
+
+| 參數 | 意思 |
+|---|---|
+| `dotnet user-secrets set` | 在 User Secrets 存一個設定值 |
+| `Database:Password` | 設定的名稱；程式（`Program.cs`）用這個名稱讀取資料庫密碼 |
+| `--project src\Schedule.Web` | 存給哪個專案；依專案裡的 UserSecretsId 決定存到哪個資料夾 |
+
+畫面出現「schedule_app 的密碼」時輸入，按 Enter。
+**成功**：看到 `完成：已儲存。`
+之後改了 schedule_app 的密碼，再跑一次這行即可。
+
+這個步驟只在開發機做；正式伺服器改用環境變數，見下方「正式伺服器」。
+
+### 4. 建立資料表
+
+**這一步在做什麼**：在步驟 2 建好的空資料庫 `schedule` 裡，依照程式裡的資料表定義（`src\Schedule.Web\Data\Migrations`）建立資料表。指令有三段，用 `;` 串成一行：
+
+| 指令 | 作用 |
+|---|---|
+| `cd "D:\claude\Schedule\APP"` | 切到專案資料夾，後面兩段要在這裡執行 |
+| `dotnet tool restore` | 安裝專案指定版本的 `dotnet-ef` 工具（版本記在 `dotnet-tools.json`），已經裝過會直接略過 |
+| `dotnet ef database update --project src\Schedule.Web` | 編譯程式 → 用 schedule_app 帳號連到資料庫 → 執行還沒做過的 Migration |
+| `;` | 分隔多個指令，依序執行 |
+
+`dotnet ef database update` 的參數：
+
+| 參數 | 意思 |
+|---|---|
+| `dotnet ef` | Entity Framework 工具：管理資料表結構 |
+| `database update` | 把資料庫更新到程式裡最新的 Migration |
+| `--project src\Schedule.Web` | 資料表定義和 Migration 在哪個專案；連線字串也從這個專案的設定（`appsettings.json` + User Secrets）讀 |
+
+Migration 執行的內容：
+
+- 建立 20 張資料表（人員、班組、班別、出勤、加班、請假、工作安排…）與主鍵、外鍵、檢查條件、索引
+- 開啟 `btree_gist` 擴充功能，用來防止同一人的班組期間重疊
+- 寫入初始資料：出勤狀態（上班、輪休、國定假日、加班、請假）、假別（請假）。班別、班組、工作項目不在這裡，見步驟 4-1
+- 在 `__EFMigrationsHistory` 資料表記錄做過哪些 Migration，所以重跑不會重複建立
+
+```powershell
+cd "D:\claude\Schedule\APP"; dotnet tool restore; dotnet ef database update --project src\Schedule.Web
+```
+
+**成功**：最後一行是 `Done.`
+第一次執行時前面會出現一段 `fail: ... SELECT ... FROM "__EFMigrationsHistory"`，是正常的：EF 先查紀錄表，第一次還不存在，接著就會建立。
+**之後**：拉到新版程式、資料表結構有改時，再跑一次同一行，只會套用新的部分，資料不會被清掉。
+
+常見錯誤：
+
+| 訊息 | 原因 | 處理 |
+|---|---|---|
+| `Build failed`，訊息有 `being used by another process` | Visual Studio 或其他視窗正在執行這個網站，檔案被鎖住 | 停止 Visual Studio 的執行（Shift+F5）或關掉執行網站的視窗，再跑一次。還是一樣：開「工作管理員 → 詳細資料」，結束 `Schedule.Web.exe` |
+| `password authentication failed for user "schedule_app"` | 步驟 3 存的密碼和步驟 2 設的不同 | 重做步驟 3 |
+| `Failed to connect to 127.0.0.1:5432` | PostgreSQL 服務沒有啟動 | 用系統管理員身分執行 `Start-Service postgresql-x64-17` |
+
+### 4-1. 放入自己單位的班別、班組、工作項目
+
+**這一步在做什麼**：步驟 4 只建立了通用的出勤狀態。班別時段（幾點到幾點）、班組和輪班規則、工作項目是各單位自己的資料，**不寫在程式碼裡、也不進 Git**，要另外放進資料庫。
+
+- **之後**：在「設定」畫面新增即可（開發中）。
+- **現在**：把這些值寫成本機的 SQL 檔 `docs\company-seed.local.sql`，用 schedule_app 帳號執行。這個檔名結尾是 `.local.sql`，`.gitignore` 會排除它，不會被提交。檔案裡已經寫好用法；已經有的資料不會重複新增。
+
+```powershell
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U schedule_app -d schedule -f "D:\claude\Schedule\APP\docs\company-seed.local.sql"
+```
+
+| 參數 | 意思 |
+|---|---|
+| `-U schedule_app` | 用系統帳號登入（會問 schedule_app 的密碼） |
+| `-d schedule` | 連到 schedule 資料庫 |
+| `-f "...\company-seed.local.sql"` | 執行這個檔案 |
+
+**成功**：看到 `INSERT 0 2`、`INSERT 0 3` 這類訊息，最後是 `COMMIT`。數字是這次新增的筆數，已經有的會顯示 0。
+
+### 5. 執行
+
+**這一步在做什麼**：編譯並啟動網站。網站啟動後會連到資料庫，用瀏覽器就能操作。
+
+```powershell
+dotnet run --project "D:\claude\Schedule\APP\src\Schedule.Web" --launch-profile http
+```
+
+| 參數 | 意思 |
+|---|---|
+| `dotnet run` | 編譯並執行程式 |
+| `--project "...\Schedule.Web"` | 要執行哪個專案 |
+| `--launch-profile http` | 使用 `Properties\launchSettings.json` 裡名為 http 的設定：網址 `http://localhost:5068`、開發模式 |
+
+看到 `Now listening on: http://localhost:5068` 就可以用瀏覽器開 <http://localhost:5068>。
+這個視窗要保持開著，網站才會繼續執行；按 Ctrl+C 停止。也可以改用 Visual Studio 開 `Schedule.slnx` 按 F5 執行，效果相同。
+
+第一次點「管理登入」會要求建立管理員帳號。
+
+## 正式伺服器
+
+步驟 1、2、4-1 的做法相同（同一份 `setup-db.sql`；本機 SQL 檔另外帶過去），差別如下，細節寫在部署手冊：
+
+| 項目 | 開發機 | 正式伺服器 |
+|---|---|---|
+| `listen_addresses` | `'localhost'` | 伺服器內網 IP 或 `'*'` |
+| `pg_hba.conf` | 只有 `127.0.0.1/32`、`::1/128` | 加一行 `host schedule all <內網網段> scram-sha-256`，只開放給內網 |
+| 防火牆 5432 | 不開 | 只允許內網網段 |
+| 程式的資料庫密碼 | User Secrets | 環境變數 `Database__Password` |
+| 需要安裝的 .NET | SDK 10（開發、編譯用） | 不用 SDK：在開發機 `dotnet publish` 打包，複製到伺服器；伺服器只需 ASP.NET Core Runtime 10，或打包成自帶 runtime（self-contained）就什麼都不用裝 |
+| 建立資料表 | `dotnet ef database update` | 開發機產生 SQL 檔（`dotnet ef migrations script --idempotent`），在伺服器用 psql 執行 |
+| 執行方式 | `dotnet run` | 打包後的程式以 Windows 服務或 IIS 執行 |
+| 使用者 | 本機瀏覽器 | 內網任何電腦用瀏覽器開 `http://伺服器:連接埠`，不用安裝任何東西 |
+
+密碼都要設強密碼：伺服器上整個內網都連得到 5432。
+
+## 使用流程
+
+上方功能列：
+
+| 功能 | 內容 | 需要登入 |
+|---|---|---|
+| 班表 | 月班表（每人每天）、產生班表 | 產生班表要 |
+| 今日（首頁） | 某一天誰上什麼班、誰休息請假 | 不用 |
+| 工作分配 | 派產線、機台、工作給當天上班的人（開發中） | 要 |
+| 加班請假 | 登記與查詢（開發中） | 要 |
+| 統計 | 每月加班時數、46 小時提醒（開發中） | 不用 |
+| 設定 | 人員；班組、班別、假日、產線機台、工作項目、帳號（開發中） | 要 |
+
+第一次使用，班表和今日頁會顯示步驟引導：
+
+1. 建立管理員帳號
+2. 設定 → 人員：新增人員，同時指定班組、班別時段、開始日（班組、班別要先依步驟 4-1 放好）
+3. 班表 → 產生班表：選月份，一次產生兩個月
+
+功能列的項目統一定義在 `src/Schedule.Web/Navigation/NavMenu.cs`。
+
+## 測試
+
+```powershell
+dotnet test
+```
+
+## 設定與密碼
+
+| 設定 | 開發環境 | 正式環境 |
+|---|---|---|
+| 連線字串（不含密碼） | `appsettings.json` 的 `ConnectionStrings:Default` | 同左，或環境變數 `ConnectionStrings__Default` |
+| 資料庫密碼 | User Secrets `Database:Password` | 環境變數 `Database__Password` |
+
+## 修改資料表結構
+
+```powershell
+dotnet ef migrations add <名稱> --project src\Schedule.Web -o Data/Migrations
+dotnet ef database update --project src\Schedule.Web
+```
+
+Migration 檔案要一起提交到 Git。

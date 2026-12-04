@@ -1,0 +1,73 @@
+namespace Schedule.Web.Navigation;
+
+/// <summary>上方功能列的一個子項目。Area 為 "" 表示一般畫面。</summary>
+public record NavItem(string Title, string Area, string Controller, string Action = "Index", bool NeedsLogin = false);
+
+/// <summary>上方功能列的一個主功能；Items 超過一個時，下方會多一排子選單。</summary>
+public record NavSection(string Title, NavItem[] Items)
+{
+    public NavItem Default => Items[0];
+    public bool NeedsLogin => Items.All(i => i.NeedsLogin);
+}
+
+/// <summary>
+/// 功能列的唯一定義。新增功能時只改這裡，版面會自動長出選單。
+/// </summary>
+public static class NavMenu
+{
+    public static readonly NavSection[] Sections =
+    [
+        new("班表",
+        [
+            new("月班表", "", "Schedule"),
+            new("產生班表", "Admin", "Generate", NeedsLogin: true),
+        ]),
+        new("今日",
+        [
+            new("今日", "", "Today"),
+        ]),
+        new("工作分配",
+        [
+            new("工作分配", "", "Tasks", NeedsLogin: true),
+        ]),
+        new("加班請假",
+        [
+            new("加班請假", "", "Absence", NeedsLogin: true),
+        ]),
+        new("統計",
+        [
+            new("統計", "", "Stats"),
+        ]),
+        new("設定",
+        [
+            new("人員", "Admin", "Employees", NeedsLogin: true),
+            new("班組與輪班", "Admin", "Settings", "Crews", NeedsLogin: true),
+            new("班別時段", "Admin", "Settings", "Shifts", NeedsLogin: true),
+            new("國定假日", "Admin", "Settings", "Holidays", NeedsLogin: true),
+            new("產線與機台", "Admin", "Settings", "Lines", NeedsLogin: true),
+            new("工作項目", "Admin", "Settings", "TaskItems", NeedsLogin: true),
+            new("管理員帳號", "Admin", "Settings", "Users", NeedsLogin: true),
+        ]),
+    ];
+
+    /// <summary>目前畫面屬於哪個主功能、哪個子項目。</summary>
+    public static (NavSection? Section, NavItem? Item) Find(string? area, string? controller, string? action)
+    {
+        area ??= "";
+        foreach (var s in Sections)
+        {
+            // 先找 controller + action 都相同的，再找只有 controller 相同的（例如人員的新增、編輯頁）
+            var exact = s.Items.FirstOrDefault(i => Same(i.Area, area) && Same(i.Controller, controller) && Same(i.Action, action));
+            if (exact is not null) return (s, exact);
+        }
+        foreach (var s in Sections)
+        {
+            var byController = s.Items.FirstOrDefault(i => Same(i.Area, area) && Same(i.Controller, controller)
+                && s.Items.Count(x => Same(x.Controller, controller)) == 1);
+            if (byController is not null) return (s, byController);
+        }
+        return (null, null);
+    }
+
+    private static bool Same(string a, string? b) => string.Equals(a, b ?? "", StringComparison.OrdinalIgnoreCase);
+}

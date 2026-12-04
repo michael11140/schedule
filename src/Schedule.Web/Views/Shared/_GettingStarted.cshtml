@@ -1,0 +1,35 @@
+@model Schedule.Web.Services.SetupStatus
+@{
+    // 每一步：是否完成、說明、按鈕
+    var steps = new (bool Done, string Title, string Desc, string Button, string Area, string Controller)[]
+    {
+        (Model.HasAdmin, "建立管理員帳號", "第一次使用要先建立一組管理員，之後新增人員、產生班表都要登入。", "建立管理員", "", "Account"),
+        (Model.Employees > 0, "新增人員", "輸入員工編號、姓名，並指定班組、班別時段、從哪天開始。", "前往人員", "Admin", "Employees"),
+        (Model.HasSchedule, "產生班表", "選月份，系統依各班組的輪班規則一次排好兩個月。", "前往產生班表", "Admin", "Generate"),
+    };
+    var next = Array.FindIndex(steps, s => !s.Done);
+}
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">開始使用：還差幾個步驟</h2>
+        <p class="text-muted small mb-2">完成後這裡就會顯示班表。</p>
+        <ol class="steps">
+            @for (var i = 0; i < steps.Length; i++)
+            {
+                var s = steps[i];
+                <li class="@(s.Done ? "done" : i == next ? "next" : "")">
+                    <div class="desc">
+                        <strong>@s.Title</strong>
+                        @if (s.Done) { <span class="text-success small ms-1">已完成</span> }
+                        <div class="small text-muted">@s.Desc</div>
+                    </div>
+                    @if (i == next)
+                    {
+                        <a class="btn btn-primary btn-sm" asp-area="@s.Area" asp-controller="@s.Controller"
+                           asp-action="@(s.Controller == "Account" ? "Setup" : "Index")">@s.Button</a>
+                    }
+                </li>
+            }
+        </ol>
+    </div>
+</div>

@@ -1,0 +1,251 @@
+using Microsoft.EntityFrameworkCore;
+using Schedule.Web.Data.Entities;
+
+namespace Schedule.Web.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<ShiftType> ShiftTypes => Set<ShiftType>();
+    public DbSet<Crew> Crews => Set<Crew>();
+    public DbSet<CrewSegment> CrewSegments => Set<CrewSegment>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<EmployeeCrew> EmployeeCrews => Set<EmployeeCrew>();
+    public DbSet<AttendanceType> AttendanceTypes => Set<AttendanceType>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<TaskCategory> TaskCategories => Set<TaskCategory>();
+    public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+    public DbSet<TaskItemEquipType> TaskItemEquipTypes => Set<TaskItemEquipType>();
+    public DbSet<Line> Lines => Set<Line>();
+    public DbSet<Equipment> Equipments => Set<Equipment>();
+    public DbSet<Attendance> Attendances => Set<Attendance>();
+    public DbSet<Overtime> Overtimes => Set<Overtime>();
+    public DbSet<Leave> Leaves => Set<Leave>();
+    public DbSet<WorkTask> Tasks => Set<WorkTask>();
+    public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
+    public DbSet<DailyNote> DailyNotes => Set<DailyNote>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // btree_gist：讓 employee_crews 可以用排除條件保證期間不重疊（見 migration）。
+        b.HasPostgresExtension("btree_gist");
+
+        b.Entity<User>(e =>
+        {
+            e.HasKey(x => x.Username);
+            e.Property(x => x.Username).HasMaxLength(30);
+            e.Property(x => x.PasswordHash).HasMaxLength(200);
+            e.Property(x => x.DisplayName).HasMaxLength(50);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<ShiftType>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.MonthlyOtCap).HasPrecision(5, 1).HasDefaultValue(46m);
+            e.Property(x => x.Color).HasMaxLength(7);
+            e.ToTable(t => t.HasCheckConstraint("ck_shift_color", "color ~ '^#[0-9A-Fa-f]{6}$'"));
+        });
+
+        b.Entity<Crew>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.RuleType).HasMaxLength(10);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_rule_type",
+                    "rule_type IN ('WEEKLY','CYCLE') AND (rule_type = 'WEEKLY' OR follows_holidays = false)");
+                t.HasCheckConstraint("ck_crew_anchor", "rule_type <> 'CYCLE' OR anchor_date IS NOT NULL");
+            });
+        });
+
+        b.Entity<CrewSegment>(e =>
+        {
+            e.HasKey(x => new { x.CrewCode, x.Seq });
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.HasOne(x => x.Crew).WithMany(c => c.Segments).HasForeignKey(x => x.CrewCode)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t => t.HasCheckConstraint("ck_segment", "kind IN ('WORK','OFF') AND days > 0"));
+        });
+
+        b.Entity<Holiday>(e =>
+        {
+            e.HasKey(x => x.HolidayDate);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.ToTable(t => t.HasCheckConstraint("ck_holiday_kind", "kind IN ('HOLIDAY','MAKEUP')"));
+        });
+
+        b.Entity<Employee>(e =>
+        {
+            e.HasKey(x => x.EmpNo);
+            e.Property(x => x.EmpNo).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.EmpType).HasMaxLength(10);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.ToTable(t => t.HasCheckConstraint("ck_emp_type", "emp_type IN ('DL','IDL','A-TEAM')"));
+        });
+
+        b.Entity<EmployeeCrew>(e =>
+        {
+            e.HasKey(x => new { x.EmpNo, x.StartDate });
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Employee).WithMany(p => p.CrewPeriods).HasForeignKey(x => x.EmpNo);
+            e.HasOne(x => x.Crew).WithMany().HasForeignKey(x => x.CrewCode);
+            e.HasOne(x => x.Shift).WithMany().HasForeignKey(x => x.ShiftCode);
+            e.HasIndex(x => new { x.CrewCode, x.StartDate }).HasDatabaseName("ix_ec_crew");
+            e.ToTable(t => t.HasCheckConstraint("ck_ec_dates", "end_date IS NULL OR end_date >= start_date"));
+        });
+
+        b.Entity<AttendanceType>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.Color).HasMaxLength(7);
+        });
+
+        b.Entity<LeaveType>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.Color).HasMaxLength(7);
+        });
+
+        b.Entity<TaskCategory>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.Color).HasMaxLength(7);
+        });
+
+        b.Entity<TaskItem>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.HasOne(x => x.Category).WithMany(c => c.Items).HasForeignKey(x => x.CategoryCode);
+        });
+
+        b.Entity<TaskItemEquipType>(e =>
+        {
+            e.HasKey(x => new { x.ItemCode, x.EquipType });
+            e.Property(x => x.EquipType).HasMaxLength(30);
+            e.HasOne(x => x.Item).WithMany(i => i.EquipTypes).HasForeignKey(x => x.ItemCode)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.EquipType).HasDatabaseName("ix_tiet_type");
+        });
+
+        b.Entity<Line>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.Area).HasMaxLength(20);
+        });
+
+        b.Entity<Equipment>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(30);
+            e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.EquipType).HasMaxLength(30);
+            e.HasOne(x => x.Line).WithMany(l => l.Equipments).HasForeignKey(x => x.LineCode);
+            // 給 tasks 的複合外鍵參照：保證機台屬於所填的產線
+            e.HasAlternateKey(x => new { x.LineCode, x.Code }).HasName("uq_equip_line");
+        });
+
+        b.Entity<Attendance>(e =>
+        {
+            e.HasKey(x => new { x.EmpNo, x.WorkDate });
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmpNo);
+            e.HasOne(x => x.Crew).WithMany().HasForeignKey(x => x.CrewCode);
+            e.HasOne(x => x.Shift).WithMany().HasForeignKey(x => x.ShiftCode);
+            e.HasOne(x => x.Type).WithMany().HasForeignKey(x => x.AttendanceCode);
+            e.HasIndex(x => x.WorkDate).HasDatabaseName("ix_att_date");
+        });
+
+        b.Entity<Overtime>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Attendance).WithMany(a => a.Overtimes)
+                .HasForeignKey(x => new { x.EmpNo, x.WorkDate });
+            e.HasIndex(x => new { x.EmpNo, x.WorkDate }).HasDatabaseName("ix_ot_emp_date");
+            e.ToTable(t => t.HasCheckConstraint("ck_ot_time", "start_time <> end_time"));
+        });
+
+        b.Entity<Leave>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Attendance).WithMany(a => a.Leaves)
+                .HasForeignKey(x => new { x.EmpNo, x.WorkDate });
+            e.HasOne(x => x.LeaveType).WithMany().HasForeignKey(x => x.LeaveCode);
+            e.HasIndex(x => new { x.EmpNo, x.WorkDate }).HasDatabaseName("ix_leave_emp_date");
+            e.ToTable(t => t.HasCheckConstraint("ck_leave_time", "start_time <> end_time"));
+        });
+
+        b.Entity<WorkTask>(e =>
+        {
+            e.ToTable("tasks", t =>
+            {
+                t.HasCheckConstraint("ck_tasks_time", "(start_time IS NULL) = (end_time IS NULL)");
+                t.HasCheckConstraint("ck_tasks_line", "equipment_code IS NULL OR line_code IS NOT NULL");
+            });
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Item).WithMany().HasForeignKey(x => x.ItemCode);
+            e.HasOne(x => x.Line).WithMany().HasForeignKey(x => x.LineCode);
+            e.HasOne(x => x.Equipment).WithMany()
+                .HasForeignKey(x => new { x.LineCode, x.EquipmentCode })
+                .HasPrincipalKey(x => new { x.LineCode, x.Code });
+            e.HasIndex(x => new { x.WorkDate, x.StartTime }).HasDatabaseName("ix_tasks_date");
+        });
+
+        b.Entity<TaskAssignee>(e =>
+        {
+            e.HasKey(x => new { x.TaskId, x.EmpNo });
+            e.HasOne(x => x.Task).WithMany(t => t.Assignees).HasForeignKey(x => x.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmpNo);
+            e.HasIndex(x => x.EmpNo).HasDatabaseName("ix_ta_emp");
+        });
+
+        b.Entity<DailyNote>(e =>
+        {
+            e.HasKey(x => x.WorkDate);
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        // 主檔被引用時一律禁止刪除（改用停用）；只有下面三種從屬資料跟著主資料一起刪除。
+        var cascade = new[]
+        {
+            (typeof(CrewSegment), typeof(Crew)),
+            (typeof(TaskItemEquipType), typeof(TaskItem)),
+            (typeof(TaskAssignee), typeof(WorkTask))
+        };
+        foreach (var fk in b.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        {
+            var pair = (fk.DeclaringEntityType.ClrType, fk.PrincipalEntityType.ClrType);
+            fk.DeleteBehavior = cascade.Contains(pair) ? DeleteBehavior.Cascade : DeleteBehavior.Restrict;
+        }
+
+        SeedData.Apply(b);
+    }
+}

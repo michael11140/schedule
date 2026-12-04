@@ -1,0 +1,622 @@
+# 排班系統：程式架構介紹
+
+這份文件說明專案裡每一份程式碼在做什麼。安裝、執行步驟請看 [README](../README.md)。
+
+- 技術：ASP.NET Core MVC（.NET 10）＋ Entity Framework Core 10 ＋ PostgreSQL 17
+- MVC 的分工：
+  - **Model**：資料長什麼樣子（資料表、畫面要用的資料）
+  - **View**：畫面（`.cshtml`，HTML 夾 C#）
+  - **Controller**：收到網址請求 → 查資料 → 決定顯示哪個 View
+- 網址對應規則：`/{Controller}/{Action}/{id}`，例如 `/Schedule/Index` 會執行 `ScheduleController.Index()`。
+  管理功能放在 Admin 區（Area），網址前面多一段 `/Admin`，例如 `/Admin/Employees/Edit/E001`。
+
+---
+
+## 一、程式碼總覽
+
+點檔名會跳到本文件裡的詳細說明；詳細說明的標題再點一次，才會開啟程式碼本身。
+
+### 啟動與設定
+
+| 程式碼 | 用途 |
+|---|---|
+| [Program.cs](#program) | 程式進入點：連資料庫、登入機制、網址規則 |
+| [appsettings.json](#appsettings) | 設定檔：資料庫連線字串（不含密碼） |
+| [appsettings.Development.json](#appsettings) | 開發環境的記錄等級 |
+| [Properties/launchSettings.json](#launchsettings) | 開發時的啟動設定（網址、埠號） |
+| [Schedule.Web.csproj](#csproj) | 專案檔：.NET 版本、使用的套件 |
+
+### Controllers（控制器）
+
+| 程式碼 | 網址 | 用途 |
+|---|---|---|
+| [TodayController.cs](#c-today) | `/`、`/Today` | 今日（首頁）：某天誰上班 |
+| [ScheduleController.cs](#c-schedule) | `/Schedule` | 月班表 |
+| [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員 |
+| [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
+| [PlannedControllers.cs](#c-planned) | `/Tasks`、`/Absence`、`/Stats` | 工作分配、加班請假、統計（開發中） |
+| [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
+| [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組 |
+| [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
+| [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定（開發中） |
+
+### Views（畫面）
+
+| 程式碼 | 畫面 |
+|---|---|
+| [Views/Shared/_Layout.cshtml](#v-layout) | 每一頁共用的外框：上方功能列、訊息 |
+| [Views/Shared/_GettingStarted.cshtml](#v-gettingstarted) | 第一次使用的步驟引導 |
+| [Views/Shared/ComingSoon.cshtml](#v-comingsoon) | 「開發中」頁面 |
+| [Views/Shared/Error.cshtml](#v-error) | 錯誤頁 |
+| [Views/Shared/_ValidationScriptsPartial.cshtml](#v-validation) | 表單即時檢查的 JavaScript |
+| [Views/Today/Index.cshtml](#v-today) | 今日 |
+| [Views/Schedule/Index.cshtml](#v-schedule) | 月班表 |
+| [Views/Account/Login.cshtml](#v-login) | 管理登入 |
+| [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
+| [Areas/Admin/Views/Employees/Index.cshtml](#v-emp-index) | 人員清單 |
+| [Areas/Admin/Views/Employees/Create.cshtml](#v-emp-create) | 新增人員 |
+| [Areas/Admin/Views/Employees/Edit.cshtml](#v-emp-edit) | 編輯人員、調班組 |
+| [Areas/Admin/Views/Generate/Index.cshtml](#v-generate) | 產生班表 |
+| [Views/_ViewImports.cshtml、_ViewStart.cshtml](#v-imports) | 所有 View 共用的 using 與外框設定 |
+| [Areas/Admin/Views/_ViewImports.cshtml、_ViewStart.cshtml](#v-imports) | Admin 區的同上設定 |
+
+### Models（資料）
+
+| 程式碼 | 內容 |
+|---|---|
+| [Data/Entities/Scheduling.cs](#m-scheduling) | 排班設定：班別時段、班組、班組分段、國定假日、人員、人員班組期間 |
+| [Data/Entities/Daily.cs](#m-daily) | 每日資料：出勤、加班、請假、工作安排、工作指派、每日備註 |
+| [Data/Entities/Masters.cs](#m-masters) | 基本資料：管理員、出勤狀態、假別、工作類別與項目、產線、機台 |
+| [Data/Entities/Codes.cs](#m-codes) | 固定代碼值（WORK、OFF、CYCLE…） |
+| [Data/AppDbContext.cs](#m-dbcontext) | 資料表設定：主鍵、外鍵、檢查條件、索引 |
+| [Data/SeedData.cs](#m-seed) | 初始資料：通用的出勤狀態、假別 |
+| [Data/Migrations/](#m-migrations) | 資料表結構的版本紀錄 |
+| [Models/ErrorViewModel.cs](#m-error) | 錯誤頁的資料 |
+| 畫面用的 Model（寫在 Controller 檔案裡） | `TodayViewModel`、`MonthViewModel`、`LoginInput`、`EmployeeInput`… |
+
+### Services（商業邏輯）與其他
+
+| 程式碼 | 用途 |
+|---|---|
+| [Services/RotationCalculator.cs](#s-rotation) | 算某班組某天上班還是休息 |
+| [Services/SchedulePlanner.cs](#s-planner) | 算出每人每天的班，並和現有資料比對 |
+| [Services/ScheduleGenerator.cs](#s-generator) | 產生班表：讀資料庫 → 計算 → 寫回 |
+| [Services/SetupStatus.cs](#s-setupstatus) | 第一次使用的進度 |
+| [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
+| [wwwroot/css/site.css](#w-css) | 畫面樣式 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript（目前是空的） |
+| [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
+| [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
+
+### 一個請求怎麼跑
+
+```
+瀏覽器 /Schedule?year=2026&month=12
+  → Program.cs 的網址規則找到 ScheduleController.Index(2026, 12)
+  → Controller 透過 AppDbContext 查 attendances、crews、shift_types
+  → 組成 MonthViewModel
+  → 交給 Views/Schedule/Index.cshtml 畫成 HTML
+  → 套上 Views/Shared/_Layout.cshtml 的外框（功能列）
+  → 回傳給瀏覽器
+```
+
+---
+
+## 二、啟動與設定
+
+<a id="program"></a>
+### [Program.cs](../src/Schedule.Web/Program.cs)
+
+程式啟動時執行一次，依序做這些事：
+
+1. **組資料庫連線**：從 `appsettings.json` 讀 `ConnectionStrings:Default`（不含密碼），再從 `Database:Password` 補上密碼。密碼在開發機來自 User Secrets，正式環境來自環境變數 `Database__Password`。
+2. **註冊服務**：
+   - `AppDbContext`：用 Npgsql 連 PostgreSQL，並把 C# 的屬性名稱自動轉成 snake_case 欄位名（`EmpNo` → `emp_no`）。
+   - `TimeProvider.System`：取得「今天」的來源。測試時可以換成固定日期。
+   - `ScheduleGenerator`：產生班表的服務。
+3. **登入機制**：Cookie 登入。沒登入就去需要登入的頁面時，自動導到 `/Account/Login`；登入有效 8 小時。
+4. **語系**：固定 zh-TW（日期、數字格式）。
+5. **錯誤處理**：正式環境發生錯誤時顯示 `/Home/Error`，開發環境則顯示詳細錯誤。
+6. **網址規則**：
+   - `{area}/{controller}/{action}/{id}`：Admin 區
+   - `{controller=Today}/{action=Index}/{id}`：一般畫面，沒指定時預設是「今日」
+
+<a id="appsettings"></a>
+### [appsettings.json](../src/Schedule.Web/appsettings.json)、[appsettings.Development.json](../src/Schedule.Web/appsettings.Development.json)
+
+- `ConnectionStrings:Default`：`Host=localhost;Port=5432;Database=schedule;Username=schedule_app`，不含密碼。
+- `Database:Password`：留空，實際值放在 User Secrets 或環境變數。
+- `Logging`：記錄等級。開發環境會顯示每一句 SQL。
+
+<a id="launchsettings"></a>
+### [Properties/launchSettings.json](../src/Schedule.Web/Properties/launchSettings.json)
+
+只在開發時使用（`dotnet run`、Visual Studio F5）。
+
+| 設定名稱 | 網址 |
+|---|---|
+| `http` | `http://localhost:5068` |
+| `https` | `https://localhost:7297`、`http://localhost:5068` |
+
+兩個都設定 `ASPNETCORE_ENVIRONMENT=Development`。
+
+<a id="csproj"></a>
+### [Schedule.Web.csproj](../src/Schedule.Web/Schedule.Web.csproj)
+
+- `TargetFramework net10.0`：使用 .NET 10。
+- `UserSecretsId`：User Secrets 存放資料夾的名稱。
+- 套件：
+
+| 套件 | 用途 |
+|---|---|
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | EF Core 連 PostgreSQL |
+| `EFCore.NamingConventions` | 欄位名稱自動轉成 snake_case |
+| `Microsoft.EntityFrameworkCore.Design` | `dotnet ef` 指令（migration）需要 |
+| `ClosedXML` | 讀寫 Excel，之後匯出統計用 |
+
+---
+
+## 三、Controllers
+
+> 標記說明：`[Authorize]` 表示要登入；`[HttpPost]` 表示表單送出；`[ValidateAntiForgeryToken]` 防止別的網站偽造表單送出。
+
+<a id="c-today"></a>
+### [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs)
+
+首頁。不用登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(DateOnly? date)` | `/`、`/Today?date=2026-12-04` | 查這一天每個人的出勤，分成「上班」和「沒上班」兩群。上班的人依「班組＋班別時段」分組（A 班 日班），照上班時間排序；沒上班的依出勤狀態分組（輪休、國定假日、請假）。也一併讀取第一次使用的進度。沒給日期就用今天。 | [Views/Today/Index.cshtml](#v-today) |
+
+同一個檔案裡的資料類別：`TodayGroup`、`TodayViewModel`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-schedule"></a>
+### [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs)
+
+月班表。不用登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤。<br>2. 每個人依當月第一筆出勤的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
+
+同一個檔案裡的資料類別：`MonthRow`、`MonthGroup`、`MonthViewModel`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-account"></a>
+### [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs)
+
+登入相關。密碼用 ASP.NET Core 的 `PasswordHasher` 雜湊後存進資料庫，不存明碼。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
+|---|---|---|---|
+| `Login(string? returnUrl)` GET | `/Account/Login` | 還沒有任何帳號 → 轉到 `Setup`；否則顯示登入表單，並記住登入後要回哪一頁 | [Login.cshtml](#v-login) |
+| `Login(LoginInput)` POST | `/Account/Login` | 檢查帳號是否存在、啟用、密碼正確。成功：記錄最後登入時間、發登入 Cookie，回到 `returnUrl`（沒有就回今日）。失敗：表單顯示「帳號或密碼錯誤」。 | 成功轉址／失敗回 [Login.cshtml](#v-login) |
+| `Logout()` POST | `/Account/Logout` | 清除登入 Cookie | 轉到今日 |
+| `Setup()` GET | `/Account/Setup` | 已經有帳號 → 轉到 `Login`；否則顯示建立管理員表單 | [Setup.cshtml](#v-setup) |
+| `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號並直接登入 | 轉到人員清單 |
+| `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號和顯示名稱 | — |
+
+同一個檔案裡的資料類別：`LoginInput`、`SetupInput`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-home"></a>
+### [HomeController.cs](../src/Schedule.Web/Controllers/HomeController.cs)
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index()` | `/Home` | 轉到今日（相容舊網址） | — |
+| `Error()` | `/Home/Error` | 正式環境發生錯誤時顯示，帶上請求編號方便查記錄 | [Error.cshtml](#v-error) |
+
+<a id="c-planned"></a>
+### [PlannedControllers.cs](../src/Schedule.Web/Controllers/PlannedControllers.cs)
+
+第二階段才會做的功能。現在先佔住選單位置，點進去會說明之後要做什麼。
+
+| 類別 | 方法 | 網址 | 需要登入 | 顯示的 View |
+|---|---|---|---|---|
+| `TasksController` | `Index()` | `/Tasks` | 要 | [ComingSoon.cshtml](#v-comingsoon)（工作分配） |
+| `AbsenceController` | `Index()` | `/Absence` | 要 | [ComingSoon.cshtml](#v-comingsoon)（加班請假） |
+| `StatsController` | `Index()` | `/Stats` | 不用 | [ComingSoon.cshtml](#v-comingsoon)（統計） |
+
+<a id="c-employees"></a>
+### [Areas/Admin/Controllers/EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs)
+
+人員管理。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
+|---|---|---|---|
+| `Index(bool showInactive)` | `/Admin/Employees` | 列出人員和他們的班組期間。預設只列在職，`showInactive=true` 連離職的也列 | [Employees/Index.cshtml](#v-emp-index) |
+| `Create()` GET | `/Admin/Employees/Create` | 顯示新增表單，開始日預設今天 | [Employees/Create.cshtml](#v-emp-create) |
+| `Create(EmployeeInput)` POST | 同上 | 檢查工號沒重複、班組、班別、開始日都有填。建立人員＋第一段班組期間；如果這段期間已經產生過班表，就替他補上 | 成功轉到人員清單／失敗回表單 |
+| `Edit(string id)` GET | `/Admin/Employees/Edit/{工號}` | 顯示基本資料、調班組表單、班組期間歷史 | [Employees/Edit.cshtml](#v-emp-edit) |
+| `Edit(string id, EmployeeInput)` POST | 同上 | 儲存姓名、人員類別、在職、備註。工號不能改 | 轉回編輯頁 |
+| `ChangeCrew(CrewChangeInput)` POST | `/Admin/Employees/ChangeCrew` | 調班組／換班別：<br>• 生效日之後已有其他期間 → 拒絕<br>• 生效日剛好是目前期間的開始日 → 直接改這一段<br>• 否則目前期間結束在生效日前一天，從生效日起新增一段<br>之後從生效日起重算這個人的班表 | 轉回編輯頁 |
+| `RegenerateIfScheduled(empNo, from)` | （內部用） | 如果班表已經產生到 `from` 之後，就呼叫 `ScheduleGenerator` 替這個人從 `from` 重算到最後一天；手動改過的日子不動 | — |
+| `CurrentPeriod(Employee)` | （內部用） | 找出今天有效的班組期間；沒有就取最新的一段 | — |
+| `FillOptions()` | （內部用） | 準備下拉選單：班組、班別時段、人員類別 | — |
+
+同一個檔案裡的資料類別：`EmployeeInput`、`CrewChangeInput`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-generate"></a>
+### [Areas/Admin/Controllers/GenerateController.cs](../src/Schedule.Web/Areas/Admin/Controllers/GenerateController.cs)
+
+產生班表。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
+|---|---|---|---|
+| `Index()` | `/Admin/Generate` | 顯示月份選擇，以及目前狀態：在職人數、班表已產生到哪一天、有幾位人員沒有班組期間 | [Generate/Index.cshtml](#v-generate) |
+| `Run(string month)` POST | `/Admin/Generate/Run` | 從選的月份 1 號起產生兩個月（呼叫 `ScheduleGenerator.GenerateMonthsAsync`），顯示新增、更新、刪除幾天 | 轉到該月的月班表 |
+
+<a id="c-settings"></a>
+### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
+
+設定裡還沒做好的項目。要登入。
+
+| 方法 | 網址 | 顯示的 View |
+|---|---|---|
+| `Index()` | `/Admin/Settings` | 轉到人員（設定的第一項） |
+| `Crews()` | `/Admin/Settings/Crews` | [ComingSoon.cshtml](#v-comingsoon)：班組與輪班 |
+| `Shifts()` | `/Admin/Settings/Shifts` | [ComingSoon.cshtml](#v-comingsoon)：班別時段 |
+| `Holidays()` | `/Admin/Settings/Holidays` | [ComingSoon.cshtml](#v-comingsoon)：國定假日 |
+| `Lines()` | `/Admin/Settings/Lines` | [ComingSoon.cshtml](#v-comingsoon)：產線與機台 |
+| `TaskItems()` | `/Admin/Settings/TaskItems` | [ComingSoon.cshtml](#v-comingsoon)：工作項目 |
+| `Users()` | `/Admin/Settings/Users` | [ComingSoon.cshtml](#v-comingsoon)：管理員帳號 |
+| `Soon(...)` | （內部用） | 組出「開發中」頁面的內容 |
+
+---
+
+## 四、Views
+
+<a id="v-layout"></a>
+### [Views/Shared/_Layout.cshtml](../src/Schedule.Web/Views/Shared/_Layout.cshtml)
+
+每一頁的共用外框，各頁的內容放在中間 `@RenderBody()` 的位置。
+
+- **上方功能列**：依 [NavMenu](#n-navmenu) 畫出 班表、今日、工作分配、加班請假、統計、設定。
+  - 目前所在的功能反白。
+  - 沒登入時，需要登入的功能旁邊會顯示 🔒。
+  - 畫面窄（手機）時收成漢堡選單。
+- **子選單**：主功能底下有兩個以上項目時（班表、設定），功能列下方多一排子選單。
+- **右上角**：沒登入顯示「管理登入」，並記住目前頁面，登入後回來；已登入顯示「登出（帳號）」。
+- **訊息列**：Controller 放在 `TempData["Message"]`（綠色）或 `TempData["Error"]`（紅色）的訊息，會顯示在內容上方，可以關閉。
+- 載入 Bootstrap（版面樣式）、jQuery、site.css、site.js。
+
+<a id="v-gettingstarted"></a>
+### [Views/Shared/_GettingStarted.cshtml](../src/Schedule.Web/Views/Shared/_GettingStarted.cshtml)
+
+第一次使用的步驟引導，放在今日頁和月班表頁裡（partial view）。Model 是 [SetupStatus](#s-setupstatus)。
+
+- 三個步驟：① 建立管理員帳號 ② 新增人員 ③ 產生班表
+- 已完成的打勾並標示「已完成」；下一步反藍，並有按鈕直接前往該功能
+- 三步都完成後就不再顯示
+
+<a id="v-comingsoon"></a>
+### [Views/Shared/ComingSoon.cshtml](../src/Schedule.Web/Views/Shared/ComingSoon.cshtml)
+
+「開發中」頁面。Model 是 [ComingSoonModel](#m-comingsoon)。顯示功能名稱、「開發中」標籤、一句說明，以及預計會做的項目清單。
+
+<a id="v-error"></a>
+### [Views/Shared/Error.cshtml](../src/Schedule.Web/Views/Shared/Error.cshtml)
+
+範本內建的錯誤頁，顯示請求編號（Request ID）。目前是英文。
+
+<a id="v-validation"></a>
+### [Views/Shared/_ValidationScriptsPartial.cshtml](../src/Schedule.Web/Views/Shared/_ValidationScriptsPartial.cshtml)
+
+載入 jQuery Validation。表單在送出前就能先在瀏覽器檢查必填欄位等錯誤。
+
+<a id="v-today"></a>
+### [Views/Today/Index.cshtml](../src/Schedule.Web/Views/Today/Index.cshtml)
+
+今日頁。Model 是 `TodayViewModel`。
+
+- **日期切換**：‹ 前一天、› 後一天、「回到今天」，右側可以直接選日期。
+- **步驟引導**：還沒完成第一次設定時顯示 [_GettingStarted](#v-gettingstarted)。
+- **這天沒有班表**：顯示提示和「產生班表」按鈕。
+- **上班的人**：每組一個區塊，標題是「A 班 日班 08:00–20:00（2 人）」這樣的格式，裡面列出姓名和工號。
+- **沒有上班**：輪休、國定假日、請假各一個區塊，列出姓名和所屬班組。
+- 頁尾提示：工作分配完成後，會顯示每個人在做什麼。
+
+<a id="v-schedule"></a>
+### [Views/Schedule/Index.cshtml](../src/Schedule.Web/Views/Schedule/Index.cshtml)
+
+月班表。Model 是 `MonthViewModel`。
+
+- **月份切換**：‹ 上個月、› 下個月、「本月」。
+- **圖例**：右上角列出各出勤狀態和顏色（上班、輪休、國定假日、加班、請假）。
+- **步驟引導／這個月沒有班表**：同今日頁。
+- **班表**（表格）：
+  - 第一列：日期和星期，週末紅字，今天加藍框。
+  - 第二列「輪休班組」：每天輪休的是哪個班組，例如 A、B、C。
+  - 依「班組＋班別」分組，每組一個標題列，例如「A 班 日班（1 人）」。
+  - 每人一列，每天一格：日／夜／休／國／加／假，底色依出勤狀態。
+  - 滑鼠停在格子上會顯示完整資訊：姓名、日期、狀態、班別時間，以及是否手動改過。
+  - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
+  - 左邊姓名欄和上方日期列捲動時固定不動。
+
+<a id="v-login"></a>
+### [Views/Account/Login.cshtml](../src/Schedule.Web/Views/Account/Login.cshtml)
+
+管理登入表單：帳號、密碼、登入按鈕。從其他頁面被導過來時，會說明「新增人員、產生班表、設定等功能需要登入，登入後會回到剛剛的畫面」。錯誤訊息顯示在欄位下方。
+
+<a id="v-setup"></a>
+### [Views/Account/Setup.cshtml](../src/Schedule.Web/Views/Account/Setup.cshtml)
+
+建立第一組管理員：帳號、顯示名稱、密碼、再輸入一次密碼。只有系統裡還沒有任何帳號時才會出現。
+
+<a id="v-emp-index"></a>
+### [Areas/Admin/Views/Employees/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Index.cshtml)
+
+人員清單。Model 是 `List<Employee>`。
+
+- 「新增人員」按鈕；右側切換「也顯示離職人員」或「只看在職」。
+- 表格欄位：工號、姓名、人員類別、目前班組、班別時段、期間（開始～結束或至今）、在職或離職。
+- 每列有「編輯／調班組」按鈕。
+- 沒有人員時提示「請按新增人員」。
+
+<a id="v-emp-create"></a>
+### [Areas/Admin/Views/Employees/Create.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Create.cshtml)
+
+新增人員表單。Model 是 `EmployeeInput`。
+
+- 基本資料：工號、姓名、人員類別（DL／IDL／A-TEAM）。
+- 第一段班組期間：班組（下拉）、班別時段（下拉）、開始日。
+- 備註。
+- 新增、取消按鈕。
+
+<a id="v-emp-edit"></a>
+### [Areas/Admin/Views/Employees/Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Edit.cshtml)
+
+編輯人員，分成三塊。
+
+- **基本資料**（左）：姓名、人員類別、備註、在職勾選，儲存。
+- **調班組／換班別**（右上）：新班組、新班別時段、生效日、異動原因，套用。說明舊期間會自動結束、班表會從生效日重算。
+- **班組期間歷史**（右下）：每段的開始日、結束日、班組、班別時段、備註，新的在上面。
+
+<a id="v-generate"></a>
+### [Areas/Admin/Views/Generate/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Generate/Index.cshtml)
+
+產生班表。Model 是本月 1 號（`DateOnly`）。
+
+- **左**：選起始月份（一次產生兩個月），產生按鈕。
+- **右上「目前狀態」**：在職人數、班表已產生到哪天；有人員沒有班組期間時，用紅字提醒。
+- **右下「重新產生時的規則」**：沒資料的日子補上；今天以前不改；手動改過的不改；其餘依目前設定重算。
+
+<a id="v-imports"></a>
+### _ViewImports.cshtml、_ViewStart.cshtml
+
+- `_ViewImports`：所有 View 共用的 `@using`（`Schedule.Web`、`Models`、`Navigation`），並啟用 Tag Helper（`asp-action`、`asp-for` 這類寫法）。
+- `_ViewStart`：指定所有 View 都套用 `_Layout` 外框。
+- Admin 區有自己的一份，內容相同。
+
+---
+
+## 五、Models
+
+### 資料表（Entities）
+
+類別名稱用 PascalCase，資料庫裡自動轉成 snake_case，例如 `EmployeeCrew` → `employee_crews`、`EmpNo` → `emp_no`。共 20 張表。
+
+<a id="m-scheduling"></a>
+#### [Data/Entities/Scheduling.cs](../src/Schedule.Web/Data/Entities/Scheduling.cs)：排班設定
+
+| 類別 → 資料表 | 代表什麼 | 主要欄位 |
+|---|---|---|
+| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（46）；`Color` 顏色；`IsActive` 啟用 |
+| `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`FollowsHolidays` 是否跟國定假日（只對 WEEKLY 有效）；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
+| `CrewSegment` → `crew_segments` | 班組的一段：上班或休息幾天 | `CrewCode`、`Seq` 順序、`Kind`（WORK／OFF）、`Days` 天數。例如做四休二 = 「WORK 4 → OFF 2」 |
+| `Holiday` → `holidays` | 國定假日、補班日 | `HolidayDate`、`Name`、`Kind`（HOLIDAY 放假／MAKEUP 補班） |
+| `Employee` → `employees` | 人員 | `EmpNo` 工號（主鍵）、`Name`、`EmpType`（DL／IDL／A-TEAM）、`IsActive` 在職、`Note`、`CrewPeriods` 班組期間 |
+| `EmployeeCrew` → `employee_crews` | 人員班組期間：某人從哪天到哪天屬於哪個班組、上哪個班別 | `EmpNo`、`StartDate`、`EndDate`（空 = 至今）、`CrewCode`、`ShiftCode`、`Note`。方法 `Covers(date)` 判斷某天是否在這段期間內。同一人的期間不能重疊（資料庫強制） |
+
+<a id="m-daily"></a>
+#### [Data/Entities/Daily.cs](../src/Schedule.Web/Data/Entities/Daily.cs)：每日資料
+
+| 類別 → 資料表 | 代表什麼 | 主要欄位 |
+|---|---|---|
+| `Attendance` → `attendances` | 個人出勤，每人每天一筆，月班表的每一格 | `EmpNo`＋`WorkDate`（主鍵）；`CrewCode` 當天所屬班組；`ShiftCode` 班別（休息日為空）；`AttendanceCode` 出勤狀態；`IsManual` 手動改過（重算時不覆蓋）；`Note` |
+| `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime`（結束早於開始 = 跨夜）、`Note` |
+| `Leave` → `leaves` | 請假紀錄 | `Id`、`EmpNo`、`WorkDate`、`LeaveCode` 假別、`StartTime`、`EndTime`、`Note` |
+| `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`、`StartTime/EndTime`（都空 = 整個班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
+| `TaskAssignee` → `task_assignees` | 工作指派給誰，一個工作可以多人 | `TaskId`、`EmpNo` |
+| `DailyNote` → `daily_notes` | 每日備註 | `WorkDate`、`Content` |
+
+<a id="m-masters"></a>
+#### [Data/Entities/Masters.cs](../src/Schedule.Web/Data/Entities/Masters.cs)：基本資料
+
+| 類別 → 資料表 | 代表什麼 | 主要欄位 |
+|---|---|---|
+| `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`IsActive` |
+| `AttendanceType` → `attendance_types` | 出勤狀態（上班、輪休、國定假日、加班、請假，可再新增） | `Code`、`Name`、`IsWorking` 算不算上班、`Color` 月班表底色 |
+| `LeaveType` → `leave_types` | 假別（目前只有「請假」） | `Code`、`Name`、`Color`、`IsActive` |
+| `TaskCategory` → `task_categories` | 工作類別（教育訓練、清機、保養、支援） | `Code`、`Name`、`Color`、`Items` |
+| `TaskItem` → `task_items` | 工作項目（隸屬某個工作類別） | `Code`、`CategoryCode`、`Name`、`EquipTypes`（可在哪些機台類型做；沒有 = 通用） |
+| `TaskItemEquipType` → `task_item_equip_types` | 工作項目 ↔ 機台類型（多對多） | `ItemCode`、`EquipType`（文字，例如洗車機） |
+| `Line` → `lines` | 產線 | `Code`、`Name`、`Area`、`Equipments` |
+| `Equipment` → `equipments` | 機台，隸屬一條產線 | `Code`、`Name`、`LineCode`、`EquipType` 機台類型 |
+
+<a id="m-codes"></a>
+#### [Data/Entities/Codes.cs](../src/Schedule.Web/Data/Entities/Codes.cs)
+
+程式裡用到的固定代碼，集中在這裡，避免到處寫字串。
+
+| 類別 | 值 |
+|---|---|
+| `RuleType` | `CYCLE` 循環、`WEEKLY` 跟隨星期 |
+| `SegmentKind` | `WORK`、`OFF` |
+| `HolidayKind` | `HOLIDAY` 放假、`MAKEUP` 補班 |
+| `Attendance` | `WORK`、`OFF`、`HOLIDAY`、`OT`、`LEAVE` |
+| `EmpType` | `DL`、`IDL`、`A-TEAM` |
+
+<a id="m-dbcontext"></a>
+#### [Data/AppDbContext.cs](../src/Schedule.Web/Data/AppDbContext.cs)
+
+EF Core 和資料庫之間的橋樑。
+
+- **DbSet**：每張表一個，例如 `db.Employees`、`db.Attendances`，Controller 和 Service 透過它們查詢、寫入。
+- **OnModelCreating**：設定每張表的
+  - 主鍵：例如 `attendances` 是（工號＋日期）
+  - 外鍵：例如出勤的班組必須存在於 `crews`
+  - 檢查條件：例如 CYCLE 班組一定要有起算日、顏色必須是 `#RRGGBB`、加班開始和結束不能相同、有機台就一定要有產線
+  - 索引：加快依日期、依人查詢
+  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊
+  - 工作的（產線, 機台）用複合外鍵對到機台的（產線, 代碼），確保機台屬於那條產線
+- **刪除規則**：只有三種會連帶刪除：班組 → 分段、工作項目 → 機台類型對應、工作 → 指派。其他一律禁止刪除被引用的資料，例如有出勤紀錄的人員不能直接刪。
+- 最後呼叫 `SeedData.Apply` 放入初始資料。
+
+<a id="m-seed"></a>
+#### [Data/SeedData.cs](../src/Schedule.Web/Data/SeedData.cs)
+
+建立資料表時一起寫入的初始資料，只放系統本身需要的通用分類。
+
+| 資料 | 內容 |
+|---|---|
+| 出勤狀態 | 上班（白）、輪休（灰）、國定假日（灰）、加班（黃）、請假（橘）。排班程式會用到這五種，所以一定要有 |
+| 假別 | 請假 |
+
+**不放在這裡的**：
+- 班別時段、班組與輪班規則、工作類別與項目：這些是各單位自己的資料，由管理員在「設定」畫面輸入（開發中）。在那之前，放在本機的 `docs/company-seed.local.sql`，不進 Git（見 README 步驟 4-1）。
+- 人員：有真實姓名，由「人員」畫面輸入。
+
+<a id="m-migrations"></a>
+#### [Data/Migrations/](../src/Schedule.Web/Data/Migrations/)
+
+`dotnet ef migrations add` 自動產生，記錄資料表結構的每一次變更。`dotnet ef database update` 依序執行。
+
+| 檔案 | 內容 |
+|---|---|
+| `20261202075227_InitialCreate.cs` | 第一版：建立 20 張表、初始資料，另外手動加了「班組期間不可重疊」的 EXCLUDE 條件 |
+| `20261202075227_InitialCreate.Designer.cs` | 自動產生的中繼資料，不用手動改 |
+| `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
+
+<a id="m-error"></a>
+#### [Models/ErrorViewModel.cs](../src/Schedule.Web/Models/ErrorViewModel.cs)
+
+錯誤頁用：`RequestId` 請求編號、`ShowRequestId` 是否顯示。
+
+<a id="m-viewmodels"></a>
+### 畫面用的 Model
+
+不是資料表，只用來在 Controller 和 View 之間傳資料，或接收表單輸入。寫在各自的 Controller 檔案裡。
+
+| 類別 | 所在檔案 | 用在 | 內容 |
+|---|---|---|---|
+| `TodayGroup` | [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs) | 今日 | 一組人：標題、時段、出勤清單 |
+| `TodayViewModel` | 同上 | 今日 | 日期、今天、上班的組、沒上班的組、第一次使用進度 |
+| `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
+| `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
+| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、第一次使用進度、日期清單 |
+| `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
+| `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
+| `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
+| `CrewChangeInput` | 同上 | 調班組 | 工號、新班組、新班別、生效日、異動原因 |
+| <a id="m-comingsoon"></a>`ComingSoonModel` | [ComingSoonModel.cs](../src/Schedule.Web/Controllers/ComingSoonModel.cs) | 開發中頁面 | 標題、說明、預計項目 |
+
+欄位上的 `[Required]`、`[StringLength]`、`[Display(Name = "...")]` 等標記，決定了必填檢查、長度限制和畫面上顯示的欄位名稱。
+
+---
+
+## 六、Services（商業邏輯）
+
+排班規則集中在這裡，不寫在 Controller 裡，所以可以單獨測試。
+
+<a id="s-rotation"></a>
+### [Services/RotationCalculator.cs](../src/Schedule.Web/Services/RotationCalculator.cs)
+
+純計算，不碰資料庫。
+
+| 方法 | 做什麼 |
+|---|---|
+| `Resolve(crew, date, holidays)` | 回傳某班組在某天是 `Work`、`Off` 還是 `Holiday` |
+| `KindAt(segments, index)` | 第 index 天落在哪一段 |
+| `Mod(a, n)` | 取餘數，負數也回正值，所以起算日之前的日期也算得出來 |
+
+計算方式：
+- **CYCLE**：第幾天 =（日期 − 起算日）除以循環天數的餘數。例如做四休二循環 6 天：第 0–3 天上班、第 4–5 天休。
+- **WEEKLY**：星期一是第 0 天，分段合計必須是 7 天。
+- **國定假日**：只有 WEEKLY 且 `FollowsHolidays` 的班組才套用。上班日遇到假日改成放假，休息日遇到補班改成上班。
+
+<a id="s-planner"></a>
+### [Services/SchedulePlanner.cs](../src/Schedule.Web/Services/SchedulePlanner.cs)
+
+純計算，不碰資料庫。
+
+| 方法 | 做什麼 |
+|---|---|
+| `Plan(periods, crews, from, to, holidays)` | 對每個人、每一天：找出這天有效的班組期間 → 用 `RotationCalculator` 算上班或休息 → 產生 `PlannedDay`（工號、日期、班組、班別、出勤狀態）。這天不屬於任何期間就跳過 |
+| `Merge(planned, existing, empNos, from, to, today)` | 跟資料庫現有的出勤比對，分成三類：<br>• **新增**：這天還沒有資料<br>• **更新**：有資料、內容不同，而且「今天以後」且「沒手動改過」<br>• **刪除**：規則算不出來（例如已調離），而且「今天以後」且「沒手動改過」 |
+| `CanOverwrite(a, today)` | 可以覆蓋的條件：日期 ≥ 今天，而且不是手動改過的 |
+
+資料類別：`PlannedDay`（算出的一天）、`MergeResult`（新增、更新、刪除三份清單）。
+
+<a id="s-generator"></a>
+### [Services/ScheduleGenerator.cs](../src/Schedule.Web/Services/ScheduleGenerator.cs)
+
+會讀寫資料庫，把上面兩個純計算串起來。
+
+| 方法 | 做什麼 |
+|---|---|
+| `GenerateMonthsAsync(startMonth, months = 2, onlyEmpNo)` | 從某月 1 號起，產生 N 個月 |
+| `GenerateAsync(from, to, onlyEmpNo)` | 1. 讀班組和分段、這段期間的國定假日、在職人員的班組期間、現有出勤<br>2. `SchedulePlanner.Plan` 計算<br>3. `SchedulePlanner.Merge` 比對<br>4. 寫回資料庫<br>`onlyEmpNo` 有值時只處理這個人（調班組時用） |
+
+回傳 `GenerateSummary`：起訖日、新增、更新、刪除的天數。
+
+<a id="s-setupstatus"></a>
+### [Services/SetupStatus.cs](../src/Schedule.Web/Services/SetupStatus.cs)
+
+第一次使用的進度：`HasAdmin` 有沒有管理員、`Employees` 在職人數、`HasSchedule` 有沒有任何班表。三項都有時 `IsComplete` 為真，步驟引導就不再顯示。`LoadAsync(db)` 從資料庫讀取。
+
+---
+
+## 七、其他
+
+<a id="n-navmenu"></a>
+### [Navigation/NavMenu.cs](../src/Schedule.Web/Navigation/NavMenu.cs)
+
+上方功能列的唯一定義。要新增或調整功能，只改這個檔案，版面會自動跟著變。
+
+- `NavItem`：一個項目，包含標題、Area、Controller、Action、是否需要登入。
+- `NavSection`：一個主功能和它的子項目。點主功能會去第一個子項目。
+- `NavMenu.Sections`：
+
+| 主功能 | 子項目 |
+|---|---|
+| 班表 | 月班表、產生班表 🔒 |
+| 今日 | 今日 |
+| 工作分配 | 工作分配 🔒 |
+| 加班請假 | 加班請假 🔒 |
+| 統計 | 統計 |
+| 設定 | 人員、班組與輪班、班別時段、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒） |
+
+- `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。
+
+<a id="w-css"></a>
+### [wwwroot/css/site.css](../src/Schedule.Web/wwwroot/css/site.css)
+
+| 區塊 | 內容 |
+|---|---|
+| 全站 | 字型（微軟正黑體）、背景色 |
+| 月班表 `.sched` | 表格框線、固定的姓名欄和日期列、週末紅字、今天藍框、分組標題、沒資料的斜線底、圖例 |
+| 功能列 `.main-nav`、`.sub-nav` | 選單反白、滑過效果、子選單底線、🔒 大小；功能列捲動時固定在上方 |
+| 步驟引導 `.steps` | 圓形編號、完成打勾、下一步藍色 |
+| 今日 `.today-group` | 分組區塊、人員小卡 |
+
+<a id="w-js"></a>
+### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)
+
+範本留下的空檔案，之後月班表格子的「⋯」選單（登記加班、請假）會寫在這裡。`wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
+
+<a id="t-tests"></a>
+### 測試：[tests/Schedule.Tests](../tests/Schedule.Tests/)
+
+xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料庫。
+
+| 測試 | 驗證什麼 |
+|---|---|
+| `RotationCalculatorTests.ThreeCrewsFourTwo_ExactlyOneCrewRestsEachDay` | 三組錯開兩天的做四休二（虛構班組 A/B/C），每天剛好一組輪休，順序正確 |
+| `RotationCalculatorTests.Cycle_WorksBeforeAnchorDate` | 起算日之前的日期也算得對 |
+| `RotationCalculatorTests.Cycle_MultipleSegments` | 多段的循環（做二休三做二休二，一輪 9 天） |
+| `RotationCalculatorTests.Weekly_FollowsHolidaysAndMakeupDays` | 週休型班組遇國定假日放假、遇補班上班 |
+| `RotationCalculatorTests.Cycle_IgnoresHolidays` | 循環型班組不受國定假日影響 |
+| `SchedulePlannerTests.Plan_UsesPeriodShiftAndSwitchesCrewOnStartDate` | 用期間的班別；調班組時從生效日切換 |
+| `SchedulePlannerTests.Plan_SkipsDaysWithoutPeriod` | 不屬於任何期間的日子不產生 |
+| `SchedulePlannerTests.Merge_KeepsPastAndManualDays_UpdatesFutureAutoDays` | 過去和手動改過的不動，未來的自動資料會更新 |

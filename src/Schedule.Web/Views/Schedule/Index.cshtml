@@ -1,0 +1,100 @@
+@using Schedule.Web.Data.Entities
+@model Schedule.Web.Controllers.MonthViewModel
+@{
+    ViewData["Title"] = $"{Model.First:yyyy 年 M 月} 班表";
+    var prev = Model.First.AddMonths(-1);
+    var next = Model.First.AddMonths(1);
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+
+    string CellText(Attendance a) => a.AttendanceCode switch
+    {
+        Codes.Attendance.Work => a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st) && st.AttendStart.Hour >= 12 ? "夜" : "日",
+        Codes.Attendance.Off => "休",
+        Codes.Attendance.Holiday => "國",
+        Codes.Attendance.Overtime => "加",
+        Codes.Attendance.Leave => "假",
+        _ => Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Name[..1] : a.AttendanceCode
+    };
+    string CellColor(Attendance a) => Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Color : "#FFFFFF";
+    string CellTitle(Employee e, Attendance a)
+    {
+        var type = Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Name : a.AttendanceCode;
+        var shift = a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
+            ? $"　{st.Name} {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
+        return $"{e.Name} {a.WorkDate:M/d}　{type}{shift}{(a.IsManual ? "（手動）" : "")}";
+    }
+}
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
+    <h1 class="h4 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")</h1>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <a asp-action="Index" class="btn btn-link btn-sm">本月</a>
+    <div class="legend ms-auto small">
+        @foreach (var t in Model.Types.Values)
+        {
+            <span style="background:@t.Color">@t.Name</span>
+        }
+    </div>
+</div>
+
+@if (!Model.Setup.IsComplete)
+{
+    <partial name="_GettingStarted" model="Model.Setup" />
+}
+else if (Model.Groups.Count == 0)
+{
+    <div class="alert alert-info d-flex align-items-center gap-3">
+        <span>@Model.First.ToString("yyyy 年 M 月") 還沒有班表。</span>
+        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a>
+    </div>
+}
+else
+{
+    <div class="sched-wrap">
+        <table class="sched">
+            <thead>
+                <tr>
+                    <th class="name">人員</th>
+                    @foreach (var d in Model.Dates)
+                    {
+                        var wk = (int)d.DayOfWeek;
+                        <th class="@(wk is 0 or 6 ? "weekend" : "") @(d == Model.Today ? "today" : "")">
+                            @d.Day<br /><small>@week[wk]</small>
+                        </th>
+                    }
+                </tr>
+                <tr class="rest-row">
+                    <th class="name">輪休班組</th>
+                    @foreach (var d in Model.Dates)
+                    {
+                        <th>@Model.RestingCrews.GetValueOrDefault(d)</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var g in Model.Groups)
+            {
+                <tr class="group"><td colspan="@(Model.Last.Day + 1)">@g.Title（@g.Rows.Count 人）</td></tr>
+                @foreach (var r in g.Rows)
+                {
+                    <tr>
+                        <td class="name">@r.Employee.Name <small class="text-muted">@r.Employee.EmpNo</small></td>
+                        @foreach (var d in Model.Dates)
+                        {
+                            if (r.Days.TryGetValue(d, out var a))
+                            {
+                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@CellColor(a)" title="@CellTitle(r.Employee, a)">@CellText(a)</td>
+                            }
+                            else
+                            {
+                                <td class="cell empty" title="沒有班表"></td>
+                            }
+                        }
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+}

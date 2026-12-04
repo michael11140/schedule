@@ -1,0 +1,91 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - 排班系統</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    @{
+        var rv = ViewContext.RouteData.Values;
+        var (curSection, curItem) = NavMenu.Find(rv["area"]?.ToString(), rv["controller"]?.ToString(), rv["action"]?.ToString());
+        var loggedIn = User.Identity?.IsAuthenticated == true;
+    }
+    <header class="app-header">
+        <nav class="navbar navbar-expand-md navbar-dark bg-primary py-1">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-area="" asp-controller="Today" asp-action="Index">排班系統</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"
+                        aria-controls="nav" aria-expanded="false" aria-label="切換選單">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="nav">
+                    <ul class="navbar-nav me-auto main-nav">
+                        @foreach (var s in NavMenu.Sections)
+                        {
+                            var on = s == curSection;
+                            <li class="nav-item">
+                                <a class="nav-link @(on ? "active" : "")" aria-current="@(on ? "page" : null)"
+                                   asp-area="@s.Default.Area" asp-controller="@s.Default.Controller" asp-action="@s.Default.Action"
+                                   title="@(s.NeedsLogin && !loggedIn ? "需要管理登入" : null)">@s.Title@if (s.NeedsLogin && !loggedIn) {<span class="lock" aria-label="需要登入">🔒</span>}</a>
+                            </li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav">
+                        @if (loggedIn)
+                        {
+                            <li class="nav-item">
+                                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-link nav-link">登出（@User.Identity!.Name）</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">管理登入</a></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+        @if (curSection is { Items.Length: > 1 })
+        {
+            <nav class="sub-nav" aria-label="@curSection.Title">
+                <div class="container-fluid px-4">
+                    @foreach (var i in curSection.Items)
+                    {
+                        var on = i == curItem;
+                        <a class="@(on ? "active" : "")" aria-current="@(on ? "page" : null)"
+                           asp-area="@i.Area" asp-controller="@i.Controller" asp-action="@i.Action">@i.Title@if (i.NeedsLogin && !loggedIn) {<span class="lock">🔒</span>}</a>
+                    }
+                </div>
+            </nav>
+        }
+    </header>
+    <div class="container-fluid px-4 pt-3">
+        <main role="main" class="pb-3">
+            @if (TempData["Message"] is string msg)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @msg
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @err
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

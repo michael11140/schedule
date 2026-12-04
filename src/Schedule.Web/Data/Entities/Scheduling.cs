@@ -1,0 +1,86 @@
+namespace Schedule.Web.Data.Entities;
+
+/// <summary>班別時段：幾點到幾點上班（例如日班、夜班）。</summary>
+public class ShiftType
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public TimeOnly AttendStart { get; set; }
+    public TimeOnly AttendEnd { get; set; }
+    public TimeOnly RegularStart { get; set; }
+    public TimeOnly RegularEnd { get; set; }
+    public TimeOnly? FixedOtStart { get; set; }
+    public TimeOnly? FixedOtEnd { get; set; }
+    public TimeOnly? Break1Start { get; set; }
+    public TimeOnly? Break1End { get; set; }
+    public TimeOnly? Break2Start { get; set; }
+    public TimeOnly? Break2End { get; set; }
+    public decimal MonthlyOtCap { get; set; } = 46;
+    public string Color { get; set; } = "#CCCCCC";
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>班組（含排法）：一起上班、一起休息的一群人。</summary>
+public class Crew
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string RuleType { get; set; } = Codes.RuleType.Cycle;
+    public bool FollowsHolidays { get; set; }
+    /// <summary>循環的第 1 段第 1 天；WEEKLY 時為 null。</summary>
+    public DateOnly? AnchorDate { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    public List<CrewSegment> Segments { get; set; } = [];
+}
+
+/// <summary>班組分段：上班或休息、幾天。</summary>
+public class CrewSegment
+{
+    public string CrewCode { get; set; } = "";
+    public short Seq { get; set; }
+    public string Kind { get; set; } = Codes.SegmentKind.Work;
+    public short Days { get; set; }
+
+    public Crew? Crew { get; set; }
+}
+
+/// <summary>國定假日與補班日。</summary>
+public class Holiday
+{
+    public DateOnly HolidayDate { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = Codes.HolidayKind.Holiday;
+}
+
+public class Employee
+{
+    public string EmpNo { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string EmpType { get; set; } = Codes.EmpType.ATeam;
+    public bool IsActive { get; set; } = true;
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public List<EmployeeCrew> CrewPeriods { get; set; } = [];
+}
+
+/// <summary>人員班組期間：某人從哪天到哪天屬於哪個班組、上哪個班別時段。</summary>
+public class EmployeeCrew
+{
+    public string EmpNo { get; set; } = "";
+    public DateOnly StartDate { get; set; }
+    /// <summary>null = 到現在仍有效。</summary>
+    public DateOnly? EndDate { get; set; }
+    public string CrewCode { get; set; } = "";
+    public string ShiftCode { get; set; } = "";
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    public Employee? Employee { get; set; }
+    public Crew? Crew { get; set; }
+    public ShiftType? Shift { get; set; }
+
+    public bool Covers(DateOnly date) => StartDate <= date && (EndDate is null || date <= EndDate);
+}
