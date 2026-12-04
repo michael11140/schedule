@@ -38,7 +38,10 @@
 | [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
 | [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
-| [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定（開發中） |
+| [Areas/Admin/Controllers/CrewsController.cs](#c-crews) | `/Admin/Crews` | 設定：班組與輪班 |
+| [Areas/Admin/Controllers/ShiftsController.cs](#c-shifts) | `/Admin/Shifts` | 設定：班別時段 |
+| [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
+| [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定裡還沒做的項目（開發中） |
 
 ### Views（畫面）
 
@@ -57,6 +60,13 @@
 | [Areas/Admin/Views/Employees/Create.cshtml](#v-emp-create) | 新增人員 |
 | [Areas/Admin/Views/Employees/Edit.cshtml](#v-emp-edit) | 編輯人員、調班組 |
 | [Areas/Admin/Views/Generate/Index.cshtml](#v-generate) | 產生班表 |
+| [Areas/Admin/Views/Crews/Index.cshtml](#v-crews-index) | 班組清單 |
+| [Areas/Admin/Views/Crews/Edit.cshtml](#v-crews-edit) | 新增、編輯班組（含輪班預覽） |
+| [Areas/Admin/Views/Shifts/Index.cshtml](#v-shifts-index) | 班別時段清單 |
+| [Areas/Admin/Views/Shifts/Edit.cshtml](#v-shifts-edit) | 新增、編輯班別時段 |
+| [Areas/Admin/Views/TaskItems/Index.cshtml](#v-tasks-index) | 工作類別與項目 |
+| [Areas/Admin/Views/TaskItems/Category.cshtml](#v-tasks-category) | 新增、編輯工作類別 |
+| [Areas/Admin/Views/TaskItems/Item.cshtml](#v-tasks-item) | 新增、編輯工作項目 |
 | [Views/_ViewImports.cshtml、_ViewStart.cshtml](#v-imports) | 所有 View 共用的 using 與外框設定 |
 | [Areas/Admin/Views/_ViewImports.cshtml、_ViewStart.cshtml](#v-imports) | Admin 區的同上設定 |
 
@@ -249,18 +259,83 @@
 <a id="c-settings"></a>
 ### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
 
-設定裡還沒做好的項目。要登入。
+設定裡還沒做好的項目。要登入。已完成的設定各有自己的 Controller（人員、班組、班別、工作項目）。
 
 | 方法 | 網址 | 顯示的 View |
 |---|---|---|
 | `Index()` | `/Admin/Settings` | 轉到人員（設定的第一項） |
-| `Crews()` | `/Admin/Settings/Crews` | [ComingSoon.cshtml](#v-comingsoon)：班組與輪班 |
-| `Shifts()` | `/Admin/Settings/Shifts` | [ComingSoon.cshtml](#v-comingsoon)：班別時段 |
 | `Holidays()` | `/Admin/Settings/Holidays` | [ComingSoon.cshtml](#v-comingsoon)：國定假日 |
 | `Lines()` | `/Admin/Settings/Lines` | [ComingSoon.cshtml](#v-comingsoon)：產線與機台 |
-| `TaskItems()` | `/Admin/Settings/TaskItems` | [ComingSoon.cshtml](#v-comingsoon)：工作項目 |
 | `Users()` | `/Admin/Settings/Users` | [ComingSoon.cshtml](#v-comingsoon)：管理員帳號 |
 | `Soon(...)` | （內部用） | 組出「開發中」頁面的內容 |
+
+### 設定頁的共同規則
+
+班組、班別、工作類別、工作項目四種設定都照同一套做法：
+
+- **代碼**由使用者自己取，只能用英文字母、數字、`-`、`_`（`SettingsRules.CodePattern`，寫在 CrewsController.cs）。代碼是主鍵，其他資料表用它來關聯，所以**建立後不能改**，名稱可以改。
+- **新增和編輯共用同一個 View**，Model 的 `IsNew` 決定是新增還是編輯：新增時代碼可以輸入，編輯時代碼反灰。
+- **刪除**：只有還沒被用過的才能刪；被用過的會顯示錯誤，請使用者改成「停用」，舊班表和舊紀錄才查得到。
+- 驗證不過時回到同一頁，上方列出所有錯誤（`asp-validation-summary="All"`）。
+
+<a id="c-crews"></a>
+### [Areas/Admin/Controllers/CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs)
+
+設定 › 班組與輪班。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index()` | `/Admin/Crews` | 列出所有班組，並算出每個班組今天有幾位在職人員 | [Crews/Index.cshtml](#v-crews-index) |
+| `Create()` GET | `/Admin/Crews/Create` | 空白表單，預設週期輪班、上 4 休 2、起算日今天 | [Crews/Edit.cshtml](#v-crews-edit) |
+| `Create(CrewInput)` POST | 同上 | 檢查代碼沒重複、規則正確，新增班組和各段 | 成功回清單／失敗回表單 |
+| `Edit(string id)` GET | `/Admin/Crews/Edit/{代碼}` | 讀出班組和各段 | [Crews/Edit.cshtml](#v-crews-edit) |
+| `Edit(string id, CrewInput)` POST | 同上 | 更新班組，各段整批換掉（同一個交易裡先刪再加）。**規則有變**（週期、起算日、跟國定假日）時，已產生的班表從今天起自動重算，過去和手動改過的不動 | 成功回清單／失敗回表單 |
+| `Delete(string id)` POST | `/Admin/Crews/Delete/{代碼}` | 沒有人員期間、也沒有班表用過才刪除 | 回清單／回編輯頁顯示錯誤 |
+
+規則檢查（`Validate`）：
+
+- 至少一段，而且至少一段是上班；每段 1～60 天。
+- 週期輪班一定要有起算日。
+- 照星期排：從星期一算起，各段加起來剛好 7 天。
+- 「跟國定假日」只對照星期排有效，週期輪班會自動設為否（資料庫也有檢查條件擋）。
+
+同一個檔案裡的資料類別：`CrewInput`、`SegmentInput`、`SettingsRules`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-shifts"></a>
+### [Areas/Admin/Controllers/ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs)
+
+設定 › 班別時段。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index()` | `/Admin/Shifts` | 列出所有班別，依到班時間排序 | [Shifts/Index.cshtml](#v-shifts-index) |
+| `Create()` GET／POST | `/Admin/Shifts/Create` | 新增班別 | [Shifts/Edit.cshtml](#v-shifts-edit) |
+| `Edit(string id)` GET／POST | `/Admin/Shifts/Edit/{代碼}` | 編輯班別 | [Shifts/Edit.cshtml](#v-shifts-edit) |
+| `Delete(string id)` POST | `/Admin/Shifts/Delete/{代碼}` | 沒有人員期間、也沒有班表用過才刪除 | 回清單／回編輯頁顯示錯誤 |
+
+時間檢查：到班～離班、正常工時必填；固定加班、休息 1、休息 2 選填，但開始和結束要一起填；開始不能等於結束。結束比開始早表示跨午夜。要填休息 2 必須先有休息 1。
+
+同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-taskitems"></a>
+### [Areas/Admin/Controllers/TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs)
+
+設定 › 工作項目。要登入。類別和項目在同一個 Controller。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(string? cat)` | `/Admin/TaskItems?cat={類別代碼}` | 左邊列出所有類別，右邊列出選到的類別底下的項目；沒選就選第一個 | [TaskItems/Index.cshtml](#v-tasks-index) |
+| `CreateCategory()` GET／POST | `/Admin/TaskItems/CreateCategory` | 新增類別 | [TaskItems/Category.cshtml](#v-tasks-category) |
+| `EditCategory(string id)` GET／POST | `/Admin/TaskItems/EditCategory/{代碼}` | 編輯類別 | [TaskItems/Category.cshtml](#v-tasks-category) |
+| `DeleteCategory(string id)` POST | `/Admin/TaskItems/DeleteCategory/{代碼}` | 類別底下沒有項目才刪除 | 回清單／回編輯頁顯示錯誤 |
+| `CreateItem(string? cat)` GET／POST | `/Admin/TaskItems/CreateItem?cat=...` | 新增項目，類別預設為目前選的類別 | [TaskItems/Item.cshtml](#v-tasks-item) |
+| `EditItem(string id)` GET／POST | `/Admin/TaskItems/EditItem/{代碼}` | 編輯項目，可以換類別 | [TaskItems/Item.cshtml](#v-tasks-item) |
+| `DeleteItem(string id)` POST | `/Admin/TaskItems/DeleteItem/{代碼}` | 還沒排過工作的項目才刪除 | 回清單／回編輯頁顯示錯誤 |
+| `ParseEquipTypes(string?)` | （內部用） | 把「適用機台類型」的文字用逗號（`,`、`，`、`、`）拆開，去空白、去重複 | — |
+
+適用機台類型存在 `task_item_equip_types`，一個項目可以有多筆；一筆都沒有表示不限。
+
+同一個檔案裡的資料類別：`TaskCategoryInput`、`TaskItemInput`，見[畫面用的 Model](#m-viewmodels)。
 
 ---
 
@@ -285,9 +360,9 @@
 
 第一次使用的步驟引導，放在今日頁和月班表頁裡（partial view）。Model 是 [SetupStatus](#s-setupstatus)。
 
-- 三個步驟：① 建立管理員帳號 ② 新增人員 ③ 產生班表
+- 五個步驟：① 建立管理員帳號 ② 設定班別時段 ③ 設定班組與輪班 ④ 新增人員 ⑤ 產生班表
 - 已完成的打勾並標示「已完成」；下一步反藍，並有按鈕直接前往該功能
-- 三步都完成後就不再顯示
+- 全部完成後就不再顯示
 
 <a id="v-comingsoon"></a>
 ### [Views/Shared/ComingSoon.cshtml](../src/Schedule.Web/Views/Shared/ComingSoon.cshtml)
@@ -360,6 +435,7 @@
 
 - 基本資料：工號、姓名、人員類別（DL／IDL／A-TEAM）。
 - 第一段班組期間：班組（下拉）、班別時段（下拉）、開始日。
+- 還沒有任何班組或班別時段時，上方顯示黃色提醒，連到這兩個設定頁。
 - 備註。
 - 新增、取消按鈕。
 
@@ -380,6 +456,58 @@
 - **左**：選起始月份（一次產生兩個月），產生按鈕。
 - **右上「目前狀態」**：在職人數、班表已產生到哪天；有人員沒有班組期間時，用紅字提醒。
 - **右下「重新產生時的規則」**：沒資料的日子補上；今天以前不改；手動改過的不改；其餘依目前設定重算。
+
+<a id="v-crews-index"></a>
+### [Areas/Admin/Views/Crews/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Crews/Index.cshtml)
+
+班組清單。Model 是 `List<Crew>`，`ViewBag.Members` 是各班組今天的在職人數。
+
+- 每列：代碼、名稱、規則（週期輪班／照星期排）、週期摘要（例如「上4 休2」，跟國定假日的會註明）、起算日、目前人數、狀態、編輯按鈕。
+- 停用的班組整列變灰。上方有「新增班組」。
+
+<a id="v-crews-edit"></a>
+### [Areas/Admin/Views/Crews/Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/Crews/Edit.cshtml)
+
+新增和編輯班組共用。Model 是 `CrewInput`。
+
+- **基本**：代碼（新增時才能輸入）、名稱、規則下拉選單。
+- **週期**：每段一列（上班／休息、天數），可以「加一段」或「移除」；旁邊即時顯示一輪共幾天，照星期排不是 7 天時變紅字。
+- **起算日**（週期輪班才顯示）或 **跟國定假日**（照星期排才顯示）。
+- **預覽**：從這週一起 4 週的月曆，每格標示上或休，今天加藍框。改任何設定都會立刻重畫（頁面底部的 JavaScript，邏輯和 [RotationCalculator](#s-rotation) 相同；照星期排的預覽不含國定假日）。
+- **使用中**勾選、儲存。編輯時另有「刪除班組」（會先跳確認）。
+- 加段、刪段後，JavaScript 會把欄位名稱重新編號成 `Segments[0]`、`Segments[1]`…，送出時 ASP.NET 才對得上。
+
+<a id="v-shifts-index"></a>
+### [Areas/Admin/Views/Shifts/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Index.cshtml)
+
+班別時段清單。Model 是 `List<ShiftType>`。每列：顏色方塊＋代碼、名稱、到班～離班、正常工時、固定加班、休息（兩段分兩行）、月加班上限、狀態、編輯按鈕。沒填的時段顯示「—」。
+
+<a id="v-shifts-edit"></a>
+### [Areas/Admin/Views/Shifts/Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Edit.cshtml)
+
+新增和編輯班別共用。Model 是 `ShiftInput`。
+
+- 代碼、名稱、顏色（取色器）。
+- 時間表格：到班～離班、正常工時、固定加班、休息 1、休息 2，每列「開始」「結束」兩個時間欄，右邊寫必填或選填。
+- 每月加班上限（小時）、使用中。編輯時另有「刪除班別」。
+
+<a id="v-tasks-index"></a>
+### [Areas/Admin/Views/TaskItems/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Index.cshtml)
+
+工作類別與項目。Model 是 `List<TaskCategory>`（含項目和適用機台類型），`ViewBag.Selected` 是目前選的類別。
+
+- **左**：類別清單（顏色方塊、名稱、項目數），點了右邊就換成那個類別。「新增類別」在上方。
+- **右**：選到的類別底下的項目表（代碼、名稱、適用機台類型、狀態、編輯），標題旁有「編輯類別」和「新增項目」。
+
+<a id="v-tasks-category"></a>
+### [Areas/Admin/Views/TaskItems/Category.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Category.cshtml)
+
+新增和編輯工作類別共用。Model 是 `TaskCategoryInput`。代碼、名稱、顏色、使用中；編輯時另有「刪除類別」。
+
+<a id="v-tasks-item"></a>
+### [Areas/Admin/Views/TaskItems/Item.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Item.cshtml)
+
+新增和編輯工作項目共用。Model 是 `TaskItemInput`。代碼、類別（下拉選單）、名稱、適用機台類型（逗號分開，留空 = 不限）、使用中；編輯時另有「刪除項目」。
 
 <a id="v-imports"></a>
 ### _ViewImports.cshtml、_ViewStart.cshtml
@@ -474,7 +602,7 @@ EF Core 和資料庫之間的橋樑。
 | 假別 | 請假 |
 
 **不放在這裡的**：
-- 班別時段、班組與輪班規則、工作類別與項目：這些是各單位自己的資料，由管理員在「設定」畫面輸入（開發中）。在那之前，放在本機的 `docs/company-seed.local.sql`，不進 Git（見 README 步驟 4-1）。
+- 班別時段、班組與輪班規則、工作類別與項目：這些是各單位自己的資料，由管理員在「設定」畫面輸入，不寫在程式碼裡。要一次匯入很多筆時，可以用本機的 `docs/company-seed.local.sql`（不進 Git，見 README 步驟 4-1）。
 - 人員：有真實姓名，由「人員」畫面輸入。
 
 <a id="m-migrations"></a>
@@ -509,6 +637,11 @@ EF Core 和資料庫之間的橋樑。
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
 | `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
 | `CrewChangeInput` | 同上 | 調班組 | 工號、新班組、新班別、生效日、異動原因 |
+| `CrewInput`、`SegmentInput` | [CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs) | 新增、編輯班組 | 代碼、名稱、規則、起算日、跟國定假日、使用中、各段（上班／休息、天數）；`IsNew` 區分新增或編輯 |
+| `SettingsRules` | 同上 | 各設定頁 | 代碼格式規則和錯誤訊息 |
+| `ShiftInput` | [ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs) | 新增、編輯班別 | 代碼、名稱、5 組時段的開始結束、月加班上限、顏色、使用中 |
+| `TaskCategoryInput` | [TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs) | 新增、編輯工作類別 | 代碼、名稱、顏色、使用中 |
+| `TaskItemInput` | 同上 | 新增、編輯工作項目 | 代碼、類別、名稱、適用機台類型（逗號分開的文字）、使用中 |
 | <a id="m-comingsoon"></a>`ComingSoonModel` | [ComingSoonModel.cs](../src/Schedule.Web/Controllers/ComingSoonModel.cs) | 開發中頁面 | 標題、說明、預計項目 |
 
 欄位上的 `[Required]`、`[StringLength]`、`[Display(Name = "...")]` 等標記，決定了必填檢查、長度限制和畫面上顯示的欄位名稱。
@@ -563,7 +696,7 @@ EF Core 和資料庫之間的橋樑。
 <a id="s-setupstatus"></a>
 ### [Services/SetupStatus.cs](../src/Schedule.Web/Services/SetupStatus.cs)
 
-第一次使用的進度：`HasAdmin` 有沒有管理員、`Employees` 在職人數、`HasSchedule` 有沒有任何班表。三項都有時 `IsComplete` 為真，步驟引導就不再顯示。`LoadAsync(db)` 從資料庫讀取。
+第一次使用的進度：`HasAdmin` 有沒有管理員、`HasShifts` 有沒有使用中的班別時段、`HasCrews` 有沒有使用中的班組、`Employees` 在職人數、`HasSchedule` 有沒有任何班表。全部都有時 `IsComplete` 為真，步驟引導就不再顯示。`LoadAsync(db)` 從資料庫讀取。
 
 ---
 
@@ -585,7 +718,7 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配 | 工作分配 🔒 |
 | 加班請假 | 加班請假 🔒 |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒） |
+| 設定 | 人員、班組與輪班、班別時段、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。國定假日、產線與機台、管理員帳號還在 SettingsController（開發中） |
 
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。
 
@@ -599,6 +732,8 @@ EF Core 和資料庫之間的橋樑。
 | 功能列 `.main-nav`、`.sub-nav` | 選單反白、滑過效果、子選單底線、🔒 大小；功能列捲動時固定在上方 |
 | 步驟引導 `.steps` | 圓形編號、完成打勾、下一步藍色 |
 | 今日 `.today-group` | 分組區塊、人員小卡 |
+| 班組預覽 `.crew-preview` | 預覽月曆的格子：上班白底、休息灰底、今天藍框 |
+| 顏色方塊 `.swatch` | 班別、工作類別旁的小色塊 |
 
 <a id="w-js"></a>
 ### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)

@@ -1,0 +1,188 @@
+@using Schedule.Web.Data.Entities
+@using Schedule.Web.Areas.Admin.Controllers
+@model CrewInput
+@{
+    ViewData["Title"] = Model.IsNew ? "新增班組" : "編輯班組";
+    var action = Model.IsNew ? "Create" : "Edit";
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">@(Model.IsNew ? "新增班組" : $"編輯：{Model.Name}")</h1>
+    <a asp-action="Index" class="ms-auto small">回班組清單</a>
+</div>
+
+<div class="card" style="max-width: 760px">
+    <div class="card-body">
+        <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post" id="crewForm">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label asp-for="Code" class="form-label"></label>
+                    @if (Model.IsNew)
+                    {
+                        <input asp-for="Code" class="form-control" placeholder="A" />
+                        <div class="form-text">建立後不能改</div>
+                    }
+                    else
+                    {
+                        <input class="form-control" value="@Model.Code" disabled />
+                    }
+                </div>
+                <div class="col-sm-5">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="A 班" />
+                </div>
+                <div class="col-sm-4">
+                    <label asp-for="RuleType" class="form-label"></label>
+                    <select asp-for="RuleType" class="form-select" id="ruleType">
+                        <option value="@Codes.RuleType.Cycle">週期輪班（上 N 天休 M 天）</option>
+                        <option value="@Codes.RuleType.Weekly">照星期排（例如週休二日）</option>
+                    </select>
+                </div>
+            </div>
+
+            <h2 class="h6 mt-4 mb-1">週期</h2>
+            <p class="small text-muted mb-2" id="segHelp"></p>
+            <table class="table table-sm align-middle mb-2" style="max-width: 420px">
+                <thead><tr><th>段</th><th>上班／休息</th><th>天數</th><th></th></tr></thead>
+                <tbody id="segBody">
+                @for (var i = 0; i < Model.Segments.Count; i++)
+                {
+                    <tr class="seg">
+                        <td class="seg-no">@(i + 1)</td>
+                        <td>
+                            <select name="Segments[@i].Kind" class="form-select form-select-sm seg-kind">
+                                <option value="@Codes.SegmentKind.Work" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Work)">上班</option>
+                                <option value="@Codes.SegmentKind.Off" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Off)">休息</option>
+                            </select>
+                        </td>
+                        <td><input type="number" name="Segments[@i].Days" value="@Model.Segments[i].Days" min="1" max="60" class="form-control form-control-sm seg-days" style="width: 80px" /></td>
+                        <td><button type="button" class="btn btn-link btn-sm text-danger seg-del">移除</button></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="segAdd">加一段</button>
+            <span class="small text-muted ms-2" id="segSum"></span>
+
+            <div class="row g-3 mt-2">
+                <div class="col-sm-4" id="anchorBox">
+                    <label asp-for="AnchorDate" class="form-label"></label>
+                    <input asp-for="AnchorDate" type="date" class="form-control" id="anchor" />
+                    <div class="form-text">這天是週期的第 1 天（第 1 段的第 1 天）</div>
+                </div>
+                <div class="col-sm-8 d-flex align-items-center" id="holidayBox">
+                    <div class="form-check">
+                        <input asp-for="FollowsHolidays" class="form-check-input" />
+                        <label asp-for="FollowsHolidays" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="h6 mt-4 mb-1">預覽</h2>
+            <p class="small text-muted mb-2">從這週一起 4 週。改上面的設定，這裡會立刻跟著變<span id="pvHolidayNote">（不含國定假日）</span>。</p>
+            <div id="preview" class="crew-preview"></div>
+
+            <div class="form-check mt-4">
+                <input asp-for="IsActive" class="form-check-input" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+                <div class="form-text">停用後不能再指定給人員，舊班表照樣顯示。</div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2 align-items-center">
+                <button type="submit" class="btn btn-primary">儲存</button>
+                @if (!Model.IsNew)
+                {
+                    <span class="small text-muted">改了規則會自動從今天起重算班表，過去和手動改過的日子不動。</span>
+                }
+            </div>
+        </form>
+
+        @if (!Model.IsNew)
+        {
+            <form asp-action="Delete" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
+                  onsubmit="return confirm('確定刪除這個班組？')">
+                <button type="submit" class="btn btn-outline-danger btn-sm">刪除班組</button>
+                <span class="small text-muted ms-2">只有沒人用過的班組能刪除。</span>
+            </form>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const body = document.getElementById('segBody');
+    const rule = document.getElementById('ruleType');
+    const anchor = document.getElementById('anchor');
+    const WORK = '@Codes.SegmentKind.Work', CYCLE = '@Codes.RuleType.Cycle';
+
+    function rows() { return [...body.querySelectorAll('tr.seg')]; }
+    function renumber() {
+        rows().forEach((r, i) => {
+            r.querySelector('.seg-no').textContent = i + 1;
+            r.querySelector('.seg-kind').name = `Segments[${i}].Kind`;
+            r.querySelector('.seg-days').name = `Segments[${i}].Days`;
+        });
+    }
+    function segments() {
+        return rows().map(r => ({ work: r.querySelector('.seg-kind').value === WORK, days: Math.max(0, parseInt(r.querySelector('.seg-days').value) || 0) }));
+    }
+    function kindAt(segs, index) {
+        for (const s of segs) { if (index < s.days) return s.work; index -= s.days; }
+        return null;
+    }
+    function draw() {
+        const cycle = rule.value === CYCLE;
+        document.getElementById('anchorBox').style.display = cycle ? '' : 'none';
+        document.getElementById('holidayBox').style.display = cycle ? 'none' : '';
+        document.getElementById('pvHolidayNote').style.display = cycle ? 'none' : '';
+        document.getElementById('segHelp').textContent = cycle
+            ? '依序輪流，最後一段結束後回到第 1 段。例如：上班 4、休息 2。'
+            : '從星期一開始依序排，天數加起來要剛好 7。例如：上班 5、休息 2 = 週休二日。';
+        const segs = segments(), total = segs.reduce((a, s) => a + s.days, 0);
+        const sum = document.getElementById('segSum');
+        sum.textContent = `一輪共 ${total} 天` + (!cycle && total !== 7 ? '，照星期排必須是 7 天' : '');
+        sum.className = 'small ms-2 ' + (!cycle && total !== 7 ? 'text-danger' : 'text-muted');
+
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const start = new Date(today); start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+        const a = anchor.value ? new Date(anchor.value + 'T00:00:00') : null;
+        let html = '<div class="pv-row pv-head">' + ['一','二','三','四','五','六','日'].map(d => `<span>${d}</span>`).join('') + '</div>';
+        for (let w = 0; w < 4; w++) {
+            html += '<div class="pv-row">';
+            for (let d = 0; d < 7; d++) {
+                const day = new Date(start); day.setDate(start.getDate() + w * 7 + d);
+                let work = null;
+                if (total > 0) {
+                    if (cycle && a) { const diff = Math.round((day - a) / 864e5); work = kindAt(segs, ((diff % total) + total) % total); }
+                    else if (!cycle && total === 7) work = kindAt(segs, d);
+                }
+                const cls = work === null ? 'pv-none' : work ? 'pv-work' : 'pv-off';
+                const isToday = day.getTime() === today.getTime() ? ' pv-today' : '';
+                html += `<span class="${cls}${isToday}" title="${day.getMonth() + 1}/${day.getDate()}">${day.getDate()}<small>${work === null ? '' : work ? '上' : '休'}</small></span>`;
+            }
+            html += '</div>';
+        }
+        document.getElementById('preview').innerHTML = html;
+    }
+
+    document.getElementById('segAdd').addEventListener('click', () => {
+        const last = rows().at(-1);
+        const tr = last ? last.cloneNode(true) : null;
+        if (!tr) return;
+        tr.querySelector('.seg-days').value = 1;
+        tr.querySelector('.seg-kind').value = last.querySelector('.seg-kind').value === WORK ? '@Codes.SegmentKind.Off' : WORK;
+        body.appendChild(tr); renumber(); draw();
+    });
+    body.addEventListener('click', e => {
+        if (!e.target.classList.contains('seg-del')) return;
+        if (rows().length <= 1) return;
+        e.target.closest('tr').remove(); renumber(); draw();
+    });
+    document.getElementById('crewForm').addEventListener('input', draw);
+    document.getElementById('crewForm').addEventListener('change', draw);
+    draw();
+})();
+</script>
+}

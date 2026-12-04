@@ -14,7 +14,7 @@ public class TodayViewModel
     public DateOnly Today { get; init; }
     public List<TodayGroup> Working { get; init; } = [];
     public List<TodayGroup> NotWorking { get; init; } = [];
-    public SetupStatus Setup { get; init; } = new(true, 0, false);
+    public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
 }
 
 /// <summary>今日：某一天誰上班、上什麼班、誰休息或請假。首頁。不用登入。</summary>

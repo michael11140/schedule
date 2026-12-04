@@ -3,7 +3,9 @@
     // 每一步：是否完成、說明、按鈕
     var steps = new (bool Done, string Title, string Desc, string Button, string Area, string Controller)[]
     {
-        (Model.HasAdmin, "建立管理員帳號", "第一次使用要先建立一組管理員，之後新增人員、產生班表都要登入。", "建立管理員", "", "Account"),
+        (Model.HasAdmin, "建立管理員帳號", "第一次使用要先建立一組管理員，之後的設定、新增人員、產生班表都要登入。", "建立管理員", "", "Account"),
+        (Model.HasShifts, "設定班別時段", "例如日班、夜班：幾點到幾點、休息時間。", "前往班別時段", "Admin", "Shifts"),
+        (Model.HasCrews, "設定班組與輪班", "每個班組上幾天休幾天、從哪天開始算。", "前往班組", "Admin", "Crews"),
         (Model.Employees > 0, "新增人員", "輸入員工編號、姓名，並指定班組、班別時段、從哪天開始。", "前往人員", "Admin", "Employees"),
         (Model.HasSchedule, "產生班表", "選月份，系統依各班組的輪班規則一次排好兩個月。", "前往產生班表", "Admin", "Generate"),
     };

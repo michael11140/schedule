@@ -1,0 +1,44 @@
+@using Schedule.Web.Data.Entities
+@model List<ShiftType>
+@{
+    ViewData["Title"] = "班別時段";
+    static string R(TimeOnly? a, TimeOnly? b) => a is null || b is null ? "—" : $"{a:HH\\:mm}–{b:HH\\:mm}";
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">班別時段</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">新增班別</a>
+</div>
+<p class="text-muted small">班別時段是一天裡上哪一段時間，例如日班、夜班。人員指定班組時，同時指定班別時段。</p>
+
+<div class="card">
+    <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+            <tr><th>代碼</th><th>名稱</th><th>到班～離班</th><th>正常工時</th><th>固定加班</th><th>休息</th><th>月加班上限</th><th>狀態</th><th></th></tr>
+        </thead>
+        <tbody>
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="9" class="text-center text-muted py-4">還沒有班別時段，請按「新增班別」。</td></tr>
+        }
+        @foreach (var s in Model)
+        {
+            <tr class="@(s.IsActive ? "" : "text-muted")">
+                <td><span class="swatch" style="background:@s.Color"></span> @s.Code</td>
+                <td>@s.Name</td>
+                <td>@R(s.AttendStart, s.AttendEnd)</td>
+                <td>@R(s.RegularStart, s.RegularEnd)</td>
+                <td>@R(s.FixedOtStart, s.FixedOtEnd)</td>
+                <td>
+                    @R(s.Break1Start, s.Break1End)
+                    @if (s.Break2Start is not null) { <br />@R(s.Break2Start, s.Break2End) }
+                </td>
+                <td>@s.MonthlyOtCap.ToString("0.#") h</td>
+                <td>@(s.IsActive ? "使用中" : "停用")</td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@s.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="text-muted small mt-2">結束時間比開始早，表示跨過午夜到隔天（例如夜班 20:00–08:00）。</p>

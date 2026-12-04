@@ -19,7 +19,7 @@ public class MonthViewModel
     public Dictionary<string, ShiftType> Shifts { get; init; } = [];
     /// <summary>每天輪休的班組（像紙本班表的「班別」列）。</summary>
     public Dictionary<DateOnly, string> RestingCrews { get; init; } = [];
-    public SetupStatus Setup { get; init; } = new(true, 0, false);
+    public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     public IEnumerable<DateOnly> Dates
     {
         get { for (var d = First; d <= Last; d = d.AddDays(1)) yield return d; }

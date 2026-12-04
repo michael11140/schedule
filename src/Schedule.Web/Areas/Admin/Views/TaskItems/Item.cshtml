@@ -1,0 +1,62 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@model TaskItemInput
+@{
+    ViewData["Title"] = Model.IsNew ? "新增工作項目" : "編輯工作項目";
+    var action = Model.IsNew ? "CreateItem" : "EditItem";
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">@(Model.IsNew ? "新增工作項目" : $"編輯項目：{Model.Name}")</h1>
+    <a asp-action="Index" asp-route-cat="@Model.CategoryCode" class="ms-auto small">回工作項目</a>
+</div>
+
+<div class="card" style="max-width: 640px">
+    <div class="card-body">
+        <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label asp-for="Code" class="form-label"></label>
+                    @if (Model.IsNew)
+                    {
+                        <input asp-for="Code" class="form-control" placeholder="PM-01" />
+                        <div class="form-text">建立後不能改</div>
+                    }
+                    else
+                    {
+                        <input class="form-control" value="@Model.Code" disabled />
+                    }
+                </div>
+                <div class="col-sm-4">
+                    <label asp-for="CategoryCode" class="form-label"></label>
+                    <select asp-for="CategoryCode" asp-items="ViewBag.Categories" class="form-select">
+                        <option value="">請選擇</option>
+                    </select>
+                </div>
+                <div class="col-sm-4">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="週保養" />
+                </div>
+                <div class="col-12">
+                    <label asp-for="EquipTypes" class="form-label"></label>
+                    <input asp-for="EquipTypes" class="form-control" placeholder="留空 = 不限" />
+                    <div class="form-text">這個項目只能用在哪些類型的機台，用逗號分開；留空表示不限。</div>
+                </div>
+            </div>
+            <div class="form-check mt-3">
+                <input asp-for="IsActive" class="form-check-input" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+        </form>
+
+        @if (!Model.IsNew)
+        {
+            <form asp-action="DeleteItem" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
+                  onsubmit="return confirm('確定刪除這個項目？')">
+                <button type="submit" class="btn btn-outline-danger btn-sm">刪除項目</button>
+                <span class="small text-muted ms-2">還沒排過工作的項目才能刪除。</span>
+            </form>
+        }
+    </div>
+</div>

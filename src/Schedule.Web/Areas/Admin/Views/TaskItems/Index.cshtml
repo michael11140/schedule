@@ -1,0 +1,71 @@
+@using Schedule.Web.Data.Entities
+@model List<TaskCategory>
+@{
+    ViewData["Title"] = "工作項目";
+    var selected = (TaskCategory?)ViewBag.Selected;
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">工作項目</h1>
+</div>
+<p class="text-muted small">工作分配時可以選的工作。先建類別（例如保養、清潔），再在類別底下建項目。</p>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                類別
+                <a asp-action="CreateCategory" class="btn btn-primary btn-sm ms-auto">新增類別</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (Model.Count == 0)
+                {
+                    <div class="list-group-item text-muted small">還沒有類別，請按「新增類別」。</div>
+                }
+                @foreach (var c in Model)
+                {
+                    <a asp-action="Index" asp-route-cat="@c.Code"
+                       class="list-group-item list-group-item-action d-flex align-items-center gap-2 @(c == selected ? "active" : "") @(c.IsActive ? "" : "text-muted")">
+                        <span class="swatch" style="background:@c.Color"></span>
+                        <span>@c.Name</span>
+                        @if (!c.IsActive) { <span class="small">（停用）</span> }
+                        <span class="ms-auto small">@c.Items.Count</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        @if (selected is not null)
+        {
+            <div class="card">
+                <div class="card-header d-flex align-items-center gap-2">
+                    「@selected.Name」底下的項目
+                    <a asp-action="EditCategory" asp-route-id="@selected.Code" class="small ms-2">編輯類別</a>
+                    <a asp-action="CreateItem" asp-route-cat="@selected.Code" class="btn btn-primary btn-sm ms-auto">新增項目</a>
+                </div>
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light"><tr><th>代碼</th><th>名稱</th><th>適用機台類型</th><th>狀態</th><th></th></tr></thead>
+                    <tbody>
+                    @if (selected.Items.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">這個類別還沒有項目。</td></tr>
+                    }
+                    @foreach (var i in selected.Items.OrderBy(x => x.Code))
+                    {
+                        <tr class="@(i.IsActive ? "" : "text-muted")">
+                            <td>@i.Code</td>
+                            <td>@i.Name</td>
+                            <td>@(i.EquipTypes.Count == 0 ? "不限" : string.Join("、", i.EquipTypes.Select(t => t.EquipType).Order()))</td>
+                            <td>@(i.IsActive ? "使用中" : "停用")</td>
+                            <td class="text-end"><a asp-action="EditItem" asp-route-id="@i.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-muted small mt-2">已經排過工作的項目不能刪除，只能停用，舊紀錄才查得到。</p>
+        }
+    </div>
+</div>

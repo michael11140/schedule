@@ -1,0 +1,90 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@model ShiftInput
+@{
+    ViewData["Title"] = Model.IsNew ? "新增班別" : "編輯班別";
+    var action = Model.IsNew ? "Create" : "Edit";
+    var rows = new (string Label, string Start, string End, TimeOnly? S, TimeOnly? E, string Hint)[]
+    {
+        ("到班～離班", nameof(ShiftInput.AttendStart), nameof(ShiftInput.AttendEnd), Model.AttendStart, Model.AttendEnd, "必填。整個班從幾點到幾點。"),
+        ("正常工時", nameof(ShiftInput.RegularStart), nameof(ShiftInput.RegularEnd), Model.RegularStart, Model.RegularEnd, "必填。不算加班的那一段。"),
+        ("固定加班", nameof(ShiftInput.FixedOtStart), nameof(ShiftInput.FixedOtEnd), Model.FixedOtStart, Model.FixedOtEnd, "選填。每天固定會加的那一段。"),
+        ("休息 1", nameof(ShiftInput.Break1Start), nameof(ShiftInput.Break1End), Model.Break1Start, Model.Break1End, "選填。"),
+        ("休息 2", nameof(ShiftInput.Break2Start), nameof(ShiftInput.Break2End), Model.Break2Start, Model.Break2End, "選填。"),
+    };
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">@(Model.IsNew ? "新增班別" : $"編輯：{Model.Name}")</h1>
+    <a asp-action="Index" class="ms-auto small">回班別清單</a>
+</div>
+
+<div class="card" style="max-width: 720px">
+    <div class="card-body">
+        <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label asp-for="Code" class="form-label"></label>
+                    @if (Model.IsNew)
+                    {
+                        <input asp-for="Code" class="form-control" placeholder="DAY" />
+                        <div class="form-text">建立後不能改</div>
+                    }
+                    else
+                    {
+                        <input class="form-control" value="@Model.Code" disabled />
+                    }
+                </div>
+                <div class="col-sm-5">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="日班" />
+                </div>
+                <div class="col-sm-4">
+                    <label asp-for="Color" class="form-label"></label>
+                    <input asp-for="Color" type="color" class="form-control form-control-color" />
+                </div>
+            </div>
+
+            <h2 class="h6 mt-4 mb-2">時間</h2>
+            <table class="table table-sm align-middle">
+                <thead><tr><th style="width: 120px"></th><th>開始</th><th>結束</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <th class="fw-normal">@r.Label</th>
+                        <td><input type="time" name="@r.Start" value="@r.S?.ToString("HH:mm")" class="form-control form-control-sm" /></td>
+                        <td><input type="time" name="@r.End" value="@r.E?.ToString("HH:mm")" class="form-control form-control-sm" /></td>
+                        <td class="small text-muted">@r.Hint</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <p class="small text-muted">結束比開始早，表示跨過午夜到隔天（例如 20:00–08:00）。</p>
+
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label asp-for="MonthlyOtCap" class="form-label"></label>
+                    <input asp-for="MonthlyOtCap" type="number" step="0.5" min="0" class="form-control" />
+                </div>
+                <div class="col-sm-8 d-flex align-items-end">
+                    <div class="form-check">
+                        <input asp-for="IsActive" class="form-check-input" />
+                        <label asp-for="IsActive" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+        </form>
+
+        @if (!Model.IsNew)
+        {
+            <form asp-action="Delete" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
+                  onsubmit="return confirm('確定刪除這個班別？')">
+                <button type="submit" class="btn btn-outline-danger btn-sm">刪除班別</button>
+                <span class="small text-muted ms-2">只有沒人用過的班別能刪除。</span>
+            </form>
+        }
+    </div>
+</div>

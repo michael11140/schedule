@@ -41,11 +41,11 @@ public static class NavMenu
         new("設定",
         [
             new("人員", "Admin", "Employees", NeedsLogin: true),
-            new("班組與輪班", "Admin", "Settings", "Crews", NeedsLogin: true),
-            new("班別時段", "Admin", "Settings", "Shifts", NeedsLogin: true),
+            new("班組與輪班", "Admin", "Crews", NeedsLogin: true),
+            new("班別時段", "Admin", "Shifts", NeedsLogin: true),
             new("國定假日", "Admin", "Settings", "Holidays", NeedsLogin: true),
             new("產線與機台", "Admin", "Settings", "Lines", NeedsLogin: true),
-            new("工作項目", "Admin", "Settings", "TaskItems", NeedsLogin: true),
+            new("工作項目", "Admin", "TaskItems", NeedsLogin: true),
             new("管理員帳號", "Admin", "Settings", "Users", NeedsLogin: true),
         ]),
     ];

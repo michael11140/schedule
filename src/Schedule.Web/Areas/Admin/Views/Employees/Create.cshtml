@@ -2,6 +2,14 @@
 @{ ViewData["Title"] = "新增人員"; }
 
 <h1 class="h4 mb-3">新增人員</h1>
+@if (!((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Crews).Any() || !((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Shifts).Any())
+{
+    <div class="alert alert-warning" style="max-width: 640px">
+        新增人員前，要先有
+        <a asp-controller="Shifts" asp-action="Index">班別時段</a> 和
+        <a asp-controller="Crews" asp-action="Index">班組</a>，下面才選得到。
+    </div>
+}
 <div class="card" style="max-width: 640px">
     <div class="card-body">
         <form asp-action="Create" method="post">

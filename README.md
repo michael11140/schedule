@@ -197,7 +197,7 @@ Migration 執行的內容：
 
 - 建立 20 張資料表（人員、班組、班別、出勤、加班、請假、工作安排…）與主鍵、外鍵、檢查條件、索引
 - 開啟 `btree_gist` 擴充功能，用來防止同一人的班組期間重疊
-- 寫入初始資料：出勤狀態（上班、輪休、國定假日、加班、請假）、假別（請假）。班別、班組、工作項目不在這裡，見步驟 4-1
+- 寫入初始資料：出勤狀態（上班、輪休、國定假日、加班、請假）、假別（請假）。班別、班組、工作項目不在這裡，之後在「設定」畫面新增
 - 在 `__EFMigrationsHistory` 資料表記錄做過哪些 Migration，所以重跑不會重複建立
 
 ```powershell
@@ -216,12 +216,12 @@ cd "D:\claude\Schedule\APP"; dotnet tool restore; dotnet ef database update --pr
 | `password authentication failed for user "schedule_app"` | 步驟 3 存的密碼和步驟 2 設的不同 | 重做步驟 3 |
 | `Failed to connect to 127.0.0.1:5432` | PostgreSQL 服務沒有啟動 | 用系統管理員身分執行 `Start-Service postgresql-x64-17` |
 
-### 4-1. 放入自己單位的班別、班組、工作項目
+### 4-1. （選用）一次匯入自己單位的班別、班組、工作項目
 
-**這一步在做什麼**：步驟 4 只建立了通用的出勤狀態。班別時段（幾點到幾點）、班組和輪班規則、工作項目是各單位自己的資料，**不寫在程式碼裡、也不進 Git**，要另外放進資料庫。
+**這一步在做什麼**：步驟 4 只建立了通用的出勤狀態。班別時段（幾點到幾點）、班組和輪班規則、工作項目是各單位自己的資料，**不寫在程式碼裡、也不進 Git**。
 
-- **之後**：在「設定」畫面新增即可（開發中）。
-- **現在**：把這些值寫成本機的 SQL 檔 `docs\company-seed.local.sql`，用 schedule_app 帳號執行。這個檔名結尾是 `.local.sql`，`.gitignore` 會排除它，不會被提交。檔案裡已經寫好用法；已經有的資料不會重複新增。
+- **一般做法**：跳過這一步。網站開起來後，到「設定 → 班別時段」「設定 → 班組與輪班」「設定 → 工作項目」用畫面新增。
+- **要一次搬很多筆時**（例如把開發機的設定搬到正式伺服器）：寫成本機的 SQL 檔 `docs\company-seed.local.sql`，用 schedule_app 帳號執行。這個檔名結尾是 `.local.sql`，`.gitignore` 會排除它，不會被提交。已經有的資料不會重複新增。
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U schedule_app -d schedule -f "D:\claude\Schedule\APP\docs\company-seed.local.sql"
@@ -256,7 +256,7 @@ dotnet run --project "D:\claude\Schedule\APP\src\Schedule.Web" --launch-profile 
 
 ## 正式伺服器
 
-步驟 1、2、4-1 的做法相同（同一份 `setup-db.sql`；本機 SQL 檔另外帶過去），差別如下，細節寫在部署手冊：
+步驟 1、2 的做法相同（同一份 `setup-db.sql`；選用的 4-1 本機 SQL 檔要另外帶過去），差別如下，細節寫在部署手冊：
 
 | 項目 | 開發機 | 正式伺服器 |
 |---|---|---|
@@ -282,13 +282,15 @@ dotnet run --project "D:\claude\Schedule\APP\src\Schedule.Web" --launch-profile 
 | 工作分配 | 派產線、機台、工作給當天上班的人（開發中） | 要 |
 | 加班請假 | 登記與查詢（開發中） | 要 |
 | 統計 | 每月加班時數、46 小時提醒（開發中） | 不用 |
-| 設定 | 人員；班組、班別、假日、產線機台、工作項目、帳號（開發中） | 要 |
+| 設定 | 人員、班組與輪班、班別時段、工作項目；國定假日、產線機台、帳號（開發中） | 要 |
 
 第一次使用，班表和今日頁會顯示步驟引導：
 
 1. 建立管理員帳號
-2. 設定 → 人員：新增人員，同時指定班組、班別時段、開始日（班組、班別要先依步驟 4-1 放好）
-3. 班表 → 產生班表：選月份，一次產生兩個月
+2. 設定 → 班別時段：新增日班、夜班等時段
+3. 設定 → 班組與輪班：新增班組，設定上幾天休幾天、起算日
+4. 設定 → 人員：新增人員，同時指定班組、班別時段、開始日
+5. 班表 → 產生班表：選月份，一次產生兩個月
 
 功能列的項目統一定義在 `src/Schedule.Web/Navigation/NavMenu.cs`。
 
