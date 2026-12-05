@@ -102,10 +102,10 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
 .tv-break { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, #e9ecef 0 3px, transparent 3px 7px); pointer-events: none; }
 .tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
-/* 加班延長出來的時段：不在班內灰底；加班的人自己那段淡綠、左邊綠線 */
+/* 加班延長出來的時段：不在班內灰底；加班的人自己那段是半透明綠色斜紋、蓋在工作色塊上面（z-index 2，滑鼠穿透），一眼看出哪段工作是加班 */
 .tv-off { position: absolute; left: 0; right: 0; background: #f1f3f5; pointer-events: none; }
-.tv-ot { position: absolute; left: 0; right: 0; background: #e6f4ea; border-left: 3px solid #198754; pointer-events: none; }
-.tv-ot span { position: absolute; right: 3px; bottom: 1px; font-size: .7rem; color: #198754; }
+.tv-ot { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-left: 3px solid #198754; background: repeating-linear-gradient(135deg, rgba(25, 135, 84, .22) 0 6px, rgba(25, 135, 84, .10) 6px 12px); }
+.tv-ot span { position: absolute; right: 3px; bottom: 1px; padding: 0 .25rem; border-radius: .2rem; font-size: .7rem; font-weight: 600; color: #fff; background: rgba(25, 135, 84, .85); }
 .tv-bar { position: absolute; z-index: 1; padding: .15rem .3rem; font-size: .75rem; line-height: 1.25; color: #212529; text-decoration: none;
           overflow: hidden; border: 1px solid rgba(0, 0, 0, .25); border-radius: .25rem; }
 a.tv-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
@@ -138,7 +138,7 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .tl-key { display: inline-block; width: 1.2em; height: .9em; vertical-align: -1px; margin-left: .6rem; border: 1px solid #ced4da; border-radius: 2px; }
 .tl-key-break { background: repeating-linear-gradient(45deg, #ced4da 0 3px, transparent 3px 7px); }
 .tl-key-leave { background: #F4B084; opacity: .6; }
-.tl-key-ot { background: #e6f4ea; border-left: 3px solid #198754; }
+.tl-key-ot { border-left: 3px solid #198754; background: repeating-linear-gradient(135deg, rgba(25, 135, 84, .35) 0 3px, rgba(25, 135, 84, .15) 3px 6px); }
 .tl-key-off { background: #f1f3f5; }
 .tl-key-clash { border: 2px solid #dc3545; }
 .tl-key-outside { border: 1px dashed #495057; }
