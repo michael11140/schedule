@@ -86,12 +86,15 @@ public static class OvertimeCalculator
         return Math.Max(0, h);
     }
 
-    /// <summary>某人某天的工時與上限：上班日＝班別上班時數＋加班；休息日只算加班。</summary>
+    /// <summary>某人某天的工時與上限：上班日＝班別上班時數－請假＋加班；休息日、整天請假只算加班。</summary>
     public static (decimal Hours, decimal Cap) DayHours(Attendance a,
-        IReadOnlyDictionary<string, ShiftType> shifts, IEnumerable<Overtime> dayOvertimes)
+        IReadOnlyDictionary<string, ShiftType> shifts, IEnumerable<Overtime> dayOvertimes,
+        IEnumerable<Leave>? dayLeaves = null)
     {
         var shift = a.ShiftCode is { } c ? shifts.GetValueOrDefault(c) : null;
-        var work = a.AttendanceCode == Codes.Attendance.Work && shift is not null ? ShiftWorkHours(shift) : 0;
+        var work = a.AttendanceCode == Codes.Attendance.Work && shift is not null
+            ? Math.Max(0, ShiftWorkHours(shift) - (dayLeaves ?? []).Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime)))
+            : 0;
         var ot = dayOvertimes.Sum(o => Hours(o.StartTime, o.EndTime));
         return (work + ot, shift?.DailyHourCap ?? DefaultDailyCap);
     }

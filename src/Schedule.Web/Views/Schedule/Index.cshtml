@@ -8,17 +8,44 @@
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
 
     DayLook Look(Attendance a) => DayLook.Of(a, Model.Shifts, Model.Types);
-    string CellTitle(Employee e, Attendance a, decimal? ot)
+
+    // 一格的樣子：有請假時，請假的時段塗上假別顏色（由左到右＝到班到離班）；整天請假顯示假別的字
+    (string Text, string Background, decimal? LeaveHours, string LeaveText) Cell(Attendance a)
     {
         var look = Look(a);
-        var shift = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
+        var leaves = Model.Leaves.GetValueOrDefault((a.EmpNo, a.WorkDate));
+        var shift = a.ShiftCode is { } sc ? Model.Shifts.GetValueOrDefault(sc) : null;
+        if (leaves is not { Count: > 0 } || shift is null) return (look.Short, look.Color, null, "");
+
+        var hours = leaves.Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime));
+        var text = string.Join("、", leaves.Select(l =>
+            $"{Model.LeaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? l.LeaveCode} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
+        var bands = LeaveCalculator.Bands(shift, leaves, Model.LeaveTypes);
+        if (a.AttendanceCode == Codes.Attendance.Leave)
+        {
+            // 整天：請最久的那個假別當底色和字
+            var main = leaves.GroupBy(l => l.LeaveCode)
+                .OrderByDescending(g => g.Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime))).First().Key;
+            var type = Model.LeaveTypes.GetValueOrDefault(main);
+            var color = type?.Color ?? look.Color;
+            return (type is null ? look.Short : LeaveCalculator.Short(type), LeaveCalculator.Background(color, bands), null, text);
+        }
+        var shiftLook = DayLook.Of(new Attendance { AttendanceCode = Codes.Attendance.Work, ShiftCode = shift.Code }, Model.Shifts, Model.Types);
+        return (shiftLook.Short, LeaveCalculator.Background(shift.Color, bands), hours, text);
+    }
+    string CellTitle(Employee e, Attendance a, decimal? ot, string leaveText)
+    {
+        var look = Look(a);
+        var shift = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Leave && a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
             ? $" {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
         var otText = ot is { } h ? $"　加班 {OvertimeCalculator.Format(h)} 小時" : "";
-        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{otText}{(a.IsManual ? "（手動）" : "")}";
+        var lvText = leaveText.Length > 0 ? $"　請假 {leaveText}" : "";
+        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{lvText}{otText}{(a.IsManual ? "（手動）" : "")}";
     }
-    // 圖例：使用中的班別時段 + 上班以外的出勤狀態
+    // 圖例：使用中的班別時段 + 上班、請假以外的出勤狀態 + 使用中的假別
     var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (s.Name, s.Color))
-        .Concat(Model.Types.Values.Where(t => t.Code != Codes.Attendance.Work).Select(t => (t.Name, t.Color)))
+        .Concat(Model.Types.Values.Where(t => t.Code is not (Codes.Attendance.Work or Codes.Attendance.Leave)).Select(t => (t.Name, t.Color)))
+        .Concat(Model.LeaveTypes.Values.Where(t => t.IsActive).OrderBy(t => t.Code == Codes.Attendance.Leave).ThenBy(t => t.Code).Select(t => (t.Name, t.Color)))
         .ToList();
 }
 
@@ -33,6 +60,7 @@
             <span style="background:@color">@name</span>
         }
         <span class="ot-legend">+數字 = 加班時數</span>
+        <span class="lv-legend">-數字 = 請假時數</span>
     </div>
 </div>
 
@@ -82,9 +110,9 @@ else
                         {
                             if (r.Days.TryGetValue(d, out var a))
                             {
-                                var look = Look(a);
+                                var cell = Cell(a);
                                 decimal? ot = Model.OtHours.TryGetValue((r.Employee.EmpNo, d), out var h) ? h : null;
-                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@look.Color" title="@CellTitle(r.Employee, a, ot)">@look.Short@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
+                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
                             }
                             else
                             {

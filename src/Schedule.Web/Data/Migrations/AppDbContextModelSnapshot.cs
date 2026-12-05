@@ -494,6 +494,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("short_name");
+
                     b.HasKey("Code")
                         .HasName("pk_leave_types");
 
@@ -502,10 +507,39 @@ namespace Schedule.Web.Data.Migrations
                     b.HasData(
                         new
                         {
-                            Code = "LEAVE",
+                            Code = "ANNUAL",
                             Color = "#F4B084",
                             IsActive = true,
-                            Name = "請假"
+                            Name = "特休"
+                        },
+                        new
+                        {
+                            Code = "PERSONAL",
+                            Color = "#EF9A9A",
+                            IsActive = true,
+                            Name = "事假"
+                        },
+                        new
+                        {
+                            Code = "SICK",
+                            Color = "#F8BBD0",
+                            IsActive = true,
+                            Name = "病假"
+                        },
+                        new
+                        {
+                            Code = "OFFICIAL",
+                            Color = "#D7B899",
+                            IsActive = true,
+                            Name = "公假"
+                        },
+                        new
+                        {
+                            Code = "LEAVE",
+                            Color = "#BCAAA4",
+                            IsActive = true,
+                            Name = "其他假",
+                            ShortName = "假"
                         });
                 });
 

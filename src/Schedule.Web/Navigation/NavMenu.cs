@@ -33,7 +33,7 @@ public static class NavMenu
         new("加班請假",
         [
             new("加班", "", "Overtime", NeedsLogin: true),
-            new("請假", "", "Absence", NeedsLogin: true),
+            new("請假", "", "Leave", NeedsLogin: true),
         ]),
         new("統計",
         [
@@ -44,6 +44,7 @@ public static class NavMenu
             new("人員", "Admin", "Employees", NeedsLogin: true),
             new("班組與輪班", "Admin", "Crews", NeedsLogin: true),
             new("班別時段", "Admin", "Shifts", NeedsLogin: true),
+            new("假別", "Admin", "LeaveTypes", NeedsLogin: true),
             new("國定假日", "Admin", "Settings", "Holidays", NeedsLogin: true),
             new("產線與機台", "Admin", "Settings", "Lines", NeedsLogin: true),
             new("工作項目", "Admin", "TaskItems", NeedsLogin: true),

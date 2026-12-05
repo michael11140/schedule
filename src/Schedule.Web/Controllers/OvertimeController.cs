@@ -68,7 +68,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var employees = await db.Employees.Where(e => e.IsActive).OrderBy(e => e.EmpNo).ToListAsync();
         var attendances = await db.Attendances
             .Where(a => a.WorkDate == day && a.Employee!.IsActive)
-            .Include(a => a.Overtimes)
+            .Include(a => a.Overtimes).Include(a => a.Leaves)
             .ToDictionaryAsync(a => a.EmpNo);
         var totals = await MonthTotals(first, shifts);
 
@@ -87,7 +87,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
             var look = DayLook.Of(a, shifts, types);
             // 當天已有的工時（休息日只算已登記的加班）；送出前 JS 加上這次的時數和上限比較
-            var (dayHours, dayCap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes);
+            var (dayHours, dayCap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves);
             return new
             {
                 empNo = e.EmpNo, name = e.Name, hasSchedule = true,
@@ -249,8 +249,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var messages = new List<string>();
 
         var day = await db.Attendances.Where(a => a.WorkDate == date && emps.Contains(a.EmpNo))
-            .Include(a => a.Overtimes).ToListAsync();
-        var dayOver = day.Select(a => (a.EmpNo, H: OvertimeCalculator.DayHours(a, shifts, a.Overtimes)))
+            .Include(a => a.Overtimes).Include(a => a.Leaves).ToListAsync();
+        var dayOver = day.Select(a => (a.EmpNo, H: OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves)))
             .Where(x => x.H.Hours > x.H.Cap).ToList();
         if (dayOver.Count > 0)
             messages.Add($"{date:M/d} 超過每日工時上限：" + string.Join("、", dayOver.Select(x =>

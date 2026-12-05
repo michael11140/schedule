@@ -21,6 +21,9 @@ public class MonthViewModel
     public Dictionary<DateOnly, string> RestingCrews { get; init; } = [];
     /// <summary>每人每天登記的加班時數合計。</summary>
     public Dictionary<(string EmpNo, DateOnly Date), decimal> OtHours { get; init; } = [];
+    /// <summary>每人每天的請假紀錄。</summary>
+    public Dictionary<(string EmpNo, DateOnly Date), List<Leave>> Leaves { get; init; } = [];
+    public Dictionary<string, LeaveType> LeaveTypes { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     public IEnumerable<DateOnly> Dates
     {
@@ -46,6 +49,9 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
         var otHours = (await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync())
             .GroupBy(o => (o.EmpNo, o.WorkDate))
             .ToDictionary(g => g.Key, g => g.Sum(o => OvertimeCalculator.Hours(o.StartTime, o.EndTime)));
+        var leaves = (await db.Leaves.Where(l => l.WorkDate >= first && l.WorkDate <= last).ToListAsync())
+            .GroupBy(l => (l.EmpNo, l.WorkDate))
+            .ToDictionary(g => g.Key, g => g.OrderBy(l => l.StartTime).ToList());
 
         // 分組：依這個人「目前」的班組＋班別時段（X 日、X 夜…）。
         // 本月看今天（還沒到今天就看當月第一筆）；其他月份看當月最後一筆，月中調班組的人會排在新班組。
@@ -85,7 +91,8 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
         {
             First = first, Last = last, Today = today, Groups = groups,
             Types = await db.AttendanceTypes.ToDictionaryAsync(t => t.Code),
-            Shifts = shifts, RestingCrews = resting, OtHours = otHours,
+            Shifts = shifts, RestingCrews = resting, OtHours = otHours, Leaves = leaves,
+            LeaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code),
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

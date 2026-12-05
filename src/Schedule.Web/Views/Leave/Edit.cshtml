@@ -1,0 +1,113 @@
+@using Schedule.Web.Data.Entities
+@using Schedule.Web.Controllers
+@model Schedule.Web.Controllers.LeaveInput
+@{
+    ViewData["Title"] = "編輯請假";
+    var leave = (Leave)ViewBag.Leave;
+    var shift = (ShiftType?)ViewBag.Shift;
+    var types = (List<LeaveType>)ViewBag.Types;
+    var breaks = new List<string[]>();
+    if (shift?.Break1Start is { } b1s && shift.Break1End is { } b1e) breaks.Add([b1s.ToString("HH:mm"), b1e.ToString("HH:mm")]);
+    if (shift?.Break2Start is { } b2s && shift.Break2End is { } b2e) breaks.Add([b2s.ToString("HH:mm"), b2e.ToString("HH:mm")]);
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">編輯請假</h1>
+    <a asp-action="Index" asp-route-year="@leave.WorkDate.Year" asp-route-month="@leave.WorkDate.Month" class="ms-auto small">回請假清單</a>
+</div>
+
+<div class="card" style="max-width: 640px">
+    <div class="card-body">
+        <p class="mb-3">
+            <strong>@leave.Attendance!.Employee!.Name</strong> <span class="text-muted">@leave.EmpNo</span>
+            　@leave.WorkDate.ToString("yyyy-MM-dd")
+            @if (shift is not null)
+            {
+                <span class="day-pill ms-2" style="background:@shift.Color">@shift.Name @shift.AttendStart.ToString("HH:mm")–@shift.AttendEnd.ToString("HH:mm")</span>
+            }
+        </p>
+        <form asp-action="Edit" asp-route-id="@leave.Id" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <label class="form-label">假別</label>
+            <div class="lv-types mb-3">
+                @foreach (var t in types)
+                {
+                    <label class="lv-type">
+                        <input type="radio" name="LeaveCode" value="@t.Code" checked="@(t.Code == Model.LeaveCode)" />
+                        <span style="background:@t.Color">@t.Name</span>
+                    </label>
+                }
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label class="form-label">開始</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Start", "Start", Model.Start)' />
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label">結束</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label">時數</label>
+                    <div class="form-control-plaintext fw-semibold" id="lv-hours">—</div>
+                </div>
+                <div class="col-12 small" id="lv-quick"
+                     data-shift="@(shift is null ? "" : System.Text.Json.JsonSerializer.Serialize(new { start = shift.AttendStart.ToString("HH:mm"), end = shift.AttendEnd.ToString("HH:mm"), breaks }))"></div>
+                <div class="col-12">
+                    <label asp-for="Note" class="form-label"></label>
+                    <input asp-for="Note" class="form-control" />
+                </div>
+            </div>
+            <div class="form-text">以 15 分鐘為單位，要在班別的到班～離班之內。要改日期或人員，請刪掉這筆後重新登記。</div>
+            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+        </form>
+
+        <form asp-action="Delete" asp-route-id="@leave.Id" method="post" class="mt-4 pt-3 border-top"
+              onsubmit="return confirm('確定刪除這筆請假？')">
+            <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆請假</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const start = document.getElementById('Start');
+    const end = document.getElementById('End');
+    const out = document.getElementById('lv-hours');
+    const quick = document.getElementById('lv-quick');
+    const s = quick.dataset.shift ? JSON.parse(quick.dataset.shift) : null;
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    function span(a, b) {
+        const base = minutes(s.start);
+        const pos = t => { const m = minutes(t); return m < base ? m + 1440 : m; };
+        let x = pos(a), y = pos(b);
+        if (y <= x) y += 1440;
+        return [x, y];
+    }
+    function update() {
+        if (!s || !start.value || !end.value) { out.textContent = '—'; return; }
+        if (start.value === end.value) { out.textContent = '開始和結束相同'; return; }
+        const [x, y] = span(start.value, end.value);
+        let m = y - x;
+        for (const [bs, be] of s.breaks) { const [p, q] = span(bs, be); m -= Math.max(0, Math.min(y, q) - Math.max(x, p)); }
+        out.textContent = String(Math.round(Math.max(0, m) / 6) / 10) + ' 小時';
+    }
+    if (s) {
+        const options = s.breaks.length
+            ? [['上半天', s.start, s.breaks[0][0]], ['下半天', s.breaks[0][1], s.end], ['整個班', s.start, s.end]]
+            : [['整個班', s.start, s.end]];
+        for (const [label, a, b] of options) {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn btn-outline-secondary btn-sm me-1';
+            btn.textContent = `${label} ${a}–${b}`;
+            btn.addEventListener('click', () => { qtimeSet('Start', a); qtimeSet('End', b); });
+            quick.append(btn);
+        }
+    }
+    start.addEventListener('input', update);
+    end.addEventListener('input', update);
+    update();
+})();
+</script>
+}

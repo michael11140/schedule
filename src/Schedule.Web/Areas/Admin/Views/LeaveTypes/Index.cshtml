@@ -1,0 +1,34 @@
+@using Schedule.Web.Data.Entities
+@using Schedule.Web.Services
+@model List<LeaveType>
+@{
+    ViewData["Title"] = "假別";
+    var used = (Dictionary<string, int>)ViewBag.Used;
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">假別</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">新增假別</a>
+</div>
+<p class="text-muted small">登記請假時選的假別。月班表會把請假的時段塗上假別顏色；整天請假時格子顯示「格子顯示字」。顏色最好避開班別和休息用的顏色，才看得出來。</p>
+
+<div class="card" style="max-width: 760px">
+    <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+            <tr><th>代碼</th><th>名稱</th><th>格子</th><th class="text-end">請假紀錄</th><th>狀態</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var t in Model)
+        {
+            <tr class="@(t.IsActive ? "" : "text-muted")">
+                <td><span class="swatch" style="background:@t.Color"></span> @t.Code</td>
+                <td>@t.Name</td>
+                <td><span class="day-pill" style="background:@t.Color">@LeaveCalculator.Short(t)</span></td>
+                <td class="text-end">@used.GetValueOrDefault(t.Code) 筆</td>
+                <td>@(t.IsActive ? "使用中" : "停用")</td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

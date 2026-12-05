@@ -15,16 +15,6 @@ public class TasksController : Controller
         "派好的工作會顯示在「今日」"));
 }
 
-[Authorize]
-public class AbsenceController : Controller
-{
-    public IActionResult Index() => View("ComingSoon", new ComingSoonModel("請假",
-        "登記與查詢請假。",
-        "可以只請某天的幾個小時，也可以請一段日期",
-        "月班表格子依請假時段塗上假別顏色，下面寫「-時數」",
-        "每種假別有自己的顏色"));
-}
-
 public class StatsController : Controller
 {
     public IActionResult Index() => View("ComingSoon", new ComingSoonModel("統計",

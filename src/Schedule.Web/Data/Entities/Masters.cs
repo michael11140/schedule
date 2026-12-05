@@ -19,10 +19,13 @@ public class AttendanceType
     public string Color { get; set; } = "#FFFFFF";
 }
 
+/// <summary>假別：特休、病假…，每種有自己的顏色，月班表用來塗請假的時段。</summary>
 public class LeaveType
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    /// <summary>整天請假時格子裡顯示的字；空白 = 名稱第一個字。</summary>
+    public string? ShortName { get; set; }
     public string Color { get; set; } = "#F4B084";
     public bool IsActive { get; set; } = true;
 }

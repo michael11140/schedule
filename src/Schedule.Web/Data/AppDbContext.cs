@@ -120,6 +120,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.Color).HasMaxLength(7);
         });
 

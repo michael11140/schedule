@@ -33,14 +33,16 @@
 | [TodayController.cs](#c-today) | `/`、`/Today` | 今日（首頁）：某天誰上班 |
 | [ScheduleController.cs](#c-schedule) | `/Schedule` | 月班表 |
 | [OvertimeController.cs](#c-overtime) | `/Overtime` | 加班：登記、清單、本月累計、上限提醒 |
+| [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記（整天或幾個小時）、清單、本月請假時數 |
 | [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員 |
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
-| [PlannedControllers.cs](#c-planned) | `/Tasks`、`/Absence`、`/Stats` | 工作分配、請假、統計（開發中） |
+| [PlannedControllers.cs](#c-planned) | `/Tasks`、`/Stats` | 工作分配、統計（開發中） |
 | [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
 | [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
 | [Areas/Admin/Controllers/CrewsController.cs](#c-crews) | `/Admin/Crews` | 設定：班組與輪班 |
 | [Areas/Admin/Controllers/ShiftsController.cs](#c-shifts) | `/Admin/Shifts` | 設定：班別時段 |
+| [Areas/Admin/Controllers/LeaveTypesController.cs](#c-leavetypes) | `/Admin/LeaveTypes` | 設定：假別 |
 | [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
 | [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定裡還沒做的項目（開發中） |
 
@@ -58,6 +60,8 @@
 | [Views/Schedule/Index.cshtml](#v-schedule) | 月班表 |
 | [Views/Overtime/Index.cshtml](#v-overtime-index) | 加班：登記表單、當月清單、本月累計 |
 | [Views/Overtime/Edit.cshtml](#v-overtime-edit) | 編輯一筆加班 |
+| [Views/Leave/Index.cshtml](#v-leave-index) | 請假：登記表單、當月清單、本月請假時數 |
+| [Views/Leave/Edit.cshtml](#v-leave-edit) | 編輯一筆請假 |
 | [Views/Account/Login.cshtml](#v-login) | 管理登入 |
 | [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
 | [Areas/Admin/Views/Employees/Index.cshtml](#v-emp-index) | 人員清單 |
@@ -68,6 +72,8 @@
 | [Areas/Admin/Views/Crews/Edit.cshtml](#v-crews-edit) | 新增、編輯班組（含輪班預覽） |
 | [Areas/Admin/Views/Shifts/Index.cshtml](#v-shifts-index) | 班別時段清單 |
 | [Areas/Admin/Views/Shifts/Edit.cshtml](#v-shifts-edit) | 新增、編輯班別時段 |
+| [Areas/Admin/Views/LeaveTypes/Index.cshtml](#v-leavetypes) | 假別清單 |
+| [Areas/Admin/Views/LeaveTypes/Edit.cshtml](#v-leavetypes) | 新增、編輯假別 |
 | [Areas/Admin/Views/TaskItems/Index.cshtml](#v-tasks-index) | 工作類別與項目 |
 | [Areas/Admin/Views/TaskItems/Category.cshtml](#v-tasks-category) | 新增、編輯工作類別 |
 | [Areas/Admin/Views/TaskItems/Item.cshtml](#v-tasks-item) | 新增、編輯工作項目 |
@@ -97,6 +103,7 @@
 | [Services/ScheduleGenerator.cs](#s-generator) | 產生班表：讀資料庫 → 計算 → 寫回 |
 | [Services/SetupStatus.cs](#s-setupstatus) | 第一次使用的進度 |
 | [Services/OvertimeCalculator.cs](#s-overtime) | 加班時數、當天工時、每月累計與上限 |
+| [Services/LeaveCalculator.cs](#s-leave) | 請假時數（扣休息）、是否整天、月班表格子的請假色塊 |
 | [Services/DayLook.cs](#s-daylook) | 一天的出勤在畫面上顯示的字和顏色 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
@@ -104,6 +111,7 @@
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
+| [tests/Schedule.Tests/LeaveCalculatorTests.cs](#t-tests) | 請假時數與格子上色的測試 |
 
 ### 一個請求怎麼跑
 
@@ -214,8 +222,27 @@
 
 - **上限提醒只提醒不擋**：`WarnOverCap` 在存檔後檢查「當天工時 > 每日工時上限」和「本月加班 > 每月加班上限」，有的話放進 `TempData["Warning"]`（黃色訊息）。上限都在[班別時段](#c-shifts)設定，計算方式見 [OvertimeCalculator](#s-overtime)。
 - `CheckQuarter`：開始、結束的分鐘只能是 00、15、30、45。
+- 當天工時會扣掉當天的請假時數（見 [OvertimeCalculator.DayHours](#s-overtime)）。
 
 同一個檔案裡的資料類別：`OvertimeInput`、`OvertimeRow`、`OvertimeTotalRow`、`OvertimePageModel`、`QuarterTimeModel`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-leave"></a>
+### [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs)
+
+加班請假 › 請假。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(int? year, int? month, string? emp)` | `/Leave?year=2026&month=12&emp=E001` | 上方登記表單（日期預設今天）；下方這個月的請假清單（可篩選人員）和每人每種假別的時數 | [Leave/Index.cshtml](#v-leave-index) |
+| `DayInfo(DateOnly date)` | `/Leave/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員在這天的班別（名稱、顏色）、能不能請假（上班日才能）、到班與離班時間、休息時間、這天已請的假。表單用來列人員、算時數、給「上半天／下半天／整個班」按鈕 | JSON |
+| `Create(LeaveInput)` POST | `/Leave/Create` | 一次登記多人。**整天**：可以選一段日期（最多 62 天），每個上班日請整個班（到班～離班），休息日和沒有班表的日子自動跳過。**只請幾個小時**：只能選一天，時間 15 分鐘為單位、要在班別的到班～離班之內。都會檢查：要選假別、不能和同一天已有的請假重疊；只選一天時，那天不是上班日或沒有班表會直接告訴使用者 | 回清單；有錯就重新顯示表單 |
+| `Edit(int id)` GET／POST | `/Leave/Edit/{id}` | 改假別、時間、備註（日期、人員不能改）。同樣檢查範圍和重疊 | [Leave/Edit.cshtml](#v-leave-edit) |
+| `Delete(int id)` POST | `/Leave/Delete/{id}` | 刪除一筆 | 回清單 |
+
+- **整天請假的出勤狀態**：`SyncFullDay` 在新增、修改、刪除後檢查，當天請假時數 ≥ 班別上班時數（扣休息）時，出勤狀態改成「請假」並標成手動（重新產生班表不會蓋掉）；不再請滿時改回「上班」、取消手動。班別時段一直保留，月班表才知道要畫哪個班。整天請假的日子不算班別固定加班。
+- `Overlaps`：在班別的時間軸上比較兩段請假是否重疊，跨夜班也正確。
+
+同一個檔案裡的資料類別：`LeaveInput`、`LeaveRow`、`LeaveTotalRow`、`LeavePageModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-account"></a>
 ### [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs)
@@ -249,7 +276,6 @@
 | 類別 | 方法 | 網址 | 需要登入 | 顯示的 View |
 |---|---|---|---|---|
 | `TasksController` | `Index()` | `/Tasks` | 要 | [ComingSoon.cshtml](#v-comingsoon)（工作分配） |
-| `AbsenceController` | `Index()` | `/Absence` | 要 | [ComingSoon.cshtml](#v-comingsoon)（請假） |
 | `StatsController` | `Index()` | `/Stats` | 不用 | [ComingSoon.cshtml](#v-comingsoon)（統計） |
 
 <a id="c-employees"></a>
@@ -344,6 +370,20 @@
 
 同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
 
+<a id="c-leavetypes"></a>
+### [Areas/Admin/Controllers/LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs)
+
+設定 › 假別。要登入。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index()` | `/Admin/LeaveTypes` | 列出所有假別和各有幾筆請假紀錄（「其他假」排最後） | [LeaveTypes/Index.cshtml](#v-leavetypes) |
+| `Create()` GET／POST | `/Admin/LeaveTypes/Create` | 新增假別，代碼轉大寫 | [LeaveTypes/Edit.cshtml](#v-leavetypes) |
+| `Edit(string id)` GET／POST | `/Admin/LeaveTypes/Edit/{代碼}` | 改名稱、格子顯示字、顏色、使用中 | [LeaveTypes/Edit.cshtml](#v-leavetypes) |
+| `Delete(string id)` POST | `/Admin/LeaveTypes/Delete/{代碼}` | 沒有請假紀錄才刪除；有的話請改成停用 | 回清單／回編輯頁顯示錯誤 |
+
+同一個檔案裡的資料類別：`LeaveTypeInput`，見[畫面用的 Model](#m-viewmodels)。
+
 <a id="c-taskitems"></a>
 ### [Areas/Admin/Controllers/TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs)
 
@@ -424,7 +464,7 @@
 月班表。Model 是 `MonthViewModel`。
 
 - **月份切換**：‹ 上個月、› 下個月、「本月」。
-- **圖例**：右上角列出使用中的班別時段和上班以外的出勤狀態（輪休、國定假日、休息日加班、請假）的顏色，最後是「+數字 = 加班時數」。
+- **圖例**：右上角列出使用中的班別時段、輪休、國定假日、休息日加班、使用中的假別的顏色，最後是「+數字 = 加班時數」「-數字 = 請假時數」。
 - **步驟引導／這個月沒有班表**：同今日頁。
 - **班表**（表格）：
   - 第一列：日期和星期，週末紅字，今天加藍框。
@@ -432,7 +472,8 @@
   - 依「班組＋班別」分組，每組一個標題列，例如「A 班 日班（1 人）」。
   - 每人一列，每天一格。字和底色由 [DayLook](#s-daylook) 決定：上班日用班別時段的「格子顯示字」（沒填就用名稱第一個字）和班別顏色；休／國／加（休息日加班）／假用出勤狀態的顏色。
   - 有登記加班的格子，字下面多一行紅字 `+時數`（例如 `+2`）。
-  - 滑鼠停在格子上會顯示完整資訊：姓名、日期、狀態、班別時間、加班時數，以及是否手動改過。
+  - **請假**：格子從左到右代表那天的班（到班～離班），請假的時段塗上假別顏色，例如日班請上半天，左半邊變特休的橘色，字下面多一行咖啡色 `-時數`（扣掉休息後的時數）。整天請假整格塗滿假別顏色，字改成假別的格子顯示字（特、病…），不寫時數。上色用 [LeaveCalculator](#s-leave) 的 `Bands`、`Background` 算出 CSS 漸層。
+  - 滑鼠停在格子上會顯示完整資訊：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數，以及是否手動改過。
   - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
   - 左邊姓名欄和上方日期列捲動時固定不動。
 
@@ -454,6 +495,25 @@
 ### [Views/Overtime/Edit.cshtml](../src/Schedule.Web/Views/Overtime/Edit.cshtml)
 
 編輯一筆加班。Model 是 `OvertimeInput`。上方顯示人員和日期（不能改），可以改開始、結束、備註，時數即時計算；下方有「刪除這筆加班」。
+
+<a id="v-leave-index"></a>
+### [Views/Leave/Index.cshtml](../src/Schedule.Web/Views/Leave/Index.cshtml)
+
+請假頁。Model 是 `LeavePageModel`。
+
+- **登記請假**（表單），分四步：
+  1. 誰要請假：和加班頁一樣，JavaScript 呼叫 `DayInfo` 列出所有在職人員，可複選、可搜尋；右邊色塊是所選（第一天）日期的班別。
+  2. 假別：每種假別一個彩色按鈕，選中的加粗框。
+  3. 哪幾天：選「整天」時有「從～到」兩個日期；選「只請幾個小時」時只有一個日期，加上開始、結束（[_QuarterTime](#v-quartertime)）。勾選的人班別相同時，會自動帶入到班～離班，並出現「上半天（到班～第一段休息開始）」「下半天（第一段休息結束～離班）」「整個班」按鈕，旁邊即時顯示扣掉休息後的時數。
+  4. 備註（選填）。
+  - 黃色提醒：這天沒有班表、這天不是上班日（不用請假）、這天已經有請假。
+- **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、假別（色塊）、時間（整天會註明）與班別、時數、備註、編輯、刪除。
+- **本月請假時數**：每人一列，每種假別一欄，最後是合計。
+
+<a id="v-leave-edit"></a>
+### [Views/Leave/Edit.cshtml](../src/Schedule.Web/Views/Leave/Edit.cshtml)
+
+編輯一筆請假。Model 是 `LeaveInput`。上方顯示人員、日期、當天班別（不能改）；可以改假別、開始、結束、備註，有上半天／下半天／整個班按鈕，時數即時計算（扣休息）；下方有「刪除這筆請假」。
 
 <a id="v-quartertime"></a>
 ### [Views/Shared/_QuarterTime.cshtml](../src/Schedule.Web/Views/Shared/_QuarterTime.cshtml)
@@ -543,6 +603,11 @@
 - 時間表格：到班～離班、正常工時、固定加班、休息 1、休息 2，每列「開始」「結束」兩個時間欄，右邊寫必填或選填。
 - 每月加班上限（小時）、每日工時上限（小時）、使用中。編輯時另有「刪除班別」。
 
+<a id="v-leavetypes"></a>
+### [Areas/Admin/Views/LeaveTypes/Index.cshtml、Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/LeaveTypes/)
+
+假別清單（Model 是 `List<LeaveType>`）：顏色方塊＋代碼、名稱、整天請假時格子的樣子、請假紀錄筆數、狀態、編輯按鈕。編輯頁（Model 是 `LeaveTypeInput`）：代碼（新增後不能改）、名稱、格子顯示字（空白 = 名稱第一個字）、顏色、使用中，另有「刪除假別」。
+
 <a id="v-tasks-index"></a>
 ### [Areas/Admin/Views/TaskItems/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Index.cshtml)
 
@@ -607,7 +672,7 @@
 |---|---|---|
 | `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`IsActive` |
 | `AttendanceType` → `attendance_types` | 出勤狀態（上班、輪休、國定假日、休息日加班、請假，可再新增） | `Code`、`Name`、`IsWorking` 算不算上班、`Color` 月班表底色 |
-| `LeaveType` → `leave_types` | 假別（目前只有「請假」） | `Code`、`Name`、`Color`、`IsActive` |
+| `LeaveType` → `leave_types` | 假別（特休、事假、病假、公假、其他假，可在「設定 → 假別」維護） | `Code`、`Name`、`ShortName` 整天請假時格子顯示的字、`Color`、`IsActive` |
 | `TaskCategory` → `task_categories` | 工作類別（教育訓練、清機、保養、支援） | `Code`、`Name`、`Color`、`Items` |
 | `TaskItem` → `task_items` | 工作項目（隸屬某個工作類別） | `Code`、`CategoryCode`、`Name`、`EquipTypes`（可在哪些機台類型做；沒有 = 通用） |
 | `TaskItemEquipType` → `task_item_equip_types` | 工作項目 ↔ 機台類型（多對多） | `ItemCode`、`EquipType`（文字，例如洗車機） |
@@ -651,7 +716,7 @@ EF Core 和資料庫之間的橋樑。
 | 資料 | 內容 |
 |---|---|
 | 出勤狀態 | 上班（白）、輪休（灰）、國定假日（灰）、休息日加班（綠，代碼 OT）、請假（橘）。排班程式會用到這五種，所以一定要有 |
-| 假別 | 請假 |
+| 假別 | 特休（橘）、事假（淺紅）、病假（粉紅）、公假（淺咖啡）、其他假（灰咖啡，代碼 LEAVE，格子顯示「假」）。都是勞基法的通用分類；顏色避開班別常用的黃、紫、藍和休息的灰、休息日加班的綠。管理員可以在「設定 → 假別」改名稱、顏色或新增 |
 
 **不放在這裡的**：
 - 班別時段、班組與輪班規則、工作類別與項目：這些是各單位自己的資料，由管理員在「設定」畫面輸入，不寫在程式碼裡。要一次匯入很多筆時，可以用本機的 `docs/company-seed.local.sql`（不進 Git，見 README 步驟 4-1）。
@@ -669,6 +734,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_RestDayOvertimeColor.cs` | 出勤狀態 OT 改名「休息日加班」、顏色改綠 |
 | `*_ShiftShortName.cs` | `shift_types` 加 `short_name`（格子顯示字） |
 | `*_ShiftDailyHourCap.cs` | `shift_types` 加 `daily_hour_cap`（每日工時上限，預設 12） |
+| `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -689,12 +755,17 @@ EF Core 和資料庫之間的橋樑。
 | `TodayViewModel` | 同上 | 今日 | 日期、今天、上班的組、沒上班的組、第一次使用進度 |
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
-| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、第一次使用進度、日期清單 |
+| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、第一次使用進度、日期清單 |
 | `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、備註 |
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
 | `OvertimePageModel` | 同上 | 加班頁 | 月份、人員篩選、表單內容、清單、累計、篩選用人員清單 |
 | `QuarterTimeModel` | 同上 | [_QuarterTime](#v-quartertime) | 欄位名稱、id、目前的值 |
+| `LeaveInput` | [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs) | 登記、編輯請假 | 人員（多選）、假別、從、到、整天或幾個小時、開始、結束、備註 |
+| `LeaveRow` | 同上 | 請假清單 | 一筆請假、姓名、假別、班別名稱、時數、是否整天 |
+| `LeaveTotalRow` | 同上 | 本月請假時數 | 工號、姓名、每種假別的時數；`Total` 合計 |
+| `LeavePageModel` | 同上 | 請假頁 | 月份、人員篩選、表單內容、使用中假別、清單、時數、篩選用人員清單 |
+| `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
 | `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
 | `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
@@ -771,11 +842,28 @@ EF Core 和資料庫之間的橋樑。
 | `Overlaps(s1, e1, s2, e2)` | 同一天兩段時間是否重疊（相接不算） |
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
-| `DayHours(attendance, shifts, dayOvertimes)` | 當天工時與上限：上班日＝班別上班時數＋當天加班；休息日只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
+| `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
 | `MonthTotals(attendances, overtimes, shifts)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班；上限用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`，沒有就用 46 |
 | `Format(hours)` | 顯示用：2 → 「2」、1.5 → 「1.5」 |
 
 資料類別：`MonthOvertime`（工號、固定、登記、上限；`Total` 合計、`IsOver` 是否超過）。
+
+<a id="s-leave"></a>
+### [Services/LeaveCalculator.cs](../src/Schedule.Web/Services/LeaveCalculator.cs)
+
+純計算，不碰資料庫。請假時間都放在「當天班別的時間軸」上看：從到班時間起算，早於到班的時間算隔天，所以夜班（例如 20:00–05:00）請 01:00–05:00 也比較得出來。
+
+| 方法 | 做什麼 |
+|---|---|
+| `ShiftSpan(shift)`、`Pos(shift, time)`、`LeaveSpan(shift, start, end)` | 換成班別時間軸上的分鐘 |
+| `Within(shift, start, end)` | 請假是否完全落在到班～離班之內 |
+| `Hours(shift, start, end)` | 請假時數：扣掉和休息 1、休息 2 重疊的部分。例如日班 08:00–17:00、12–13 休息，請 08:00–12:00 是 4 小時，請整個班是 8 小時 |
+| `IsFullDay(shift, leaves)` | 當天請假時數 ≥ 班別上班時數，就算整天 |
+| `Bands(shift, leaves, types)` | 每段請假在格子裡從左邊幾 % 到幾 %、用哪個假別顏色 |
+| `Background(baseColor, bands)` | 組成 CSS `linear-gradient`：底色是班別顏色，請假的部分換成假別顏色；沒有請假就只回傳底色 |
+| `Short(leaveType)` | 整天請假時格子裡的字：格子顯示字，沒填就用名稱第一個字 |
+
+資料類別：`LeaveBand`（From、To 百分比、顏色）。
 
 <a id="s-daylook"></a>
 ### [Services/DayLook.cs](../src/Schedule.Web/Services/DayLook.cs)
@@ -800,9 +888,9 @@ EF Core 和資料庫之間的橋樑。
 | 班表 | 月班表、產生班表 🔒 |
 | 今日 | 今日 |
 | 工作分配 | 工作分配 🔒 |
-| 加班請假 | 加班 🔒、請假 🔒（請假開發中） |
+| 加班請假 | 加班 🔒、請假 🔒 |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。國定假日、產線與機台、管理員帳號還在 SettingsController（開發中） |
+| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。國定假日、產線與機台、管理員帳號還在 SettingsController（開發中） |
 
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。
 
@@ -820,6 +908,7 @@ EF Core 和資料庫之間的橋樑。
 | 顏色方塊 `.swatch` | 班別、工作類別旁的小色塊 |
 | 加班 `.ot-step`、`.day-pill`（`.none` 沒有班表）、`.ot-people`、`.ot-person`、`.ot-total` | 表單步驟標題、班別色塊標籤、登記表單的人員勾選區、本月累計的進度條 |
 | 月班表加班 `.sched td.cell .ot`、`.legend .ot-legend` | 格子下方紅字 `+時數`、圖例的說明 |
+| 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
 
 <a id="w-js"></a>
 ### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)
@@ -845,3 +934,9 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `OvertimeCalculatorTests.Overlaps_TouchingIsNotOverlap` | 重疊判斷，相接不算、跨夜也算得對 |
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |
+| `LeaveCalculatorTests.Hours_SubtractsBreaks` | 上半天、下半天、整個班、跨過休息的請假時數 |
+| `LeaveCalculatorTests.Hours_NightShiftAcrossMidnight` | 跨夜班別的請假時數（扣掉午夜的休息） |
+| `LeaveCalculatorTests.Within_ChecksShiftSpan` | 請假超出到班～離班會被擋 |
+| `LeaveCalculatorTests.IsFullDay_WhenLeavesCoverWorkHours` | 上半天＋下半天＝整天 |
+| `LeaveCalculatorTests.Background_PaintsLeavePortion` | 格子塗色的位置與 CSS 漸層 |
+| `LeaveCalculatorTests.DayHours_SubtractsLeave` | 當天工時扣掉請假 |

@@ -1,0 +1,332 @@
+@using Schedule.Web.Services
+@using Schedule.Web.Controllers
+@model Schedule.Web.Controllers.LeavePageModel
+@{
+    ViewData["Title"] = "請假";
+    var prev = Model.First.AddMonths(-1);
+    var next = Model.First.AddMonths(1);
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+    var typeCodes = Model.Totals.SelectMany(t => t.ByType.Keys).Distinct().ToHashSet();
+    var totalTypes = Model.Types.Where(t => typeCodes.Contains(t.Code)).ToList();
+}
+
+<h1 class="h4 mb-3">請假</h1>
+
+<div class="card mb-4" style="max-width: 980px">
+    <div class="card-body">
+        <h2 class="h6 mb-3">登記請假</h2>
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <h3 class="ot-step">1. 誰要請假</h3>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="small text-muted" id="lv-count">可複選</span>
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
+                       placeholder="搜尋姓名或工號" id="lv-search" />
+            </div>
+            <div id="lv-people" class="ot-people"
+                 data-url="@Url.Action("DayInfo")"
+                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
+            <div class="form-text">右邊色塊是這個人在下面所選（第一天）日期的班別。</div>
+
+            <h3 class="ot-step mt-4">2. 假別</h3>
+            <div class="lv-types">
+                @if (Model.Types.Count == 0)
+                {
+                    <span class="text-muted small">還沒有使用中的假別，請到「設定 → 假別」新增。</span>
+                }
+                @foreach (var t in Model.Types)
+                {
+                    <label class="lv-type">
+                        <input type="radio" name="Input.LeaveCode" value="@t.Code" checked="@(t.Code == Model.Input.LeaveCode)" />
+                        <span style="background:@t.Color">@t.Name</span>
+                    </label>
+                }
+            </div>
+
+            <h3 class="ot-step mt-4">3. 哪幾天</h3>
+            <div class="d-flex gap-4 mb-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="Input.WholeDay" id="lv-whole" value="true" checked="@Model.Input.WholeDay" />
+                    <label class="form-check-label" for="lv-whole">整天（可以選一段日期）</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="Input.WholeDay" id="lv-part" value="false" checked="@(!Model.Input.WholeDay)" />
+                    <label class="form-check-label" for="lv-part">只請幾個小時（一天）</label>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label class="form-label" for="Input_From" id="lv-from-label">從</label>
+                    <input asp-for="Input.From" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-3" id="lv-to-box">
+                    <label asp-for="Input.To" class="form-label"></label>
+                    <input asp-for="Input.To" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-3 lv-part">
+                    <label class="form-label">開始</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
+                </div>
+                <div class="col-sm-3 lv-part">
+                    <label class="form-label">結束</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
+                </div>
+            </div>
+            <div class="lv-part mt-2 small">
+                <span id="lv-quick"></span>
+                <span class="ms-2 fw-semibold" id="lv-hours"></span>
+            </div>
+            <div class="form-text" id="lv-hint-whole">整天＝整個班。一段日期裡的休息日會自動跳過。</div>
+            <div class="form-text lv-part">以 15 分鐘為單位，要在當天班別的到班～離班之內；和休息時間重疊的部分不算請假時數。</div>
+
+            <h3 class="ot-step mt-4">4. 備註（選填）</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="家裡有事" aria-label="備註" />
+            <div id="lv-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
+            <button type="submit" class="btn btn-primary mt-3">登記</button>
+        </form>
+    </div>
+</div>
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
+    <h2 class="h5 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")請假</h2>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <form method="get" asp-action="Index" class="ms-auto">
+        <input type="hidden" name="year" value="@Model.First.Year" />
+        <input type="hidden" name="month" value="@Model.First.Month" />
+        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="篩選人員">
+            <option value="">全部人員</option>
+            @foreach (var p in Model.People)
+            {
+                <option value="@p.EmpNo" selected="@(p.EmpNo == Model.Emp)">@p.Name @p.EmpNo</option>
+            }
+        </select>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>日期</th><th>人員</th><th>假別</th><th>時間</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
+                </thead>
+                <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">這個月還沒有登記請假。</td></tr>
+                }
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td class="text-nowrap">@r.Leave.WorkDate.ToString("M/d") <span class="text-muted small">@week[(int)r.Leave.WorkDate.DayOfWeek]</span></td>
+                        <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Leave.EmpNo</span></td>
+                        <td><span class="day-pill" style="background:@(r.Type?.Color ?? "#fff")">@(r.Type?.Name ?? r.Leave.LeaveCode)</span></td>
+                        <td class="text-nowrap">
+                            @r.Leave.StartTime.ToString("HH:mm")–@r.Leave.EndTime.ToString("HH:mm")
+                            @if (r.FullDay) { <span class="text-muted small">整天</span> }
+                            <div class="text-muted small">@r.ShiftName</div>
+                        </td>
+                        <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
+                        <td class="small">@r.Leave.Note</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
+                            <form asp-action="Delete" asp-route-id="@r.Leave.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('確定刪除這筆請假？')">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="h6">本月請假時數</h3>
+                <p class="small text-muted">扣掉休息時間後的小時數。</p>
+                @if (Model.Totals.Count == 0)
+                {
+                    <div class="text-muted small">這個月沒有請假。</div>
+                }
+                else
+                {
+                    <table class="table table-sm small mb-0">
+                        <thead>
+                            <tr>
+                                <th>人員</th>
+                                @foreach (var t in totalTypes) { <th class="text-end"><span class="swatch" style="background:@t.Color"></span>@t.Name</th> }
+                                <th class="text-end">合計</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in Model.Totals)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@row.Name</td>
+                                @foreach (var t in totalTypes)
+                                {
+                                    <td class="text-end">@(row.ByType.TryGetValue(t.Code, out var h) ? OvertimeCalculator.Format(h) : "")</td>
+                                }
+                                <td class="text-end fw-semibold">@OvertimeCalculator.Format(row.Total)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const from = document.getElementById('Input_From');
+    const to = document.getElementById('Input_To');
+    const start = document.getElementById('Input_Start');
+    const end = document.getElementById('Input_End');
+    const whole = document.getElementById('lv-whole');
+    const part = document.getElementById('lv-part');
+    const box = document.getElementById('lv-people');
+    const search = document.getElementById('lv-search');
+    const count = document.getElementById('lv-count');
+    const warn = document.getElementById('lv-warn');
+    const quick = document.getElementById('lv-quick');
+    const hoursEl = document.getElementById('lv-hours');
+    const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
+    let people = [];
+    let timesManual = !!start.value;
+
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const fmt = h => String(Math.round(h * 10) / 10);
+    const checkedPeople = () => people.filter(p => selected.has(p.empNo));
+
+    // 勾選的人都上同一個班別（到班、離班、休息都一樣）時，才能算時數、給快捷鍵
+    function commonShift() {
+        const ws = checkedPeople().filter(p => p.working);
+        if (!ws.length) return null;
+        const key = p => JSON.stringify([p.start, p.end, p.breaks]);
+        return ws.every(p => key(p) === key(ws[0])) ? ws[0] : null;
+    }
+    // 換到班別時間軸上（早於到班的時間算隔天），和伺服器的 LeaveCalculator 一樣
+    function span(s, a, b) {
+        const base = minutes(s.start);
+        const pos = t => { const m = minutes(t); return m < base ? m + 1440 : m; };
+        let x = pos(a), y = pos(b);
+        if (y <= x) y += 1440;
+        return [x, y];
+    }
+    function leaveHours(s, a, b) {
+        const [x, y] = span(s, a, b);
+        let m = y - x;
+        for (const [bs, be] of s.breaks) {
+            const [p, q] = span(s, bs, be);
+            m -= Math.max(0, Math.min(y, q) - Math.max(x, p));
+        }
+        return Math.max(0, m) / 60;
+    }
+
+    function setMode() {
+        const isPart = part.checked;
+        document.querySelectorAll('.lv-part').forEach(el => el.hidden = !isPart);
+        document.getElementById('lv-to-box').hidden = isPart;
+        document.getElementById('lv-hint-whole').hidden = isPart;
+        document.getElementById('lv-from-label').textContent = isPart ? '日期' : '從';
+        update();
+    }
+
+    function update() {
+        const checked = checkedPeople();
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
+        const msgs = [];
+        const single = part.checked || !to.value || to.value === from.value;
+        const none = checked.filter(p => !p.hasSchedule);
+        const off = checked.filter(p => p.hasSchedule && !p.working);
+        if (single && none.length) msgs.push('這天沒有班表，無法登記：' + none.map(p => p.name).join('、'));
+        if (single && off.length) msgs.push('這天不是上班日，不用請假：' + off.map(p => `${p.name}（${p.label}）`).join('、'));
+        const taken = checked.filter(p => p.taken.length);
+        if (taken.length) msgs.push('這天已經有請假：' + taken.map(p => `${p.name} ${p.taken.join('、')}`).join('；'));
+        warn.hidden = msgs.length === 0;
+        warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
+
+        // 只請幾個小時：快捷鍵（上半天、下半天、整個班）與時數
+        quick.replaceChildren();
+        hoursEl.textContent = '';
+        if (!part.checked) return;
+        const s = commonShift();
+        if (!s) {
+            if (checked.filter(p => p.working).length > 1) quick.textContent = '勾選的人班別不同，請自己填時間。';
+            return;
+        }
+        if (!timesManual && !start.value) { qtimeSet('Input_Start', s.start); qtimeSet('Input_End', s.end); }
+        const options = [];
+        if (s.breaks.length) {
+            options.push(['上半天', s.start, s.breaks[0][0]]);
+            options.push(['下半天', s.breaks[0][1], s.end]);
+        }
+        options.push(['整個班', s.start, s.end]);
+        for (const [label, a, b] of options) {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn btn-outline-secondary btn-sm me-1';
+            btn.textContent = `${label} ${a}–${b}`;
+            btn.addEventListener('click', () => { qtimeSet('Input_Start', a); qtimeSet('Input_End', b); });
+            quick.append(btn);
+        }
+        if (start.value && end.value && start.value !== end.value)
+            hoursEl.textContent = `= ${fmt(leaveHours(s, start.value, end.value))} 小時`;
+    }
+
+    function render() {
+        box.replaceChildren();
+        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
+        const q = search.value.trim().toLowerCase();
+        for (const p of people) {
+            const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
+            if (!hit && !selected.has(p.empNo)) continue;
+            const label = document.createElement('label');
+            label.className = 'ot-person' + (p.working ? '' : ' off');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.name = 'Input.EmpNos'; cb.value = p.empNo; cb.className = 'form-check-input mt-0';
+            cb.checked = selected.has(p.empNo);
+            cb.addEventListener('change', () => { cb.checked ? selected.add(p.empNo) : selected.delete(p.empNo); update(); });
+            const name = document.createElement('span');
+            name.textContent = p.name + ' ';
+            const no = document.createElement('small');
+            no.className = 'text-muted'; no.textContent = p.empNo;
+            name.append(no);
+            const pill = document.createElement('span');
+            pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
+            if (p.hasSchedule) pill.style.background = p.color;
+            pill.textContent = p.label;
+            if (p.taken.length) pill.title = '已請：' + p.taken.join('、');
+            label.append(cb, name, pill);
+            box.append(label);
+        }
+        update();
+    }
+
+    async function load() {
+        const res = await fetch(from.value ? `${box.dataset.url}?date=${from.value}` : box.dataset.url);
+        people = res.ok ? await res.json() : [];
+        render();
+    }
+
+    from.addEventListener('change', () => {
+        if (!to.value || to.value < from.value) to.value = from.value;
+        load();
+    });
+    to.addEventListener('change', update);
+    whole.addEventListener('change', setMode);
+    part.addEventListener('change', setMode);
+    document.querySelectorAll('.qtime select').forEach(s => s.addEventListener('change', () => { timesManual = true; }));
+    start.addEventListener('input', update);
+    end.addEventListener('input', update);
+    search.addEventListener('input', render);
+    setMode();
+    load();
+})();
+</script>
+}
