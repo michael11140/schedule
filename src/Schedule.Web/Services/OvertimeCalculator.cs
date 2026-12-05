@@ -1,0 +1,79 @@
+using Schedule.Web.Data.Entities;
+
+namespace Schedule.Web.Services;
+
+/// <summary>某人某月的加班時數：班別固定加班＋登記的加班，和上限比較。</summary>
+public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap)
+{
+    public decimal Total => Fixed + Registered;
+    public bool IsOver => Total > Cap;
+}
+
+/// <summary>加班時數計算（不碰資料庫，方便測試）。</summary>
+public static class OvertimeCalculator
+{
+    /// <summary>沒有班別可以參考時的每月上限。</summary>
+    public const decimal DefaultCap = 46;
+
+    /// <summary>換成「從當天 0 點起算的分鐘」；結束早於（或等於）開始代表跨夜。</summary>
+    public static (int Start, int End) Span(TimeOnly start, TimeOnly end)
+    {
+        var s = start.Hour * 60 + start.Minute;
+        var e = end.Hour * 60 + end.Minute;
+        if (e <= s) e += 24 * 60;
+        return (s, e);
+    }
+
+    public static decimal Hours(TimeOnly start, TimeOnly end)
+    {
+        var (s, e) = Span(start, end);
+        return (e - s) / 60m;
+    }
+
+    /// <summary>同一天的兩段時間是否重疊（相接不算重疊）。</summary>
+    public static bool Overlaps(TimeOnly start1, TimeOnly end1, TimeOnly start2, TimeOnly end2)
+    {
+        var (s1, e1) = Span(start1, end1);
+        var (s2, e2) = Span(start2, end2);
+        return s1 < e2 && s2 < e1;
+    }
+
+    /// <summary>班別每天的固定加班時數；沒設定為 0。</summary>
+    public static decimal FixedHours(ShiftType shift) =>
+        shift.FixedOtStart is { } s && shift.FixedOtEnd is { } e ? Hours(s, e) : 0;
+
+    /// <summary>
+    /// 一個月內每個人的加班合計。attendances、overtimes 只放同一個月的資料。
+    /// 固定加班：每個上班日加上該班別的固定加班。上限：當月最後一個有班別的日子所屬班別的上限。
+    /// </summary>
+    public static Dictionary<string, MonthOvertime> MonthTotals(
+        IEnumerable<Attendance> attendances,
+        IEnumerable<Overtime> overtimes,
+        IReadOnlyDictionary<string, ShiftType> shifts)
+    {
+        var registered = overtimes
+            .GroupBy(o => o.EmpNo)
+            .ToDictionary(g => g.Key, g => g.Sum(o => Hours(o.StartTime, o.EndTime)));
+
+        var result = new Dictionary<string, MonthOvertime>();
+        foreach (var g in attendances.GroupBy(a => a.EmpNo))
+        {
+            decimal fixedHours = 0;
+            var cap = DefaultCap;
+            foreach (var a in g.OrderBy(a => a.WorkDate))
+            {
+                if (a.ShiftCode is null || !shifts.TryGetValue(a.ShiftCode, out var shift)) continue;
+                cap = shift.MonthlyOtCap;
+                if (a.AttendanceCode == Codes.Attendance.Work) fixedHours += FixedHours(shift);
+            }
+            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap);
+        }
+        // 有加班紀錄但當月沒有出勤資料的人（理論上不會發生，保險起見）
+        foreach (var (emp, hours) in registered)
+            result.TryAdd(emp, new MonthOvertime(emp, 0, hours, DefaultCap));
+        return result;
+    }
+
+    /// <summary>畫面顯示用：2 → "2"、1.5 → "1.5"、0.25 → "0.3"。</summary>
+    public static string Format(decimal hours) => hours.ToString("0.#");
+}
