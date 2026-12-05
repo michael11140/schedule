@@ -407,3 +407,94 @@
     });
     addEventListener('scroll', () => { tip.hidden = true; }, true);
 })();
+
+// 日期欄位一律顯示「年/月/日」（2026/12/07）：瀏覽器內建的日期欄位會依電腦語系顯示成 12/07/2026 或 07/12/2026，
+// 所以把每個 <input type="date">（和 type="month"，顯示 2026/12）換成一個文字框＋📅 按鈕：
+// - 文字框可以直接打 2026/12/7、2026-12-07 或 20261207，離開或按 Enter 就換成 2026/12/07；
+// - 📅 打開瀏覽器的月曆挑日期；
+// - 原本的日期欄位保留（隱藏，name、id、驗證都在它上面），實際送出的仍是 2026-12-07，
+//   頁面上原本的程式照樣讀寫它的 value、聽它的 change 事件（程式改 value 時文字框也會跟著變）。
+(() => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const pad = n => String(n).padStart(2, '0');
+
+    function setup(input) {
+        const month = input.type === 'month';
+        const show = v => v ? v.replaceAll('-', '/') : '';
+        function parse(text) {
+            const t = text.trim();
+            if (!t) return '';
+            const m = month
+                ? t.match(/^(\d{4})[\/\-.]?(\d{1,2})$/)
+                : t.match(/^(\d{4})(\d{2})(\d{2})$/) || t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+            if (!m) return null;
+            const y = +m[1], mo = +m[2], d = month ? 1 : +m[3];
+            const dt = new Date(y, mo - 1, d);
+            if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+            return month ? `${y}-${pad(mo)}` : `${y}-${pad(mo)}-${pad(d)}`;
+        }
+
+        const small = input.classList.contains('form-control-sm');
+        const group = document.createElement('div');
+        group.className = `input-group flex-nowrap date-box${small ? ' input-group-sm' : ''}`;
+        const text = document.createElement('input');
+        text.type = 'text';
+        text.className = `form-control${small ? ' form-control-sm' : ''} date-text`;
+        text.placeholder = month ? 'YYYY/MM' : 'YYYY/MM/DD';
+        text.inputMode = 'numeric';
+        text.autocomplete = 'off';
+        text.maxLength = month ? 7 : 10;
+        text.disabled = input.disabled;
+        if (input.id) {
+            text.id = `${input.id}_text`;
+            document.querySelectorAll(`label[for="${input.id}"]`).forEach(l => l.htmlFor = text.id);
+        }
+        // 有 <label> 就沿用 label 的文字當名稱；格式放在 title 當補充說明
+        if (input.getAttribute('aria-label')) text.setAttribute('aria-label', input.getAttribute('aria-label'));
+        else if (!text.id || !document.querySelector(`label[for="${text.id}"]`)) text.setAttribute('aria-label', month ? '年/月' : '年/月/日');
+        text.title = month ? '格式：年/月，例如 2026/12' : '格式：年/月/日，例如 2026/12/07（也可以打 20261207）';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-outline-secondary date-pick';
+        btn.textContent = '📅';
+        btn.title = month ? '選月份' : '從月曆選日期';
+        btn.setAttribute('aria-label', btn.title);
+        btn.disabled = input.disabled;
+
+        input.parentNode.insertBefore(group, input);
+        group.append(text, btn, input);
+        input.classList.add('date-native');
+        input.tabIndex = -1;
+        input.setAttribute('aria-hidden', 'true');
+        text.value = show(desc.get.call(input));
+
+        // 程式直接設定 input.value 時，文字框跟著更新
+        Object.defineProperty(input, 'value', {
+            get() { return desc.get.call(this); },
+            set(v) { desc.set.call(this, v); text.value = show(desc.get.call(this)); text.classList.remove('is-invalid'); },
+            configurable: true
+        });
+
+        function commit() {
+            const v = parse(text.value);
+            if (v === null) { text.classList.add('is-invalid'); return false; }
+            text.classList.remove('is-invalid');
+            text.value = show(v);
+            if (v !== desc.get.call(input)) {
+                desc.set.call(input, v);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            return true;
+        }
+        text.addEventListener('change', commit);
+        text.addEventListener('keydown', e => { if (e.key === 'Enter' && !commit()) e.preventDefault(); });
+        // 月曆選好 → 文字框更新
+        input.addEventListener('change', () => { text.value = show(desc.get.call(input)); text.classList.remove('is-invalid'); });
+        btn.addEventListener('click', () => {
+            try { input.showPicker(); } catch { input.focus(); input.click(); }
+        });
+    }
+
+    document.querySelectorAll('input[type="date"], input[type="month"]').forEach(setup);
+})();

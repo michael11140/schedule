@@ -143,3 +143,8 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .today-note { white-space: pre-wrap; }
 .sched-tip { position: fixed; z-index: 1080; max-width: 340px; padding: .45rem .6rem; background: #fff; border: 1px solid #ced4da; border-radius: .375rem; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .15); font-size: .8rem; line-height: 1.4; pointer-events: none; }
 .sched td.cell.to-tasks { cursor: pointer; user-select: none; }
+/* 日期欄位（site.js 換成「年/月/日」文字框＋📅）：原本的日期欄位藏在下面，只用來開月曆和送出 */
+.date-box { position: relative; width: auto; }
+.date-box .date-text { min-width: 8.5em; max-width: 11em; }
+.date-box .date-native { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.date-box .date-pick { padding-left: .5rem; padding-right: .5rem; }

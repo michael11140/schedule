@@ -76,8 +76,8 @@
                 @foreach (var p in periods)
                 {
                     <tr>
-                        <td>@p.StartDate.ToString("yyyy-MM-dd")</td>
-                        <td>@(p.EndDate?.ToString("yyyy-MM-dd") ?? "至今")</td>
+                        <td>@p.StartDate.ToString("yyyy'/'MM'/'dd")</td>
+                        <td>@(p.EndDate?.ToString("yyyy'/'MM'/'dd") ?? "至今")</td>
                         <td>@p.CrewCode</td>
                         <td>@p.ShiftCode</td>
                         <td>@p.Note</td>

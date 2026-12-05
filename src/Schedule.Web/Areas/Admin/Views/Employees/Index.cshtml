@@ -32,7 +32,7 @@
                 <td>@e.EmpType</td>
                 <td>@(p?.CrewCode ?? "—")</td>
                 <td>@(p?.ShiftCode ?? "—")</td>
-                <td class="small">@(p is null ? "" : $"{p.StartDate:yyyy-MM-dd} ～ {(p.EndDate is null ? "至今" : p.EndDate.Value.ToString("yyyy-MM-dd"))}")</td>
+                <td class="small">@(p is null ? "" : $"{p.StartDate:yyyy'/'MM'/'dd} ～ {(p.EndDate is null ? "至今" : p.EndDate.Value.ToString("yyyy'/'MM'/'dd"))}")</td>
                 <td>@(e.IsActive ? "在職" : "離職")</td>
                 <td class="text-end"><a asp-action="Edit" asp-route-id="@e.EmpNo" class="btn btn-outline-secondary btn-sm">編輯／調班組</a></td>
             </tr>

@@ -24,7 +24,7 @@
             <div class="card-header">目前狀態</div>
             <ul class="list-group list-group-flush">
                 <li class="list-group-item">在職人員：@ViewBag.EmployeeCount 人</li>
-                <li class="list-group-item">班表已產生到：@(last?.ToString("yyyy-MM-dd") ?? "尚未產生")</li>
+                <li class="list-group-item">班表已產生到：@(last?.ToString("yyyy'/'MM'/'dd") ?? "尚未產生")</li>
                 @if (noPeriod > 0)
                 {
                     <li class="list-group-item text-danger">有 @noPeriod 位在職人員沒有班組期間，不會被排班。請到「人員」設定。</li>

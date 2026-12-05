@@ -163,7 +163,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         await db.SaveChangesAsync();
 
         var regenerated = await RegenerateIfScheduled(input.EmpNo, eff);
-        TempData["Message"] = $"{eff:yyyy-MM-dd} 起改為 {input.CrewCode} 班／{input.ShiftCode}" + regenerated;
+        TempData["Message"] = $"{eff:yyyy'/'MM'/'dd} 起改為 {input.CrewCode} 班／{input.ShiftCode}" + regenerated;
         return RedirectToAction(nameof(Edit), new { id = input.EmpNo });
     }
 

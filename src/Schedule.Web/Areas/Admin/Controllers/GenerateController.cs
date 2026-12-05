@@ -29,7 +29,7 @@ public class GenerateController(AppDbContext db, ScheduleGenerator generator, Ti
         }
         var s = await generator.GenerateMonthsAsync(start, months: 2);
         TempData["Message"] =
-            $"已產生 {s.From:yyyy-MM-dd} ～ {s.To:yyyy-MM-dd} 的班表：新增 {s.Inserted}、更新 {s.Updated}、刪除 {s.Deleted} 天。";
+            $"已產生 {s.From:yyyy'/'MM'/'dd} ～ {s.To:yyyy'/'MM'/'dd} 的班表：新增 {s.Inserted}、更新 {s.Updated}、刪除 {s.Deleted} 天。";
         return RedirectToAction("Index", "Schedule", new { area = "", year = start.Year, month = start.Month });
     }
 }

@@ -20,7 +20,7 @@
     <div class="card-body">
         <p class="mb-3">
             <strong>@leave.Attendance!.Employee!.Name</strong> <span class="text-muted">@leave.EmpNo</span>
-            　@leave.WorkDate.ToString("yyyy-MM-dd")
+            　@leave.WorkDate.ToString("yyyy'/'MM'/'dd")
             @if (shift is not null)
             {
                 <span class="day-pill ms-2" style="background:@shift.Color">@shift.Name @shift.AttendStart.ToString("HH:mm")–@shift.AttendEnd.ToString("HH:mm")</span>

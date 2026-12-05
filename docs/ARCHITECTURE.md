@@ -117,7 +117,7 @@
 | [Services/TaskTimeline.cs](#s-tasktimeline) | 工作分配表的計算：每小時的列、色塊的上下位置、重疊的並排與提醒 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
-| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳、月班表格子的說明框 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：日期欄位改成年/月/日、時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳、月班表格子的說明框 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
@@ -1069,6 +1069,7 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 每日備註 `.today-note` | 每日備註（保留換行） |
+| 日期欄位 `.date-box`、`.date-text`、`.date-native`、`.date-pick` | 年/月/日文字框＋📅 按鈕；原本的日期欄位藏起來（仍在畫面上，月曆才開得出來） |
 | 顏色對照表 `.legend-btn`、`.legend-dots`、`.dropdown-menu.legend`、`.legend-row` | 月班表右上角的小按鈕（2×2 色點）和展開後每一列的色塊＋名稱 |
 
 <a id="w-js"></a>
@@ -1079,6 +1080,8 @@ EF Core 和資料庫之間的橋樑。
 工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
 
 月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。登入時（`.sched` 的 `data-tasks` 有值）有班的格子加上 `.to-tasks`，點兩下到 `{data-tasks}?date={data-date}`。
+
+日期欄位一律「年/月/日」：瀏覽器內建的 `input[type=date]`、`input[type=month]` 會依電腦語系顯示（例如 12/07/2026），所以頁面載入時把每個這種欄位包成 `.input-group.date-box`：前面一個文字框 `.date-text`（id 是原 id 加 `_text`，原本指向它的 `<label>` 改指向文字框；顯示 `2026/12/07`，月份 `2026/12`），後面 📅 按鈕呼叫原欄位的 `showPicker()`。原欄位加上 `.date-native` 藏起來，送出的仍是它的 ISO 值（`2026-12-07`），後端不用改。文字框接受 `/`、`-`、`.` 分隔或 8 碼數字，離開或按 Enter 時寫回原欄位並觸發 `input`、`change`（頁面原本的 onchange 照常運作，例如工作分配換日期、加班重抓班別）；格式不對加 `is-invalid` 紅框、不改原值。頁面程式設定原欄位 `.value`（例如請假自動帶結束日期）時，也會同步到文字框（覆寫該欄位的 `value` setter）。原欄位 `disabled` 時文字框和按鈕也停用。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
 

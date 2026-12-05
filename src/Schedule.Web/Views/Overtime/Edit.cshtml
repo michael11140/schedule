@@ -15,7 +15,7 @@
     <div class="card-body">
         <p class="mb-3">
             <strong>@ot.Attendance!.Employee!.Name</strong> <span class="text-muted">@ot.EmpNo</span>
-            　@ot.WorkDate.ToString("yyyy-MM-dd")
+            　@ot.WorkDate.ToString("yyyy'/'MM'/'dd")
         </p>
         <form asp-action="Edit" asp-route-id="@ot.Id" method="post">
             <div asp-validation-summary="All" class="text-danger small"></div>
