@@ -629,6 +629,13 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(7)")
                         .HasColumnName("color");
 
+                    b.Property<decimal>("DailyHourCap")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasDefaultValue(12m)
+                        .HasColumnName("daily_hour_cap");
+
                     b.Property<TimeOnly?>("FixedOtEnd")
                         .HasColumnType("time without time zone")
                         .HasColumnName("fixed_ot_end");

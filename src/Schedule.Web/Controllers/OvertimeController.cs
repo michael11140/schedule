@@ -63,7 +63,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var (shifts, types) = await LoadLooks();
         var day = await db.Attendances
             .Where(a => a.WorkDate == date && a.Employee!.IsActive)
-            .Include(a => a.Employee)
+            .Include(a => a.Employee).Include(a => a.Overtimes)
             .ToListAsync();
         var totals = await MonthTotals(first, shifts);
 
@@ -72,12 +72,15 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             {
                 var look = DayLook.Of(a, shifts, types);
                 var t = totals.GetValueOrDefault(a.EmpNo);
+                // 當天已有的工時（休息日只算已登記的加班）；送出前 JS 加上這次的時數和上限比較
+                var (dayHours, dayCap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes);
                 var working = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Overtime;
                 return new
                 {
                     empNo = a.EmpNo, name = a.Employee!.Name,
                     label = look.Name, color = look.Color, working,
                     total = t?.Total ?? 0, cap = t?.Cap ?? OvertimeCalculator.DefaultCap,
+                    dayHours, dayCap,
                     // 當天班別的離班時間，表單用來帶入加班開始時間
                     end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
                         ? st.AttendEnd.ToString("HH:mm") : null
@@ -140,7 +143,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         await db.SaveChangesAsync();
 
         TempData["Message"] = $"已登記 {date:M/d} {start:HH\\:mm}–{end:HH\\:mm} 加班，共 {attendances.Count} 人。";
-        await WarnOverCap(first, input.EmpNos);
+        await WarnOverCap(date, input.EmpNos);
         return RedirectToAction(nameof(Index), new { year = date.Year, month = date.Month });
     }
 
@@ -186,7 +189,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         await db.SaveChangesAsync();
 
         TempData["Message"] = $"已修改 {ot.Attendance!.Employee!.Name} {ot.WorkDate:M/d} 的加班。";
-        await WarnOverCap(new DateOnly(ot.WorkDate.Year, ot.WorkDate.Month, 1), [ot.EmpNo]);
+        await WarnOverCap(ot.WorkDate, [ot.EmpNo]);
         return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
     }
 
@@ -224,15 +227,32 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             ModelState.AddModelError(prefix + nameof(input.End), "結束時間的分鐘只能選 00、15、30、45");
     }
 
-    private async Task WarnOverCap(DateOnly first, IEnumerable<string> empNos)
+    /// <summary>存檔後檢查：當天工時超過每日上限、當月加班超過每月上限，都只提醒不擋。</summary>
+    private async Task WarnOverCap(DateOnly date, IEnumerable<string> empNos)
     {
+        var emps = empNos.ToList();
+        var first = new DateOnly(date.Year, date.Month, 1);
         var (shifts, _) = await LoadLooks();
+        var names = await db.Employees.Where(e => emps.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
+        string Name(string empNo) => names.GetValueOrDefault(empNo, empNo);
+        var F = OvertimeCalculator.Format;
+        var messages = new List<string>();
+
+        var day = await db.Attendances.Where(a => a.WorkDate == date && emps.Contains(a.EmpNo))
+            .Include(a => a.Overtimes).ToListAsync();
+        var dayOver = day.Select(a => (a.EmpNo, H: OvertimeCalculator.DayHours(a, shifts, a.Overtimes)))
+            .Where(x => x.H.Hours > x.H.Cap).ToList();
+        if (dayOver.Count > 0)
+            messages.Add($"{date:M/d} 超過每日工時上限：" + string.Join("、", dayOver.Select(x =>
+                $"{Name(x.EmpNo)} {F(x.H.Hours)} / {F(x.H.Cap)} 小時")));
+
         var totals = await MonthTotals(first, shifts);
-        var names = await db.Employees.Where(e => empNos.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
-        var over = empNos.Select(e => totals.GetValueOrDefault(e)).Where(t => t is { IsOver: true }).ToList();
-        if (over.Count > 0)
-            TempData["Warning"] = "超過每月加班上限：" + string.Join("、", over.Select(t =>
-                $"{names.GetValueOrDefault(t!.EmpNo, t.EmpNo)} {OvertimeCalculator.Format(t.Total)} / {OvertimeCalculator.Format(t.Cap)} 小時"));
+        var monthOver = emps.Select(e => totals.GetValueOrDefault(e)).Where(t => t is { IsOver: true }).ToList();
+        if (monthOver.Count > 0)
+            messages.Add("超過每月加班上限：" + string.Join("、", monthOver.Select(t =>
+                $"{Name(t!.EmpNo)} {F(t.Total)} / {F(t.Cap)} 小時")));
+
+        if (messages.Count > 0) TempData["Warning"] = string.Join("　", messages);
     }
 
     private async Task<(Dictionary<string, ShiftType>, Dictionary<string, AttendanceType>)> LoadLooks() =>

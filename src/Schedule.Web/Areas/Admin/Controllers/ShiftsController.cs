@@ -35,6 +35,9 @@ public class ShiftInput
     [Range(0, 999, ErrorMessage = "月加班上限要在 0～999 小時")] [Display(Name = "每月加班上限（小時）")]
     public decimal MonthlyOtCap { get; set; } = 46;
 
+    [Range(1, 24, ErrorMessage = "每日工時上限要在 1～24 小時")] [Display(Name = "每日工時上限（小時）")]
+    public decimal DailyHourCap { get; set; } = 12;
+
     [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")]
     public string Color { get; set; } = "#CCCCCC";
 
@@ -81,7 +84,7 @@ public class ShiftsController(AppDbContext db) : Controller
             AttendStart = s.AttendStart, AttendEnd = s.AttendEnd, RegularStart = s.RegularStart, RegularEnd = s.RegularEnd,
             FixedOtStart = s.FixedOtStart, FixedOtEnd = s.FixedOtEnd,
             Break1Start = s.Break1Start, Break1End = s.Break1End, Break2Start = s.Break2Start, Break2End = s.Break2End,
-            MonthlyOtCap = s.MonthlyOtCap, Color = s.Color, IsActive = s.IsActive
+            MonthlyOtCap = s.MonthlyOtCap, DailyHourCap = s.DailyHourCap, Color = s.Color, IsActive = s.IsActive
         });
     }
 
@@ -153,6 +156,7 @@ public class ShiftsController(AppDbContext db) : Controller
         s.Break2Start = i.Break2Start;
         s.Break2End = i.Break2End;
         s.MonthlyOtCap = i.MonthlyOtCap;
+        s.DailyHourCap = i.DailyHourCap;
         s.Color = i.Color.ToUpperInvariant();
         s.IsActive = i.IsActive;
     }

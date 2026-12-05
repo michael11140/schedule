@@ -165,11 +165,14 @@
         hoursEl.textContent = h === null ? '—' : h === 0 ? '開始和結束相同' : fmt(h) + ' 小時';
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
         count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
+        const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
         const over = h ? checked.filter(p => p.total + h > p.cap) : [];
-        warn.hidden = over.length === 0;
-        warn.textContent = over.length
-            ? '登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、')
-            : '';
+        const msgs = [];
+        if (dayOver.length) msgs.push('超過每日工時上限：' + dayOver.map(p => `${p.name} 當天 ${fmt(p.dayHours + h)} / ${fmt(p.dayCap)} 小時`).join('、'));
+        if (over.length) msgs.push('超過每月加班上限：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、'));
+        warn.hidden = msgs.length === 0;
+        warn.replaceChildren(...msgs.map((m, i) => Object.assign(document.createElement('div'),
+            { textContent: (i === 0 ? '登記後會' : '') + m + (i === msgs.length - 1 ? '（仍可登記）' : '') })));
         suggest(checked);
     }
 

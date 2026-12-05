@@ -74,6 +74,28 @@ public static class OvertimeCalculator
         return result;
     }
 
+    /// <summary>沒有班別可以參考時（例如休息日）的每日工時上限。</summary>
+    public const decimal DefaultDailyCap = 12;
+
+    /// <summary>班別一天的上班時數：到班～離班扣掉休息。</summary>
+    public static decimal ShiftWorkHours(ShiftType s)
+    {
+        var h = Hours(s.AttendStart, s.AttendEnd);
+        if (s.Break1Start is { } b1s && s.Break1End is { } b1e) h -= Hours(b1s, b1e);
+        if (s.Break2Start is { } b2s && s.Break2End is { } b2e) h -= Hours(b2s, b2e);
+        return Math.Max(0, h);
+    }
+
+    /// <summary>某人某天的工時與上限：上班日＝班別上班時數＋加班；休息日只算加班。</summary>
+    public static (decimal Hours, decimal Cap) DayHours(Attendance a,
+        IReadOnlyDictionary<string, ShiftType> shifts, IEnumerable<Overtime> dayOvertimes)
+    {
+        var shift = a.ShiftCode is { } c ? shifts.GetValueOrDefault(c) : null;
+        var work = a.AttendanceCode == Codes.Attendance.Work && shift is not null ? ShiftWorkHours(shift) : 0;
+        var ot = dayOvertimes.Sum(o => Hours(o.StartTime, o.EndTime));
+        return (work + ot, shift?.DailyHourCap ?? DefaultDailyCap);
+    }
+
     /// <summary>畫面顯示用：2 → "2"、1.5 → "1.5"、0.25 → "0.3"。</summary>
     public static string Format(decimal hours) => hours.ToString("0.#");
 }

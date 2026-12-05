@@ -18,6 +18,8 @@ public class ShiftType
     public TimeOnly? Break2Start { get; set; }
     public TimeOnly? Break2End { get; set; }
     public decimal MonthlyOtCap { get; set; } = 46;
+    /// <summary>每天工時上限（上班時數扣休息＋加班），超過時登記加班會提醒。</summary>
+    public decimal DailyHourCap { get; set; } = 12;
     public string Color { get; set; } = "#CCCCCC";
     public bool IsActive { get; set; } = true;
 }

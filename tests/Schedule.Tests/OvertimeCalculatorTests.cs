@@ -33,6 +33,27 @@ public class OvertimeCalculatorTests
     }
 
     [Fact]
+    public void DayHours_ShiftMinusBreaksPlusOvertime()
+    {
+        var shifts = new Dictionary<string, ShiftType>
+        {
+            ["DAY"] = new ShiftType
+            {
+                Code = "DAY", AttendStart = T(8), AttendEnd = T(17),
+                Break1Start = T(12), Break1End = T(13), DailyHourCap = 12
+            }
+        };
+        var work = new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "DAY", AttendanceCode = "WORK" };
+        var ots = new[] { new Overtime { StartTime = T(17), EndTime = T(21) } };
+
+        Assert.Equal(8m, OvertimeCalculator.ShiftWorkHours(shifts["DAY"]));
+        Assert.Equal((12m, 12m), OvertimeCalculator.DayHours(work, shifts, ots));
+
+        var rest = new Attendance { EmpNo = "E1", WorkDate = D(2), AttendanceCode = "OT" };
+        Assert.Equal((4m, OvertimeCalculator.DefaultDailyCap), OvertimeCalculator.DayHours(rest, shifts, ots));
+    }
+
+    [Fact]
     public void MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap()
     {
         var attendances = new[]
