@@ -74,7 +74,7 @@
 })();
 
 // 工作分配表（_TaskBoard）的滑鼠操作，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
-// 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下不動作，點兩下才到新增頁（那一列起一小時）。
+// 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖過的格子（以一格＝一小時為單位）；只點一下不動作，點兩下才到新增頁（那一列起一小時）。
 // 2. 拖工作色塊上緣、下緣（右上角、右下角有小把手）→ 改開始、結束時間，放開後直接存檔（POST /Tasks/Resize）。
 // 3. 按住工作色塊中間拖到任意一格 → 移動：換時間（長度不變）、拖到別人的直行就轉給他（POST /Tasks/Move）。
 // 4. 點兩下色塊 → 修改頁（點一下不動作）。
@@ -227,9 +227,13 @@
             col.addEventListener('pointerdown', e => {
                 if (copying || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.tv-bar')) return;
                 e.preventDefault();
+                // 拖一段新增以「一格」（一小時的列）為單位，不用拖到分鐘；精確時間等色塊出來再拖上下緣調整
                 const y0 = e.clientY;
-                const a0 = minutesAt(col, y0, Math.floor);
-                let a = a0, b = a0 + STEP, moved = false;
+                const r = col.getBoundingClientRect();
+                const rows = total / 60;
+                const rowAt = y => Math.min(rows - 1, Math.max(0, Math.floor((y - r.top) / r.height * rows)));
+                const r0 = rowAt(y0);
+                let a = start + r0 * 60, b = a + 60, moved = false;
                 const sel = document.createElement('div');
                 sel.className = 'tv-sel';
                 col.append(sel);
@@ -243,9 +247,9 @@
                 col.setPointerCapture(e.pointerId);
                 const move = ev => {
                     if (Math.abs(ev.clientY - y0) > 4) moved = true;
-                    const m = minutesAt(col, ev.clientY, Math.round);
-                    a = Math.min(a0, m); b = Math.max(a0 + STEP, m);
-                    if (m < a0) { a = m; b = a0 + STEP; }
+                    const r1 = rowAt(ev.clientY);
+                    a = start + Math.min(r0, r1) * 60;
+                    b = start + (Math.max(r0, r1) + 1) * 60;
                     draw();
                 };
                 const up = ev => {
