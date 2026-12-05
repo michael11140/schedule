@@ -226,28 +226,27 @@
             return [x, y];
         };
         const [na, nb] = clamp(s, e);
-        const range = (x, y) => `${fmt(x)}–${fmt(y)}`;
-        const hrs = m => `${Math.round(Math.max(0, m) / 6) / 10} 小時`;
-        const work = segs.map(([x, y]) => range(x, y)).join('、');
-        // 每日工時上限、每月加班上限：還能加多少（後端存檔時會再檢查一次）
+        // 每日工時上限、每月加班上限：還能加多少分鐘（後端存檔時會再檢查一次）
         const need = gaps.reduce((t, [x, y]) => t + y - x, 0);
         const day = Number(col.dataset.roomDay ?? Infinity), month = Number(col.dataset.roomMonth ?? Infinity);
-        const over = need > day ? `超過每日工時上限：這天只能再加 ${hrs(day)}。`
-            : need > month ? `超過每月加班上限：這個月只能再加 ${hrs(month)}。` : '';
-        // 加到上限：剩下的額度（取整到 15 分鐘）接在超出的那一邊（下班後優先），工作夾進延長後的時段
         const room = Math.floor(Math.max(0, Math.min(day, month)) / 15) * 15;
+        // 超出的是下班後（往後加）還是到班前（往前加）；上限＝能上班時段的邊界再加上剩下的額度
+        const after = b > e;
+        const limit = after ? e + room : s - room;
+        // 按鈕只寫加班到幾點（到班前的寫幾點開始）
+        const otLabel = (x, y) => {
+            const g = uncovered(segs, x, y);
+            return after ? `加班到 ${fmt(g[g.length - 1][1])}` : `${fmt(g[0][0])} 開始加班`;
+        };
         let cap = null;
-        if (over && room >= 15) {
-            const [lo, hi] = b > e ? [s, e + room] : [s - room, e];
-            const [ca, cb] = clamp(lo, hi);
-            const otText = uncovered(segs, ca, cb).map(([x, y]) => range(x, y)).join('、');
-            if (otText) cap = { a: ca, b: cb, label: `加到上限（加班 ${otText}，放在 ${range(ca, cb)}）` };
+        if (need > room && room >= 15) {
+            const [ca, cb] = clamp(after ? s : limit, after ? limit : e);
+            if (uncovered(segs, ca, cb).length) cap = { a: ca, b: cb, label: otLabel(ca, cb) };
         }
+        const which = day <= month ? '每日工時上限' : '每月加班上限';
         const pick = await ask(
-            `${col.dataset.name || ''} 這天能上班的時間是 ${work}，這筆工作 ${range(a, b)} 超出了。`
-            + (over ? `要報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）會${over}`
-                    : `要幫他報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）嗎？`),
-            { yes: over ? null : '報加班', cap: cap?.label, no: `不用，放在 ${range(na, nb)}` });
+            `${col.dataset.name || ''} 加班上限${after ? '到' : '從'} ${fmt(limit)}（${which}）。`,
+            { yes: need > room ? null : otLabel(a, b), cap: cap?.label, no: '不加班' });
         if (pick === 'yes') return { a, b, overtime: true };
         if (pick === 'cap' && cap) return { a: cap.a, b: cap.b, overtime: true };
         if (pick === 'no') return { a: na, b: nb, overtime: false };
