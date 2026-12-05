@@ -12,6 +12,7 @@
 <div class="d-flex align-items-center gap-2 mb-3">
     <a asp-action="Index" asp-route-date="@d" class="btn btn-outline-secondary btn-sm">‹ 回工作分配</a>
     <h1 class="h4 mb-0">@(isNew ? "新增工作" : "修改工作")</h1>
+    @if (Model.CopyFrom is not null) { <span class="badge text-bg-info">複製來的，選好要派給誰再按新增</span> }
 </div>
 
 <div class="card mb-4" style="max-width: 980px">
@@ -109,7 +110,13 @@
                 }
             </div>
 
-            <button type="submit" class="btn btn-primary mt-4">@(isNew ? "新增" : "儲存")</button>
+            <div class="d-flex align-items-center gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">@(isNew ? "新增" : "儲存")</button>
+                @if (!isNew)
+                {
+                    <a asp-action="Create" asp-route-copy="@Model.Id" class="btn btn-outline-secondary" title="開新增頁，帶入這筆的時間和內容；再選要派給誰（也可以換日期）">複製成新工作</a>
+                }
+            </div>
         </form>
 
         @if (!isNew)
@@ -195,7 +202,7 @@
     search.addEventListener('input', filterPeople);
     document.querySelectorAll('.tk-people input').forEach(cb => cb.addEventListener('change', countPeople));
     if (date && !date.disabled) date.addEventListener('change', () => {
-        if (date.value) location.href = `@Url.Action("Create")?date=${date.value}`;
+        if (date.value) location.href = `@Url.Action("Create")?date=${date.value}@(Model.CopyFrom is { } cf ? $"&copy={cf}" : "")`;
     });
 
     syncTimes();

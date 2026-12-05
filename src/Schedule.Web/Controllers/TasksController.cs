@@ -75,6 +75,8 @@ public record TaskPeopleGroup(string Title, List<TaskPerson> People);
 public class TaskFormModel
 {
     public int? Id { get; init; }
+    /// <summary>從哪一筆複製來的（新增頁換日期時保留）。</summary>
+    public int? CopyFrom { get; set; }
     public TaskInput Input { get; init; } = new();
     public List<TaskPeopleGroup> People { get; init; } = [];
     public List<Line> Lines { get; init; } = [];
@@ -111,12 +113,26 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// 新增：從分配表點進來會帶 emp（人）和 start（點的那一列的開始時間，預設一小時）；
     /// 在表上拖曳一段時，另外帶 end（拖到哪裡）。
     /// </summary>
-    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end)
+    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)
     {
         var input = new TaskInput { Date = date ?? Today, WholeShift = start is null };
         if (start is { } s) { input.Start = s; input.End = end is { } e && e != s ? e : s.AddMinutes(60); }
+        // 從修改頁按「複製成新工作」：帶入原本那筆的時間和內容（日期可以改，人要重新選）
+        if (copy is { } cid && await db.Tasks.FindAsync(cid) is { } src)
+        {
+            input.Date = date ?? src.WorkDate;
+            input.WholeShift = src.StartTime is null;
+            input.Start = src.StartTime;
+            input.End = src.EndTime;
+            input.LineCode = src.LineCode;
+            input.EquipmentCode = src.EquipmentCode;
+            input.ItemCode = src.ItemCode;
+            input.Description = src.Description;
+        }
         if (!string.IsNullOrEmpty(emp)) input.EmpNos.Add(emp);
-        return View("Form", await BuildForm(null, input, []));
+        var form = await BuildForm(null, input, []);
+        form.CopyFrom = copy;
+        return View("Form", form);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -192,6 +208,39 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         t.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         await Report(t.WorkDate, t.Id, "已調整");
+        return Ok();
+    }
+
+    /// <summary>
+    /// 複製一筆工作給某個人（在分配表上按住 Ctrl 拖色塊到別人的直行）：同一天、同樣的工作項目、產線、機台、說明，
+    /// 只派給 emp 一個人。有帶 start 時從 start 開始、長度不變；整個班的工作複製後也是整個班。
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Copy(int id, string emp, TimeOnly? start)
+    {
+        var t = await db.Tasks.FindAsync(id);
+        if (t is null) return NotFound();
+        if (start is { } s0 && (s0.Minute % 5 != 0 || s0.Second != 0))
+            return BadRequest("時間以 5 分鐘為單位。");
+        if ((await WorkingAttendances(db, t.WorkDate)).All(a => a.EmpNo != emp))
+            return BadRequest("這個人這天沒有上班，不能派工作。");
+
+        var now = DateTime.UtcNow;
+        var copy = new WorkTask
+        {
+            WorkDate = t.WorkDate, ItemCode = t.ItemCode, LineCode = t.LineCode, EquipmentCode = t.EquipmentCode,
+            Description = t.Description, StartTime = t.StartTime, EndTime = t.EndTime, CreatedAt = now, UpdatedAt = now
+        };
+        if (start is { } s && t.StartTime is { } a && t.EndTime is { } b)
+        {
+            var len = (b.ToTimeSpan() - a.ToTimeSpan() + TimeSpan.FromDays(1)).TotalMinutes % 1440;
+            copy.StartTime = s;
+            copy.EndTime = s.AddMinutes(len);
+        }
+        copy.Assignees.Add(new TaskAssignee { EmpNo = emp });
+        db.Tasks.Add(copy);
+        await db.SaveChangesAsync();
+        await Report(copy.WorkDate, copy.Id, "已複製");
         return Ok();
     }
 

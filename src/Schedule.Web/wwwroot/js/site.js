@@ -76,6 +76,7 @@
 // 工作分配表（_TaskBoard）的拖曳，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
 // 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下照舊（那一列起一小時）。
 // 2. 拖工作色塊右上角（開始）或右下角（結束）→ 放開後直接存檔（POST /Tasks/Resize），再重新載入畫面。
+// 3. 按住 Ctrl 拖工作色塊到某個人的直行 → 複製一份給那個人、從放下的時間開始（POST /Tasks/Copy），再重新載入畫面。
 (() => {
     const STEP = 5;
     const fmt = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -143,6 +144,62 @@
             const col = bar.closest('.tv-col');
             let suppressClick = false;
             bar.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); suppressClick = false; } });
+            // 按住 Ctrl 拖色塊 → 複製一份給放下去那一直行的人，從放下的時間開始（長度不變；整個班的照樣整個班）
+            bar.addEventListener('pointerdown', e => {
+                if (e.button !== 0 || !(e.ctrlKey || e.metaKey) || e.target.closest('.tv-grip')) return;
+                e.preventDefault();
+                const whole = bar.dataset.whole === '1';
+                const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
+                const a0 = Math.round((start + top / 100 * total) / STEP) * STEP;
+                const len = Math.round(height / 100 * total / STEP) * STEP;
+                const grab = minutesAt(col, e.clientY, Math.round) - a0;   // 抓在色塊的哪裡
+                const ghost = bar.cloneNode(true);
+                ghost.classList.add('tv-ghost');
+                ghost.removeAttribute('href');
+                ghost.querySelectorAll('.tv-grip').forEach(g => g.remove());
+                ghost.style.left = '2px';
+                ghost.style.width = 'calc(100% - 4px)';
+                let target = null, at = a0, moved = false;
+                const y0 = e.clientY, x0 = e.clientX;
+                bar.setPointerCapture(e.pointerId);
+                const move = ev => {
+                    if (Math.abs(ev.clientY - y0) + Math.abs(ev.clientX - x0) > 4) moved = true;
+                    if (!moved) return;
+                    const c = document.elementsFromPoint(ev.clientX, ev.clientY)
+                        .map(el => el.closest?.('.tv[data-editable] .tv-col')).find(Boolean);
+                    if (!c) { ghost.remove(); target = null; return; }
+                    const t = c.closest('.tv');
+                    const s = Number(t.dataset.start), n = Number(t.dataset.total);
+                    if (whole) { at = null; ghost.style.top = '0%'; ghost.style.height = '100%'; }
+                    else {
+                        at = Math.min(s + n - len, Math.max(s, minutesAt(c, ev.clientY, Math.round) - grab));
+                        ghost.style.top = pct(t, at) + '%';
+                        ghost.style.height = (len / n * 100) + '%';
+                        const r = ghost.querySelector('.tv-range');
+                        if (r) r.textContent = `${fmt(at)}–${fmt(at + len)}`;
+                    }
+                    if (ghost.parentElement !== c) c.append(ghost);
+                    target = c;
+                };
+                const up = async () => {
+                    bar.removeEventListener('pointermove', move);
+                    bar.removeEventListener('pointerup', up);
+                    ghost.remove();
+                    if (!moved) return;
+                    suppressClick = true;
+                    setTimeout(() => { suppressClick = false; }, 300);
+                    if (!target) return;
+                    const t = target.closest('.tv');
+                    const body = new URLSearchParams({ __RequestVerificationToken: token(), id: bar.dataset.id, emp: target.dataset.emp });
+                    if (!whole) body.set('start', fmt(at));
+                    const res = await fetch(t.dataset.copy, { method: 'POST', body });
+                    if (!res.ok) alert(await res.text() || '複製失敗');
+                    location.reload();
+                };
+                bar.addEventListener('pointermove', move);
+                bar.addEventListener('pointerup', up);
+            });
+
             bar.querySelectorAll('.tv-grip').forEach(grip => {
                 grip.addEventListener('pointerdown', e => {
                     if (e.button !== 0) return;

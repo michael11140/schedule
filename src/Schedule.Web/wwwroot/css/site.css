@@ -113,6 +113,7 @@ a.tv-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
 .tv-bar:hover .tv-grip, .tv-bar.resizing .tv-grip { opacity: 1; }
 .tv-bar.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
 .tv-sel { position: absolute; left: 2px; right: 2px; z-index: 2; pointer-events: none; background: rgba(13, 110, 253, .15); border: 1px dashed #0d6efd; border-radius: .25rem; font-size: .75rem; color: #0d6efd; padding: .1rem .3rem; }
+.tv-ghost { z-index: 4; opacity: .75; pointer-events: none; outline: 2px dashed #0d6efd; outline-offset: -1px; }
 .tv[data-editable] .tv-col { cursor: crosshair; user-select: none; }
 .tv-time { font-size: .7rem; color: #495057; }
 .tv-label { font-weight: 600; }

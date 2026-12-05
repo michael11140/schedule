@@ -266,10 +266,11 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 用 `BuildBoard` 組出這天的分配表，再讀每日備註。沒給日期就用今天。 | [Tasks/Index.cshtml](#v-worktasks-index) |
-| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖的時間範圍；只點一下帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」 | [Tasks/Form.cshtml](#v-worktasks-form) |
+| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖的時間範圍；只點一下帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間 | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Resize(int id, TimeOnly start, TimeOnly end)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：直接改開始、結束時間（5 分鐘為單位、開始≠結束，不對回 400）。派給好幾個人的工作所有人一起改。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
+| `Copy(int id, string emp, TimeOnly? start)` POST | `/Tasks/Copy` | 在分配表上按住 Ctrl 拖色塊到某人的直行時由 JavaScript 呼叫：複製一筆新的工作（同一天、同樣的內容），只派給 `emp`；有 `start` 時從那裡開始、長度不變，整個班的照樣整個班。這人這天沒上班或時間不是 5 分鐘為單位回 400。存檔後用 `Report` 放提醒 | 200（畫面自己重新載入） |
 | `Delete(int id)` POST | `/Tasks/Delete/{id}` | 刪除一筆，指派的人一起刪（cascade） | 回時間軸 |
 | `SaveNote(DateOnly date, string? content)` POST | `/Tasks/SaveNote` | 每日備註：一天一段文字（最多 2000 字），清空就刪掉。存在 `daily_notes` | 回時間軸 |
 
@@ -599,8 +600,9 @@
 - 能點時（`Editable`）：
   - 在某個人的直行空白處**按住往下拖一段**，放開後到新增頁，帶入這個人和拖的時間範圍（拖的時候顯示藍色虛線框和時間）；只點一下照舊帶那一列起一小時。
   - **拖色塊右上角、右下角**（滑過色塊時出現的深色小把手）改開始、結束時間，放開就存檔並重新載入。
+  - **按住 Ctrl 拖色塊**到別人（或自己別的時間）的直行，放開就複製一份給那個人（拖的時候顯示半透明的虛線色塊），存檔並重新載入。
   - 點色塊到修改頁。
-  - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`，`.tv-col` 的 `data-emp`，色塊的 `data-id`；防偽 token 放在隱藏的 `#tv-token` 表單。
+  - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`、`data-copy`，`.tv-col` 的 `data-emp`，色塊的 `data-id`、`data-whole`（整個班）；防偽 token 放在隱藏的 `#tv-token` 表單。
 - 不能點時（今日頁沒登入）只能看。
 - 人多時表格可以左右捲動（每人至少 120px），太長時上下捲動（最高 75% 螢幕）。
 
@@ -618,7 +620,7 @@
 <a id="v-worktasks-form"></a>
 ### [Views/Tasks/Form.cshtml](../src/Schedule.Web/Views/Tasks/Form.cshtml)
 
-新增和修改工作共用。Model 是 `TaskFormModel`；`Id` 是空的表示新增。
+新增和修改工作共用。Model 是 `TaskFormModel`；`Id` 是空的表示新增。修改頁在「儲存」旁有「複製成新工作」（到 `/Tasks/Create?copy={id}`）；`CopyFrom` 有值時標題旁顯示「複製來的」，換日期時保留 copy。
 
 1. **哪一天、什麼時候**：日期（新增時換日期會重新載入這頁，列出那天上班的人；修改時反灰）、「整個班」勾選（勾了時間下拉反灰）、開始和結束時間（[_QuarterTime](#v-quartertime)）。改了開始時間而結束還沒填或比較早，結束自動帶一小時後。
 2. **做什麼**：產線 → 機台（只列出這條產線的，沒選產線時反灰）→ 工作項目（依類別分組；選了機台時只列出這台機台類型能做的）。說明選填。機台和項目的清單以 JSON 放在 `data-list`，由頁面上的 JavaScript 篩選。
@@ -902,7 +904,7 @@ EF Core 和資料庫之間的橋樑。
 | `TaskShiftGroup` | 同上 | 分配表 | 一個班別時段一張表：標題、時段、每格開始時間、休息區塊、人員行；`Unassigned` 沒工作的人數 |
 | `TasksDayModel` | 同上 | 工作分配頁 | 日期、今天、有沒有班表、分組、沒顯示的工作、每日備註與修改時間 |
 | `TaskPerson`、`TaskPeopleGroup` | 同上 | 工作表單 | 可勾選的人（工號、姓名、是否上班、當天請假與已有工作）和分組 |
-| `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
+| `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、從哪筆複製（`CopyFrom`）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
 | `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
 | `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
@@ -1069,7 +1071,7 @@ EF Core 和資料庫之間的橋樑。
 | 加班 `.ot-step`、`.day-pill`（`.none` 沒有班表）、`.ot-people`、`.ot-person`、`.ot-total` | 表單步驟標題、班別色塊標籤、登記表單的人員勾選區、本月累計的進度條 |
 | 月班表加班 `.sched td.cell .ot`、`.legend .ot-legend` | 格子下方紅字 `+時數`、圖例的說明 |
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
-| 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing` | 色塊角落的小把手（滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊 |
+| 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing`、`.tv-ghost` | 色塊角落的小把手（滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊、Ctrl 拖曳複製時跟著滑鼠的半透明色塊 |
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 今日備註 `.today-note` | 每日備註（保留換行） |
@@ -1080,7 +1082,7 @@ EF Core 和資料庫之間的橋樑。
 
 時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
 
-工作分配表拖曳（只在 `.tv[data-editable]` 啟用，5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框，放開後到 `/Tasks/Create?...&start=&end=`；只點一下照格子連結。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。手機觸控不啟用拖一段（避免擋住捲動）。
+工作分配表拖曳（只在 `.tv[data-editable]` 啟用，5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框，放開後到 `/Tasks/Create?...&start=&end=`；只點一下照格子連結。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住 Ctrl 拖色塊 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Copy`（id、那一直行的 emp、放下的開始時間），再重新載入。手機觸控不啟用拖一段（避免擋住捲動）。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
 
