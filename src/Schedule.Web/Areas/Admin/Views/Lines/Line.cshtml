@@ -1,0 +1,55 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@model LineInput
+@{
+    ViewData["Title"] = Model.IsNew ? "新增產線" : "編輯產線";
+    var action = Model.IsNew ? "CreateLine" : "EditLine";
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">@(Model.IsNew ? "新增產線" : $"編輯產線：{Model.Name}")</h1>
+    <a asp-action="Index" asp-route-line="@(Model.IsNew ? null : Model.Code)" class="ms-auto small">回產線與機台</a>
+</div>
+
+<div class="card" style="max-width: 560px">
+    <div class="card-body">
+        <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label asp-for="Code" class="form-label"></label>
+                    @if (Model.IsNew)
+                    {
+                        <input asp-for="Code" class="form-control" placeholder="L1" />
+                        <div class="form-text">建立後不能改</div>
+                    }
+                    else
+                    {
+                        <input class="form-control" value="@Model.Code" disabled />
+                    }
+                </div>
+                <div class="col-sm-5">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="第一產線" />
+                </div>
+                <div class="col-sm-3">
+                    <label asp-for="Area" class="form-label"></label>
+                    <input asp-for="Area" class="form-control" placeholder="選填" />
+                </div>
+            </div>
+            <div class="form-check mt-3">
+                <input asp-for="IsActive" class="form-check-input" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+        </form>
+
+        @if (!Model.IsNew)
+        {
+            <form asp-action="DeleteLine" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
+                  data-confirm="確定刪除產線 @Model.Name？">
+                <button type="submit" class="btn btn-outline-danger btn-sm">刪除產線</button>
+                <span class="small text-muted ms-2">底下沒有機台、也沒排過工作才能刪除。</span>
+            </form>
+        }
+    </div>
+</div>

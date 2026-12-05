@@ -1,0 +1,73 @@
+@using Schedule.Web.Data.Entities
+@model List<Line>
+@{
+    ViewData["Title"] = "產線與機台";
+    var selected = (Line?)ViewBag.Selected;
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">產線與機台</h1>
+</div>
+<p class="text-muted small">工作分配時先選產線、再選機台。機台類型決定這台機台能做哪些工作項目（在「工作項目」設定）。</p>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                產線
+                <a asp-action="CreateLine" class="btn btn-primary btn-sm ms-auto">新增產線</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @if (Model.Count == 0)
+                {
+                    <div class="list-group-item text-muted small">還沒有產線，請按「新增產線」。</div>
+                }
+                @foreach (var l in Model)
+                {
+                    <a asp-action="Index" asp-route-line="@l.Code"
+                       class="list-group-item list-group-item-action d-flex align-items-center gap-2 @(l == selected ? "active" : "") @(l.IsActive ? "" : "text-muted")">
+                        <span>@l.Name</span>
+                        @if (!string.IsNullOrEmpty(l.Area)) { <span class="small opacity-75">@l.Area</span> }
+                        @if (!l.IsActive) { <span class="small">（停用）</span> }
+                        <span class="ms-auto small">@l.Equipments.Count</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        @if (selected is not null)
+        {
+            <div class="card">
+                <div class="card-header d-flex align-items-center gap-2">
+                    「@selected.Name」的機台
+                    <a asp-action="EditLine" asp-route-id="@selected.Code" class="small ms-2">編輯產線</a>
+                    <a asp-action="CreateEquipment" asp-route-line="@selected.Code" class="btn btn-primary btn-sm ms-auto">新增機台</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light"><tr><th>代碼</th><th>名稱</th><th>機台類型</th><th>狀態</th><th></th></tr></thead>
+                        <tbody>
+                        @if (selected.Equipments.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">這條產線還沒有機台。</td></tr>
+                        }
+                        @foreach (var e in selected.Equipments.OrderBy(x => x.Code))
+                        {
+                            <tr class="@(e.IsActive ? "" : "text-muted")">
+                                <td>@e.Code</td>
+                                <td>@e.Name</td>
+                                <td>@(e.EquipType ?? "—")</td>
+                                <td>@(e.IsActive ? "使用中" : "停用")</td>
+                                <td class="text-end"><a asp-action="EditEquipment" asp-route-id="@e.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="text-muted small mt-2">已經排過工作的產線、機台不能刪除，只能停用，舊紀錄才查得到。</p>
+        }
+    </div>
+</div>
