@@ -77,7 +77,8 @@
 // 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下照舊（那一列起一小時）。
 // 2. 拖工作色塊上緣、下緣（右上角、右下角有小把手）→ 改開始、結束時間，放開後直接存檔（POST /Tasks/Resize）。
 // 3. 按住工作色塊中間拖到任意一格 → 移動：換時間（長度不變）、拖到別人的直行就轉給他（POST /Tasks/Move）。
-// 4. 色塊右上角「⋯」→ 選單：修改、複製（之後點任意一格放下，POST /Tasks/Copy；Esc 取消）、刪除。
+// 4. 點兩下色塊 → 修改頁（點一下不動作）。
+// 5. 色塊右上角「⋯」→ 選單：修改、複製（之後點任意一格放下，POST /Tasks/Copy；Esc 取消）、刪除。
 // 存檔後都重新載入畫面，重疊、超出班的提醒照樣顯示。
 (() => {
     const STEP = 5;
@@ -268,7 +269,16 @@
         tv.querySelectorAll('.tv-bar[data-id]').forEach(bar => {
             const col = bar.closest('.tv-col');
             let suppressClick = false;
-            bar.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); suppressClick = false; } });
+            // 點一下不動作（避免拖曳、點選時誤進修改頁），點兩下才到修改頁；鍵盤按 Enter（detail = 0）照常進去
+            bar.addEventListener('click', e => {
+                if (suppressClick) { e.preventDefault(); suppressClick = false; return; }
+                if (e.detail !== 0) e.preventDefault();
+            });
+            bar.addEventListener('dblclick', e => {
+                if (copying || e.target.closest('.tv-grip, .tv-menu')) return;
+                e.preventDefault();
+                location.href = bar.href;
+            });
             const suppress = () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 300); };
 
             // ---------- 「⋯」 ----------
@@ -300,7 +310,7 @@
                     bar.removeEventListener('pointerup', up);
                     ghost.remove();
                     bar.classList.remove('moving');
-                    if (!moved) return;            // 只點一下：照常到修改頁
+                    if (!moved) return;            // 只點一下：不動作（點兩下才到修改頁）
                     suppress();
                     if (!target) return;           // 放在表格外面：取消
                     const sameTime = info.whole || at === info.a;
