@@ -15,6 +15,18 @@
         <h2 class="h6 mb-3">登記加班</h2>
         <form asp-action="Create" method="post">
             <div asp-validation-summary="All" class="text-danger small"></div>
+            <h3 class="ot-step">1. 誰要加班</h3>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="small text-muted" id="ot-count">可複選</span>
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
+                       placeholder="搜尋姓名或工號" id="ot-search" />
+            </div>
+            <div id="ot-people" class="ot-people"
+                 data-url="@Url.Action("DayInfo")"
+                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
+            <div class="form-text">右邊色塊是這個人在下面所選日期的班別。</div>
+
+            <h3 class="ot-step mt-4">2. 哪一天、幾點到幾點</h3>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Input.Date" class="form-label"></label>
@@ -33,24 +45,11 @@
                     <label class="form-label">時數</label>
                     <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
                 </div>
-                <div class="col-12">
-                    <label asp-for="Input.Note" class="form-label"></label>
-                    <input asp-for="Input.Note" class="form-control" placeholder="趕貨" />
-                </div>
             </div>
-            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。勾選人員後，開始時間會自動帶入他當天的下班時間。</div>
+            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。開始時間會自動帶入勾選的人當天的下班時間。</div>
 
-            <div class="mt-3">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="form-label mb-0">人員（可複選）</span>
-                    <span class="small text-muted" id="ot-count"></span>
-                    <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
-                           placeholder="搜尋姓名或工號" id="ot-search" />
-                </div>
-                <div id="ot-people" class="ot-people"
-                     data-url="@Url.Action("DayInfo")"
-                     data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">選日期後會列出當天的人員</div>
-            </div>
+            <h3 class="ot-step mt-4">3. 備註（選填）</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="趕貨" aria-label="備註" />
             <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
             <button type="submit" class="btn btn-primary mt-3">登記</button>
         </form>
@@ -164,15 +163,16 @@
         const h = hours();
         hoursEl.textContent = h === null ? '—' : h === 0 ? '開始和結束相同' : fmt(h) + ' 小時';
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
         const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
         const over = h ? checked.filter(p => p.total + h > p.cap) : [];
         const msgs = [];
-        if (dayOver.length) msgs.push('超過每日工時上限：' + dayOver.map(p => `${p.name} 當天 ${fmt(p.dayHours + h)} / ${fmt(p.dayCap)} 小時`).join('、'));
-        if (over.length) msgs.push('超過每月加班上限：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、'));
+        const noSchedule = checked.filter(p => !p.hasSchedule);
+        if (noSchedule.length) msgs.push('這天沒有班表，無法登記：' + noSchedule.map(p => p.name).join('、') + '（換一天，或先產生班表）');
+        if (dayOver.length) msgs.push('登記後會超過每日工時上限（仍可登記）：' + dayOver.map(p => `${p.name} 當天 ${fmt(p.dayHours + h)} / ${fmt(p.dayCap)} 小時`).join('、'));
+        if (over.length) msgs.push('登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、'));
         warn.hidden = msgs.length === 0;
-        warn.replaceChildren(...msgs.map((m, i) => Object.assign(document.createElement('div'),
-            { textContent: (i === 0 ? '登記後會' : '') + m + (i === msgs.length - 1 ? '（仍可登記）' : '') })));
+        warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
         suggest(checked);
     }
 
@@ -208,7 +208,7 @@
 
     function render() {
         box.replaceChildren();
-        if (!people.length) { box.textContent = '這天還沒有班表，請先產生班表。'; update(); return; }
+        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
         const q = search.value.trim().toLowerCase();
         for (const p of people) {
             const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
@@ -225,7 +225,9 @@
             no.className = 'text-muted'; no.textContent = p.empNo;
             name.append(no);
             const pill = document.createElement('span');
-            pill.className = 'day-pill ms-auto'; pill.style.background = p.color; pill.textContent = p.label;
+            pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
+            if (p.hasSchedule) pill.style.background = p.color;
+            pill.textContent = p.label;
             label.append(cb, name, pill);
             box.append(label);
         }
@@ -233,8 +235,7 @@
     }
 
     async function load() {
-        if (!date.value) { people = []; box.textContent = '選日期後會列出當天的人員'; return; }
-        const res = await fetch(`${box.dataset.url}?date=${date.value}`);
+        const res = await fetch(date.value ? `${box.dataset.url}?date=${date.value}` : box.dataset.url);
         people = res.ok ? await res.json() : [];
         render();
     }

@@ -68,3 +68,5 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .sched td.cell { line-height: 1.1; }
 .sched td.cell .ot { display: block; font-size: 10px; font-weight: 600; color: #a32d2d; }
 .legend .ot-legend { border: none; color: #a32d2d; font-weight: 600; }
+.ot-step { font-size: .95rem; font-weight: 600; margin-bottom: .6rem; }
+.day-pill.none { background: #fff; color: #b02a37; border-color: #f1aeb5; }

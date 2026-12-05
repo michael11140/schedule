@@ -56,41 +56,51 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         return View(await BuildPage(first, emp, new OvertimeInput { Date = date }));
     }
 
-    /// <summary>表單用：某天每個人的狀態與當月目前加班時數（JSON）。</summary>
-    public async Task<IActionResult> DayInfo(DateOnly date)
+    /// <summary>
+    /// 表單用（JSON）：所有在職人員，以及他們在這天的狀態與當月加班時數。
+    /// 表單先選人再選日期，所以這天沒有班表的人也列出（hasSchedule = false）。
+    /// </summary>
+    public async Task<IActionResult> DayInfo(DateOnly? date)
     {
-        var first = new DateOnly(date.Year, date.Month, 1);
+        var day = date ?? Today;
+        var first = new DateOnly(day.Year, day.Month, 1);
         var (shifts, types) = await LoadLooks();
-        var day = await db.Attendances
-            .Where(a => a.WorkDate == date && a.Employee!.IsActive)
-            .Include(a => a.Employee).Include(a => a.Overtimes)
-            .ToListAsync();
+        var employees = await db.Employees.Where(e => e.IsActive).OrderBy(e => e.EmpNo).ToListAsync();
+        var attendances = await db.Attendances
+            .Where(a => a.WorkDate == day && a.Employee!.IsActive)
+            .Include(a => a.Overtimes)
+            .ToDictionaryAsync(a => a.EmpNo);
         var totals = await MonthTotals(first, shifts);
 
-        var people = day
-            .Select(a =>
-            {
-                var look = DayLook.Of(a, shifts, types);
-                var t = totals.GetValueOrDefault(a.EmpNo);
-                // 當天已有的工時（休息日只算已登記的加班）；送出前 JS 加上這次的時數和上限比較
-                var (dayHours, dayCap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes);
-                var working = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Overtime;
+        var people = employees.Select(e =>
+        {
+            var t = totals.GetValueOrDefault(e.EmpNo);
+            var total = t?.Total ?? 0;
+            var cap = t?.Cap ?? OvertimeCalculator.DefaultCap;
+            if (!attendances.TryGetValue(e.EmpNo, out var a))
                 return new
                 {
-                    empNo = a.EmpNo, name = a.Employee!.Name,
-                    label = look.Name, color = look.Color, working,
-                    total = t?.Total ?? 0, cap = t?.Cap ?? OvertimeCalculator.DefaultCap,
-                    dayHours, dayCap,
-                    // 當天班別的離班時間，表單用來帶入加班開始時間
-                    end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
-                        ? st.AttendEnd.ToString("HH:mm") : null
+                    empNo = e.EmpNo, name = e.Name, hasSchedule = false,
+                    label = "這天沒有班表", color = "", working = false,
+                    total, cap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, end = (string?)null
                 };
-            })
-            .OrderBy(p => p.working ? 0 : 1).ThenBy(p => p.label).ThenBy(p => p.empNo)
-            .ToList();
+
+            var look = DayLook.Of(a, shifts, types);
+            // 當天已有的工時（休息日只算已登記的加班）；送出前 JS 加上這次的時數和上限比較
+            var (dayHours, dayCap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes);
+            return new
+            {
+                empNo = e.EmpNo, name = e.Name, hasSchedule = true,
+                label = look.Name, color = look.Color,
+                working = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Overtime,
+                total, cap, dayHours, dayCap,
+                // 當天班別的離班時間，表單用來帶入加班開始時間
+                end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
+                    ? st.AttendEnd.ToString("HH:mm") : null
+            };
+        }).ToList();
         return Json(people);
     }
-
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind(Prefix = "Input")] OvertimeInput input)
     {
