@@ -19,9 +19,15 @@ public class TodayViewModel
     public List<TaskShiftGroup> Board { get; init; } = [];
     public bool HasTasks { get; init; }
     public string? Note { get; init; }
+    public DateTime? NoteUpdatedAt { get; init; }
+    /// <summary>沒有出現在表上的工作（指派的人這天已經沒上班，例如後來改成請假）。登入時列出來讓人修正。</summary>
+    public List<(WorkTask Task, string Label, string People)> Orphans { get; init; } = [];
 }
 
-/// <summary>今日：某一天的工作分配表（誰上班、做什麼）、誰休息或請假、每日備註。首頁。不用登入。</summary>
+/// <summary>
+/// 工作分配（首頁，原本的「今日」頁合併進來；功能列叫「工作分配」，程式名稱沿用 Today）：某一天的工作分配表（誰上班、做什麼）、誰休息或請假、每日備註。
+/// 不用登入就看得到；登入時分配表可以新增、拖曳、修改，每日備註可以編輯（新增修改的動作在 TasksController）。
+/// </summary>
 public class TodayController(AppDbContext db, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index(DateOnly? date)
@@ -58,12 +64,12 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g => new TodayGroup(types.TryGetValue(g.Key, out var t) ? t.Name : g.Key, null, g.ToList()))
             .ToList();
 
-        var (board, _) = await TasksController.BuildBoard(db, day);
+        var (board, orphans) = await TasksController.BuildBoard(db, day);
         var note = await db.DailyNotes.FindAsync(day);
 
         return View(new TodayViewModel
         {
-            Date = day, Today = today, Working = working, NotWorking = notWorking, Board = board, HasTasks = board.Any(g => g.People.Any(p => p.Bars.Count > 0)), Note = note?.Content,
+            Date = day, Today = today, Working = working, NotWorking = notWorking, Board = board, HasTasks = board.Any(g => g.People.Any(p => p.Bars.Count > 0)), Note = note?.Content, NoteUpdatedAt = note?.UpdatedAt, Orphans = orphans,
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

@@ -22,13 +22,10 @@ public static class NavMenu
             new("月班表", "", "Schedule"),
             new("產生班表", "Admin", "Generate", NeedsLogin: true),
         ]),
-        new("今日",
-        [
-            new("今日", "", "Today"),
-        ]),
+        // 工作分配（首頁，原本的「今日」合併進來）：不用登入就看得到，登入才能安排工作
         new("工作分配",
         [
-            new("工作分配", "", "Tasks", NeedsLogin: true),
+            new("工作分配", "", "Today"),
         ]),
         new("加班請假",
         [
@@ -56,6 +53,8 @@ public static class NavMenu
     public static (NavSection? Section, NavItem? Item) Find(string? area, string? controller, string? action)
     {
         area ??= "";
+        // 工作的新增、修改頁（TasksController）屬於「工作分配」
+        if (area == "" && Same("Tasks", controller)) (controller, action) = ("Today", "Index");
         foreach (var s in Sections)
         {
             // 先找 controller + action 都相同的，再找只有 controller 相同的（例如人員的新增、編輯頁）

@@ -88,7 +88,7 @@ else if (Model.Groups.Count == 0)
 else
 {
     <div class="sched-wrap">
-        <table class="sched" data-tasks="@(User.Identity?.IsAuthenticated == true ? Url.Action("Index", "Tasks") : "")">
+        <table class="sched" data-tasks="@(User.Identity?.IsAuthenticated == true ? Url.Action("Index", "Today") : "")">
             <thead>
                 <tr>
                     <th class="name">人員</th>

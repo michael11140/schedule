@@ -1,61 +1,120 @@
+@using Schedule.Web.Services
+@using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.TodayViewModel
+@* 工作分配（首頁，原本的「今日」）：不用登入就看得到；登入時才能新增、拖曳、修改工作和編輯每日備註。 *@
 @{
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
-    ViewData["Title"] = Model.Date == Model.Today ? "今日" : $"{Model.Date:M/d}";
+    ViewData["Title"] = Model.Date == Model.Today ? "工作分配" : $"工作分配 {Model.Date:M/d}";
     var total = Model.Working.Sum(g => g.People.Count);
+    var canEdit = User.Identity?.IsAuthenticated == true;
+    var d = Model.Date.ToString("yyyy-MM-dd");
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
     <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="前一天">‹</a>
-    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）</h1>
+    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）工作分配</h1>
     <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="後一天">›</a>
     @if (Model.Date != Model.Today)
     {
         <a asp-action="Index" class="btn btn-link btn-sm">回到今天</a>
     }
-    <form method="get" class="ms-auto d-flex gap-2">
-        <input type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control form-control-sm" aria-label="選擇日期" />
-        <button class="btn btn-outline-secondary btn-sm">查看</button>
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="date" value="@d" class="form-control form-control-sm" aria-label="選擇日期" onchange="this.form.submit()" />
     </form>
+    @if (canEdit && Model.Setup.IsComplete)
+    {
+        <a asp-controller="Tasks" asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ 新增工作</a>
+    }
 </div>
 
 @if (!Model.Setup.IsComplete)
 {
     <partial name="_GettingStarted" model="Model.Setup" />
 }
-else if (Model.Working.Count == 0 && Model.NotWorking.Count == 0)
-{
-    <div class="alert alert-info d-flex align-items-center gap-3">
-        <span>這一天還沒有班表。</span>
-        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a>
-    </div>
-}
 else
 {
-    @if (!string.IsNullOrWhiteSpace(Model.Note))
+    @if (canEdit)
+    {
+        <form asp-controller="Tasks" asp-action="SaveNote" method="post" class="card mb-3">
+            <div class="card-body py-2">
+                <input type="hidden" name="date" value="@d" />
+                <label for="note" class="form-label small fw-semibold mb-1">每日備註
+                    @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">最後修改 @at.ToLocalTime().ToString("M/d HH:mm")</span> }
+                </label>
+                <div class="d-flex gap-2 align-items-start">
+                    <textarea id="note" name="content" class="form-control form-control-sm" rows="2" maxlength="2000"
+                              placeholder="交接事項、注意事項…（沒登入的人也看得到）">@Model.Note</textarea>
+                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">儲存備註</button>
+                </div>
+            </div>
+        </form>
+    }
+    else if (!string.IsNullOrWhiteSpace(Model.Note))
     {
         <div class="alert alert-light border today-note small"><span class="fw-semibold">備註　</span>@Model.Note</div>
     }
-    <p class="text-muted">上班 @total 人</p>
-    <partial name="_TaskBoard" model="new Schedule.Web.Controllers.TaskBoardModel(Model.Date, Model.Board, false)" />
-    @if (Model.NotWorking.Count > 0)
+
+    @if (Model.Working.Count == 0 && Model.NotWorking.Count == 0)
     {
-        <h2 class="h6 text-muted mt-4">沒有上班</h2>
-        @foreach (var g in Model.NotWorking)
+        <div class="alert alert-info d-flex align-items-center gap-3">
+            <span>這一天還沒有班表。</span>
+            @if (canEdit) { <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a> }
+        </div>
+    }
+    else
+    {
+        <p class="text-muted">上班 @total 人</p>
+        <partial name="_TaskBoard" model="new TaskBoardModel(Model.Date, Model.Board, canEdit)" />
+
+        @if (canEdit && Model.Orphans.Count > 0)
         {
             <section class="today-group">
-                <h2>@g.Title<span class="badge text-bg-secondary ms-2">@g.People.Count 人</span></h2>
-                <div class="people">
-                    @foreach (var a in g.People)
+                <h2>沒有顯示在上面的工作 <span class="text-muted fw-normal small ms-2">派的人這天已經沒上班（例如後來改成請假）</span></h2>
+                <ul class="list-unstyled mb-0 px-3 py-2">
+                    @foreach (var (t, label, people) in Model.Orphans)
                     {
-                        <span class="person">@a.Employee!.Name <small class="text-muted">@a.CrewCode 班</small></span>
+                        <li class="py-1">
+                            <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@t.Id">@TaskTimeline.TimeText(t.StartTime, t.EndTime) @label</a>
+                            <span class="text-muted small ms-2">@people</span>
+                        </li>
                     }
-                </div>
+                </ul>
             </section>
         }
-    }
-    @if (!Model.HasTasks && User.Identity?.IsAuthenticated == true)
-    {
-        <p class="small text-muted">這天還沒有分配工作，到 <a asp-controller="Tasks" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">工作分配</a> 安排。</p>
+
+        @if (Model.Board.Count > 0)
+        {
+            <p class="small text-muted">
+                @if (canEdit)
+                {
+                    <text>每個人一直行、每小時一橫列。在空白處按住往下拖過幾格，就新增那幾格時間的工作（點兩下空白格子是那一列起一小時）；點兩下工作色塊修改；按住色塊拖到任意一格可以改時間或轉給別人；拖色塊上緣、下緣（右上角、右下角的小把手）改開始、結束時間；色塊右上角「⋯」可以修改、複製（再點一格放下）、刪除。都以 5 分鐘為單位。</text>
+                }
+                else
+                {
+                    <text>每個人一直行、每小時一橫列，色塊是那段時間做的工作。登入後可以安排、修改。</text>
+                }
+                <span class="tl-key tl-key-break"></span> 休息時間
+                <span class="tl-key tl-key-leave"></span> 請假
+                <span class="tl-key tl-key-clash"></span> 時間重疊
+                <span class="tl-key tl-key-outside"></span> 超出班的時間
+            </p>
+        }
+
+        @if (Model.NotWorking.Count > 0)
+        {
+            <h2 class="h6 text-muted mt-4">沒有上班</h2>
+            @foreach (var g in Model.NotWorking)
+            {
+                <section class="today-group">
+                    <h2>@g.Title<span class="badge text-bg-secondary ms-2">@g.People.Count 人</span></h2>
+                    <div class="people">
+                        @foreach (var a in g.People)
+                        {
+                            <span class="person">@a.Employee!.Name <small class="text-muted">@a.CrewCode 班</small></span>
+                        }
+                    </div>
+                </section>
+            }
+        }
     }
 }

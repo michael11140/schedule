@@ -30,7 +30,7 @@
 
 | 程式碼 | 網址 | 用途 |
 |---|---|---|
-| [TodayController.cs](#c-today) | `/`、`/Today` | 今日（首頁）：某天的工作分配表、誰休息請假、每日備註 |
+| [TodayController.cs](#c-today) | `/`、`/Today` | 工作分配（首頁，原本的「今日」）：某天的工作分配表、誰休息請假、每日備註 |
 | [ScheduleController.cs](#c-schedule) | `/Schedule` | 月班表 |
 | [OvertimeController.cs](#c-overtime) | `/Overtime` | 加班：登記、清單、本月累計、上限提醒 |
 | [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記一段時間（依每天的班切開）、清單、本月請假時數 |
@@ -58,7 +58,7 @@
 | [Views/Shared/Error.cshtml](#v-error) | 錯誤頁 |
 | [Views/Shared/_ValidationScriptsPartial.cshtml](#v-validation) | 表單即時檢查的 JavaScript |
 | [Views/Shared/_QuarterTime.cshtml](#v-quartertime) | 時間選擇：小時＋分鐘下拉（加班請假 15 分鐘、工作分配 5 分鐘為單位） |
-| [Views/Today/Index.cshtml](#v-today) | 今日 |
+| [Views/Today/Index.cshtml](#v-today) | 工作分配（首頁） |
 | [Views/Schedule/Index.cshtml](#v-schedule) | 月班表 |
 | [Views/Overtime/Index.cshtml](#v-overtime-index) | 加班列表：當月清單、本月累計、「＋ 新增加班」按鈕 |
 | [Views/Overtime/Create.cshtml](#v-overtime-create) | 新增加班（登記表單） |
@@ -66,8 +66,7 @@
 | [Views/Leave/Index.cshtml](#v-leave-index) | 請假列表：當月清單、本月請假時數、「＋ 新增請假」按鈕 |
 | [Views/Leave/Create.cshtml](#v-leave-create) | 新增請假（登記表單） |
 | [Views/Leave/Edit.cshtml](#v-leave-edit) | 編輯一筆請假 |
-| [Views/Shared/_TaskBoard.cshtml](#v-taskboard) | 工作分配表（每人一直行、每小時一橫列），工作分配頁和今日頁共用 |
-| [Views/Tasks/Index.cshtml](#v-worktasks-index) | 工作分配：一天的分配表、每日備註 |
+| [Views/Shared/_TaskBoard.cshtml](#v-taskboard) | 工作分配表（每人一直行、每小時一橫列），顯示在工作分配首頁 |
 | [Views/Tasks/Form.cshtml](#v-worktasks-form) | 新增、修改一筆工作 |
 | [Views/Account/Login.cshtml](#v-login) | 管理登入 |
 | [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
@@ -156,7 +155,7 @@
 5. **錯誤處理**：正式環境發生錯誤時顯示 `/Home/Error`，開發環境則顯示詳細錯誤。
 6. **網址規則**：
    - `{area}/{controller}/{action}/{id}`：Admin 區
-   - `{controller=Today}/{action=Index}/{id}`：一般畫面，沒指定時預設是「今日」
+   - `{controller=Today}/{action=Index}/{id}`：一般畫面，沒指定時預設是首頁「工作分配」
 
 <a id="appsettings"></a>
 ### [appsettings.json](../src/Schedule.Web/appsettings.json)、[appsettings.Development.json](../src/Schedule.Web/appsettings.Development.json)
@@ -200,11 +199,11 @@
 <a id="c-today"></a>
 ### [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs)
 
-首頁。不用登入。
+工作分配（首頁）。原本的「今日」和工作分配兩頁已合併成這一頁，功能列叫「工作分配」；程式名稱沿用 Today。不用登入就看得到，登入才能安排工作。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(DateOnly? date)` | `/`、`/Today?date=2026-12-04` | 查這一天每個人的出勤，分成「上班」和「沒上班」兩群。上班的人依「班組＋班別時段」分組（A 班 日班），照上班時間排序；沒上班的依出勤狀態分組（輪休、國定假日、請假）。另外用 `TasksController.BuildBoard` 組出這天的工作分配表，並讀每日備註，以及第一次使用的進度。沒給日期就用今天。 | [Views/Today/Index.cshtml](#v-today) |
+| `Index(DateOnly? date)` | `/`、`/Today?date=2026-12-04` | 查這一天每個人的出勤，分成「上班」和「沒上班」兩群。上班的人依「班組＋班別時段」分組（A 班 日班），照上班時間排序；沒上班的依出勤狀態分組（輪休、國定假日、請假）。另外用 `TasksController.BuildBoard` 組出這天的工作分配表（和沒顯示在表上的工作），並讀每日備註、第一次使用的進度。這頁就是工作分配：沒登入只能看，登入才能安排（新增、修改的動作在 [TasksController](#c-tasks)）。沒給日期就用今天。 | [Views/Today/Index.cshtml](#v-today) |
 
 同一個檔案裡的資料類別：`TodayGroup`、`TodayViewModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -261,11 +260,11 @@
 <a id="c-tasks"></a>
 ### [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs)
 
-工作分配。要登入。選一天，當天上班的人每人一直行、每小時一橫列，工作畫成色塊。一筆工作可以派給好幾個人，資料在 `tasks` 和 `task_assignees`。
+工作分配的新增、修改、拖曳、複製、刪除和每日備註。要登入。分配表本身顯示在[工作分配](#c-today)首頁（不用登入就看得到，登入才能操作）：當天上班的人每人一直行、每小時一橫列，工作畫成色塊。存檔後都回到工作分配首頁那一天（`BackToDay`）。一筆工作可以派給好幾個人，資料在 `tasks` 和 `task_assignees`。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 用 `BuildBoard` 組出這天的分配表，再讀每日備註。沒給日期就用今天。 | [Tasks/Index.cshtml](#v-worktasks-index) |
+| `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 舊網址：工作分配已合併到首頁，轉到 `/?date=2026-12-05`。`[AllowAnonymous]`（沒登入也直接轉）。 | 轉到[工作分配首頁](#c-today) |
 | `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間 | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
@@ -277,11 +276,11 @@
 
 - **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，5 分鐘為單位，開始≠結束。
 - **提醒（照樣存）**：`Report` 存檔後檢查每個被派的人：時間超出他的班、和他同時段的其他工作重疊，放進 `TempData["Warning"]`（黃色訊息）。
-- `BuildBoard(db, day)`（static，今日頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
+- `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
 - `Label(task)`：色塊上的字「工作項目・機台」，沒有機台就寫產線。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
-同一個檔案裡的資料類別：`TaskInput`、`TaskBar`、`TimeMark`、`TaskPersonColumn`、`TaskShiftGroup`、`TaskBoardModel`、`TasksDayModel`、`TaskPerson`、`TaskPeopleGroup`、`TaskFormModel`，見[畫面用的 Model](#m-viewmodels)。
+同一個檔案裡的資料類別：`TaskInput`、`TaskBar`、`TimeMark`、`TaskPersonColumn`、`TaskShiftGroup`、`TaskBoardModel`、`TaskPerson`、`TaskPeopleGroup`、`TaskFormModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-account"></a>
 ### [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs)
@@ -291,8 +290,8 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
 |---|---|---|---|
 | `Login(string? returnUrl)` GET | `/Account/Login` | 還沒有任何帳號 → 轉到 `Setup`；否則顯示登入表單，並記住登入後要回哪一頁 | [Login.cshtml](#v-login) |
-| `Login(LoginInput)` POST | `/Account/Login` | 檢查帳號是否存在、啟用、密碼正確。成功：記錄最後登入時間、發登入 Cookie，回到 `returnUrl`（沒有就回今日）。失敗：表單顯示「帳號或密碼錯誤」。 | 成功轉址／失敗回 [Login.cshtml](#v-login) |
-| `Logout()` POST | `/Account/Logout` | 清除登入 Cookie | 轉到今日 |
+| `Login(LoginInput)` POST | `/Account/Login` | 檢查帳號是否存在、啟用、密碼正確。成功：記錄最後登入時間、發登入 Cookie，回到 `returnUrl`（沒有就回工作分配首頁）。失敗：表單顯示「帳號或密碼錯誤」。 | 成功轉址／失敗回 [Login.cshtml](#v-login) |
+| `Logout()` POST | `/Account/Logout` | 清除登入 Cookie | 轉到首頁（工作分配） |
 | `Setup()` GET | `/Account/Setup` | 已經有帳號 → 轉到 `Login`；否則顯示建立管理員表單 | [Setup.cshtml](#v-setup) |
 | `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號並直接登入 | 轉到人員清單 |
 | `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號和顯示名稱 | — |
@@ -304,7 +303,7 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index()` | `/Home` | 轉到今日（相容舊網址） | — |
+| `Index()` | `/Home` | 轉到首頁（工作分配）（相容舊網址） | — |
 | `Error()` | `/Home/Error` | 正式環境發生錯誤時顯示，帶上請求編號方便查記錄 | [Error.cshtml](#v-error) |
 
 <a id="c-planned"></a>
@@ -470,7 +469,7 @@
 
 每一頁的共用外框，各頁的內容放在中間 `@RenderBody()` 的位置。
 
-- **上方功能列**：依 [NavMenu](#n-navmenu) 畫出 班表、今日、工作分配、加班請假、統計、設定。
+- **上方功能列**：依 [NavMenu](#n-navmenu) 畫出 班表、工作分配、加班請假、統計、設定（原本的「今日」已併進工作分配）。
   - 目前所在的功能反白。
   - 沒登入時，需要登入的功能旁邊會顯示 🔒。
   - 畫面窄（手機）時收成漢堡選單。
@@ -482,7 +481,7 @@
 <a id="v-gettingstarted"></a>
 ### [Views/Shared/_GettingStarted.cshtml](../src/Schedule.Web/Views/Shared/_GettingStarted.cshtml)
 
-第一次使用的步驟引導，放在今日頁和月班表頁裡（partial view）。Model 是 [SetupStatus](#s-setupstatus)。
+第一次使用的步驟引導，放在工作分配首頁和月班表頁裡（partial view）。Model 是 [SetupStatus](#s-setupstatus)。
 
 - 五個步驟：① 建立管理員帳號 ② 設定班別時段 ③ 設定班組與輪班 ④ 新增人員 ⑤ 產生班表
 - 已完成的打勾並標示「已完成」；下一步反藍，並有按鈕直接前往該功能
@@ -506,13 +505,16 @@
 <a id="v-today"></a>
 ### [Views/Today/Index.cshtml](../src/Schedule.Web/Views/Today/Index.cshtml)
 
-今日頁。Model 是 `TodayViewModel`。
+工作分配首頁。Model 是 `TodayViewModel`。
 
 - **日期切換**：‹ 前一天、› 後一天、「回到今天」，右側可以直接選日期。
 - **步驟引導**：還沒完成第一次設定時顯示 [_GettingStarted](#v-gettingstarted)。
 - **這天沒有班表**：顯示提示和「產生班表」按鈕。
-- **每日備註**：有寫的話顯示在最上方（在[工作分配](#v-worktasks-index)填寫，保留換行）。
-- **上班的人**：直接顯示當天的工作分配表（[_TaskBoard](#v-taskboard)，和工作分配頁同一張）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。這裡只展示、不能修改（登入了也一樣）；要排工作請到「工作分配」頁。
+- **右上「＋ 新增工作」**：登入才有，預設整個班。
+- **每日備註**：登入時是文字框＋「儲存備註」（顯示最後修改時間，送到 `Tasks/SaveNote`）；沒登入時有寫才顯示（保留換行）。
+- **上班的人**：當天的工作分配表（[_TaskBoard](#v-taskboard)）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時可以點、拖曳（`Editable` = 有登入）；沒登入只能看。
+- **沒有顯示在上面的工作**（登入才顯示）：派的人這天已經沒上班的工作，點了可以修改或刪除。
+- **說明和圖例**：登入時是操作說明，沒登入是簡短說明；都有休息、請假、重疊、超出班的圖例。
 - **沒有上班**：輪休、國定假日、請假各一個區塊，列出姓名和所屬班組。
 - 登入時如果這天還沒分配工作，頁尾有連到工作分配的提示。
 
@@ -523,7 +525,7 @@
 
 - **月份切換**：‹ 上個月、› 下個月、「本月」。
 - **顏色對照表**：平常收起來，右上角只有一個小按鈕「班別顏色對照」（前面是前四個顏色排成 2×2 的色點）。點一下展開下拉（Bootstrap dropdown），直式列出使用中的班別時段、輪休、國定假日、休息日加班、使用中的假別的顏色，最後是「+2 加班時數」「-4 請假時數」；再點一下或點旁邊就收起來。
-- **步驟引導／這個月沒有班表**：同今日頁。
+- **步驟引導／這個月沒有班表**：同工作分配首頁。
 - **班表**（表格）：
   - 第一列：日期和星期，週末紅字，今天加藍框。
   - 第二列「輪休班組」：每天輪休的是哪個班組，例如 A、B、C。
@@ -532,7 +534,7 @@
   - 有登記加班的格子，字下面多一行紅字 `+時數`（例如 `+2`）。
   - **請假**：格子從左到右代表那天的班（到班～離班），請假的時段塗上假別顏色，例如日班請上半天，左半邊變特休的橘色，字下面多一行咖啡色 `-時數`（扣掉休息後的時數）。整天請假整格塗滿假別顏色，字改成假別的格子顯示字（特、病…），不寫時數。上色用 [LeaveCalculator](#s-leave) 的 `Bands`、`Background` 算出 CSS 漸層。
   - 滑鼠移到格子上馬上顯示說明框：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數、是否手動改過，以及**當天的工作分配**（依時間一筆一行：時間、工作項目・機台、說明）。有分配工作的格子右上角有一個藍點。說明框由 [site.js](#w-js) 畫（把 `title` 搬到 `data-tip`，`aria-label` 保留給螢幕閱讀器）。
-  - 登入時點兩下有班的格子，跳到那天的[工作分配](#c-tasks)頁（表格的 `data-tasks` 放工作分配頁網址，沒登入是空的；格子的 `data-date` 是日期）；說明框最後多一行「點兩下看這天的工作分配」。
+  - 登入時點兩下有班的格子，跳到那天的[工作分配](#c-today)首頁（表格的 `data-tasks` 放首頁網址，沒登入是空的；格子的 `data-date` 是日期）；說明框最後多一行「點兩下看這天的工作分配」。
   - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
   - 左邊姓名欄和上方日期列捲動時固定不動。
 
@@ -593,7 +595,7 @@
 <a id="v-taskboard"></a>
 ### [Views/Shared/_TaskBoard.cshtml](../src/Schedule.Web/Views/Shared/_TaskBoard.cshtml)
 
-工作分配表，工作分配頁和今日頁共用（partial view）。Model 是 `TaskBoardModel`（日期、分組、能不能點）。
+工作分配表，顯示在工作分配首頁（partial view）。Model 是 `TaskBoardModel`（日期、分組、能不能點）。
 
 - 同一個班別時段一張表（例如日班一張、夜班一張），不分班組，所有人並排；標題是班別名稱、時段、人數，能點時另有「未分配 N 人」。姓名下方小字是班組和工號。
 - **每人一直行**（上方是姓名，捲動時固定在上面）、**每小時一橫列**（左邊是時間，從到班時間起，每列 40px）。
@@ -606,19 +608,8 @@
   - **色塊右上角「⋯」**（滑過才出現）打開選單：修改、複製、刪除。按「複製」後畫面上方出現提示，滑鼠移動時有半透明色塊跟著，點任意一個人的任意一格就複製一份給他、從那裡開始；Esc 或點表格外面取消。刪除一樣跳確認視窗。
   - **點兩下色塊**到修改頁；只點一下不動作（避免拖曳或點選時誤進修改頁）。鍵盤 Tab 到色塊按 Enter 照常進去。
   - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`、`data-move`、`data-copy`、`data-delete`，`.tv-col` 的 `data-emp`，色塊的 `data-id`、`data-whole`（整個班）；防偽 token 放在隱藏的 `#tv-token` 表單。
-- 不能點時（今日頁）只能看：沒有連結、把手和「⋯」，`data-editable="0"`，拖曳程式不會啟用。
+- 不能點時（沒登入）只能看：沒有連結、把手和「⋯」，`data-editable="0"`，拖曳程式不會啟用。
 - 人多時表格可以左右捲動（每人至少 120px），太長時上下捲動（最高 75% 螢幕）。
-
-<a id="v-worktasks-index"></a>
-### [Views/Tasks/Index.cshtml](../src/Schedule.Web/Views/Tasks/Index.cshtml)
-
-工作分配。Model 是 `TasksDayModel`。
-
-- **上方**：‹ 前一天、› 後一天、「回到今天」、選日期（選了就換），右邊「＋ 新增工作」。
-- **每日備註**：一個文字框＋「儲存備註」，顯示最後修改時間。
-- **分配表**：[_TaskBoard](#v-taskboard)（可以點）。
-- **沒有顯示在上面的工作**：派的人這天已經沒上班的工作，點了可以修改或刪除。
-- 頁尾是操作說明和圖例。
 
 <a id="v-worktasks-form"></a>
 ### [Views/Tasks/Form.cshtml](../src/Schedule.Web/Views/Tasks/Form.cshtml)
@@ -885,8 +876,8 @@ EF Core 和資料庫之間的橋樑。
 
 | 類別 | 所在檔案 | 用在 | 內容 |
 |---|---|---|---|
-| `TodayGroup` | [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs) | 今日 | 一組人：標題、時段、出勤清單 |
-| `TodayViewModel` | 同上 | 今日 | 日期、今天、上班的組、沒上班的組、第一次使用進度、這天的分配表 `Board`、有沒有工作 `HasTasks`、每日備註 `Note` |
+| `TodayGroup` | [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs) | 工作分配 | 一組人：標題、時段、出勤清單 |
+| `TodayViewModel` | 同上 | 工作分配 | 日期、今天、上班的組、沒上班的組、第一次使用進度、這天的分配表 `Board`、有沒有工作 `HasTasks`、每日備註 `Note` 與修改時間 `NoteUpdatedAt`、沒顯示在表上的工作 `Orphans` |
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
 | `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、第一次使用進度、日期清單 |
@@ -905,7 +896,6 @@ EF Core 和資料庫之間的橋樑。
 | `TaskPersonColumn` | 同上 | 分配表 | 一個人一直行：工號、姓名、班組、工作色塊、車道數、請假區塊 |
 | `TaskBoardModel` | 同上 | [_TaskBoard](#v-taskboard) | 日期、分組、能不能點 |
 | `TaskShiftGroup` | 同上 | 分配表 | 一個班別時段一張表：標題、時段、每格開始時間、休息區塊、人員行；`Unassigned` 沒工作的人數 |
-| `TasksDayModel` | 同上 | 工作分配頁 | 日期、今天、有沒有班表、分組、沒顯示的工作、每日備註與修改時間 |
 | `TaskPerson`、`TaskPeopleGroup` | 同上 | 工作表單 | 可勾選的人（工號、姓名、是否上班、當天請假與已有工作）和分組 |
 | `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、從哪筆複製（`CopyFrom`）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
 | `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
@@ -1051,13 +1041,12 @@ EF Core 和資料庫之間的橋樑。
 | 主功能 | 子項目 |
 |---|---|
 | 班表 | 月班表、產生班表 🔒 |
-| 今日 | 今日 |
-| 工作分配 | 工作分配 🔒 |
+| 工作分配 | 工作分配（首頁，原本的「今日」） |
 | 加班請假 | 加班 🔒、請假 🔒 |
 | 統計 | 統計 |
 | 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。國定假日、管理員帳號還在 SettingsController（開發中） |
 
-- `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。
+- `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。工作的新增、修改頁（TasksController）算在「工作分配」。
 
 <a id="w-css"></a>
 ### [wwwroot/css/site.css](../src/Schedule.Web/wwwroot/css/site.css)
@@ -1068,7 +1057,7 @@ EF Core 和資料庫之間的橋樑。
 | 月班表 `.sched` | 表格框線、固定的姓名欄和日期列、週末紅字、今天藍框、分組標題、沒資料的斜線底、圖例 |
 | 功能列 `.main-nav`、`.sub-nav` | 選單反白、滑過效果、子選單底線、🔒 大小；功能列捲動時固定在上方 |
 | 步驟引導 `.steps` | 圓形編號、完成打勾、下一步藍色 |
-| 今日 `.today-group` | 分組區塊、人員小卡 |
+| 工作分配首頁 `.today-group` | 分組區塊、人員小卡 |
 | 班組預覽 `.crew-preview` | 預覽月曆的格子：上班白底、休息灰底、今天藍框 |
 | 顏色方塊 `.swatch` | 班別、工作類別旁的小色塊 |
 | 加班 `.ot-step`、`.day-pill`（`.none` 沒有班表）、`.ot-people`、`.ot-person`、`.ot-total` | 表單步驟標題、班別色塊標籤、登記表單的人員勾選區、本月累計的進度條 |
@@ -1078,7 +1067,7 @@ EF Core 和資料庫之間的橋樑。
 | 月班表 `.has-task`、`.sched-tip`、`.to-tasks` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框、登入時可以點兩下到工作分配的格子（手指游標） |
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
-| 今日備註 `.today-note` | 每日備註（保留換行） |
+| 每日備註 `.today-note` | 每日備註（保留換行） |
 | 顏色對照表 `.legend-btn`、`.legend-dots`、`.dropdown-menu.legend`、`.legend-row` | 月班表右上角的小按鈕（2×2 色點）和展開後每一列的色塊＋名稱 |
 
 <a id="w-js"></a>

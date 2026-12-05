@@ -57,18 +57,6 @@ public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, Li
 /// <summary>畫分配表（_TaskBoard）用：分組、日期、能不能點格子新增和點工作修改。</summary>
 public record TaskBoardModel(DateOnly Date, List<TaskShiftGroup> Groups, bool Editable);
 
-public class TasksDayModel
-{
-    public DateOnly Date { get; init; }
-    public DateOnly Today { get; init; }
-    public bool HasSchedule { get; init; }
-    public List<TaskShiftGroup> Groups { get; init; } = [];
-    /// <summary>沒有出現在任何一行的工作（指派的人這天已經沒上班，例如後來改成請假）。</summary>
-    public List<(WorkTask Task, string Label, string People)> Orphans { get; init; } = [];
-    public string? Note { get; init; }
-    public DateTime? NoteUpdatedAt { get; init; }
-}
-
 public record TaskPerson(string EmpNo, string Name, bool Working, string Info);
 public record TaskPeopleGroup(string Title, List<TaskPerson> People);
 
@@ -86,28 +74,23 @@ public class TaskFormModel
 }
 
 /// <summary>
-/// 工作分配：選一天，當天上班的人每人一直行、每小時一橫列，工作畫成色塊。
-/// 點空白的格子新增（帶入那個人和那個小時），點色塊編輯。一筆工作可以派給好幾個人。
-/// 同一個人時間重疊只提醒、照樣存。
+/// 工作分配的新增、修改、拖曳、複製、刪除和每日備註（都要登入）。分配表本身顯示在「工作分配」首頁（TodayController），
+/// 當天上班的人每人一直行、每小時一橫列，工作畫成色塊。一筆工作可以派給好幾個人。
+/// 同一個人時間重疊只提醒、照樣存。存檔後都回到首頁那一天。
 /// </summary>
 [Authorize]
 public class TasksController(AppDbContext db, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
-    public async Task<IActionResult> Index(DateOnly? date)
-    {
-        var day = date ?? Today;
-        var (groups, orphans) = await BuildBoard(db, day);
-        var note = await db.DailyNotes.FindAsync(day);
+    /// <summary>工作分配頁已經合併到首頁（TodayController）：舊網址 /Tasks?date= 轉過去（沒登入也可以，首頁不用登入）。</summary>
+    [AllowAnonymous]
+    public IActionResult Index(DateOnly? date) =>
+        RedirectToAction("Index", "Today", date is { } d ? new { date = d.ToString("yyyy-MM-dd") } : null);
 
-        return View(new TasksDayModel
-        {
-            Date = day, Today = Today, Groups = groups, Orphans = orphans,
-            HasSchedule = await db.Attendances.AnyAsync(a => a.WorkDate == day),
-            Note = note?.Content, NoteUpdatedAt = note?.UpdatedAt
-        });
-    }
+    /// <summary>存檔後回到首頁那一天。</summary>
+    private RedirectToActionResult BackToDay(DateOnly day) =>
+        RedirectToAction("Index", "Today", new { date = day.ToString("yyyy-MM-dd") });
 
     /// <summary>
     /// 新增：從分配表點進來會帶 emp（人）和 start（點的那一列的開始時間，預設一小時）；
@@ -147,7 +130,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         db.Tasks.Add(task);
         await db.SaveChangesAsync();
         await Report(task.WorkDate, task.Id, "已新增");
-        return RedirectToAction(nameof(Index), new { date = task.WorkDate.ToString("yyyy-MM-dd") });
+        return BackToDay(task.WorkDate);
     }
 
     public async Task<IActionResult> Edit(int id)
@@ -178,7 +161,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         Apply(t, input, DateTime.UtcNow);
         await db.SaveChangesAsync();
         await Report(t.WorkDate, t.Id, "已儲存");
-        return RedirectToAction(nameof(Index), new { date = t.WorkDate.ToString("yyyy-MM-dd") });
+        return BackToDay(t.WorkDate);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -189,7 +172,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         db.Tasks.Remove(t);
         await db.SaveChangesAsync();
         TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{t.Item?.Name ?? "工作"}。";
-        return RedirectToAction(nameof(Index), new { date = t.WorkDate.ToString("yyyy-MM-dd") });
+        return BackToDay(t.WorkDate);
     }
 
     /// <summary>
@@ -297,7 +280,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         }
         await db.SaveChangesAsync();
         TempData["Message"] = text.Length == 0 ? $"已清除 {date:M/d} 的備註。" : $"已儲存 {date:M/d} 的備註。";
-        return RedirectToAction(nameof(Index), new { date = date.ToString("yyyy-MM-dd") });
+        return BackToDay(date);
     }
 
     // ---------- 內部 ----------
@@ -325,7 +308,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// <summary>
     /// 一天的分配表：這天上班的人依「班組＋班別」分組，每組從到班時間起每小時一列；
     /// 每個人的工作算出上下位置、重疊時並排、是否重疊或超出班；也標出休息和請假。
-    /// 另外回傳沒出現在表上的工作（派的人這天已經沒上班）。工作分配頁和今日頁共用。
+    /// 另外回傳沒出現在表上的工作（派的人這天已經沒上班）。顯示在工作分配首頁。
     /// </summary>
     public static async Task<(List<TaskShiftGroup> Groups, List<(WorkTask Task, string Label, string People)> Orphans)> BuildBoard(AppDbContext db, DateOnly day)
     {
