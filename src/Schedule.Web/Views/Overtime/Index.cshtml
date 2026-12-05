@@ -1,0 +1,213 @@
+@using Schedule.Web.Services
+@model Schedule.Web.Controllers.OvertimePageModel
+@{
+    ViewData["Title"] = "加班";
+    var prev = Model.First.AddMonths(-1);
+    var next = Model.First.AddMonths(1);
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+}
+
+<h1 class="h4 mb-3">加班</h1>
+
+<div class="card mb-4" style="max-width: 980px">
+    <div class="card-body">
+        <h2 class="h6 mb-3">登記加班</h2>
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label asp-for="Input.Date" class="form-label"></label>
+                    <input asp-for="Input.Date" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-2">
+                    <label asp-for="Input.Start" class="form-label"></label>
+                    <input asp-for="Input.Start" type="time" class="form-control" />
+                </div>
+                <div class="col-sm-2">
+                    <label asp-for="Input.End" class="form-label"></label>
+                    <input asp-for="Input.End" type="time" class="form-control" />
+                </div>
+                <div class="col-sm-2">
+                    <label class="form-label">時數</label>
+                    <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
+                </div>
+                <div class="col-sm-3">
+                    <label asp-for="Input.Note" class="form-label"></label>
+                    <input asp-for="Input.Note" class="form-control" placeholder="趕貨" />
+                </div>
+            </div>
+            <div class="form-text">結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。</div>
+
+            <div class="mt-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="form-label mb-0">人員（可複選）</span>
+                    <span class="small text-muted" id="ot-count"></span>
+                    <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
+                           placeholder="搜尋姓名或工號" id="ot-search" />
+                </div>
+                <div id="ot-people" class="ot-people"
+                     data-url="@Url.Action("DayInfo")"
+                     data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">選日期後會列出當天的人員</div>
+            </div>
+            <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
+            <button type="submit" class="btn btn-primary mt-3">登記</button>
+        </form>
+    </div>
+</div>
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
+    <h2 class="h5 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")加班</h2>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <form method="get" asp-action="Index" class="ms-auto">
+        <input type="hidden" name="year" value="@Model.First.Year" />
+        <input type="hidden" name="month" value="@Model.First.Month" />
+        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">全部人員</option>
+            @foreach (var p in Model.People)
+            {
+                <option value="@p.EmpNo" selected="@(p.EmpNo == Model.Emp)">@p.Name @p.EmpNo</option>
+            }
+        </select>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr><th>日期</th><th>人員</th><th>當天</th><th>時間</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
+                </thead>
+                <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">這個月還沒有登記加班。</td></tr>
+                }
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td class="text-nowrap">@r.Ot.WorkDate.ToString("M/d") <span class="text-muted small">@week[(int)r.Ot.WorkDate.DayOfWeek]</span></td>
+                        <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Ot.EmpNo</span></td>
+                        <td><span class="day-pill" style="background:@r.Day.Color">@r.Day.Name</span></td>
+                        <td class="text-nowrap">@r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm")</td>
+                        <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
+                        <td class="small">@r.Ot.Note</td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
+                            <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('確定刪除這筆加班？')">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="h6">本月累計</h3>
+                <p class="small text-muted">班別固定加班＋登記的加班；上限在「班別時段」設定。</p>
+                @if (Model.Totals.Count == 0)
+                {
+                    <div class="text-muted small">這個月沒有加班。</div>
+                }
+                @foreach (var t in Model.Totals)
+                {
+                    var pct = t.Total.Cap > 0 ? Math.Min(100, (double)(t.Total.Total / t.Total.Cap) * 100) : 100;
+                    <div class="ot-total" title="固定 @OvertimeCalculator.Format(t.Total.Fixed) ＋ 登記 @OvertimeCalculator.Format(t.Total.Registered) 小時">
+                        <span class="text-truncate">@t.Name</span>
+                        <div class="progress" role="progressbar" aria-label="@t.Name 加班時數">
+                            <div class="progress-bar @(t.Total.IsOver ? "bg-danger" : "bg-success")" style="width:@pct.ToString("0")%"></div>
+                        </div>
+                        <span class="@(t.Total.IsOver ? "text-danger fw-semibold" : "")">
+                            @OvertimeCalculator.Format(t.Total.Total) / @OvertimeCalculator.Format(t.Total.Cap)
+                        </span>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const date = document.getElementById('Input_Date');
+    const start = document.getElementById('Input_Start');
+    const end = document.getElementById('Input_End');
+    const hoursEl = document.getElementById('ot-hours');
+    const box = document.getElementById('ot-people');
+    const search = document.getElementById('ot-search');
+    const count = document.getElementById('ot-count');
+    const warn = document.getElementById('ot-warn');
+    const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
+    let people = [];
+
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const fmt = h => String(Math.round(h * 10) / 10);
+    function hours() {
+        if (!start.value || !end.value) return null;
+        const a = minutes(start.value);
+        let b = minutes(end.value);
+        if (a === b) return 0;
+        if (b < a) b += 1440;
+        return (b - a) / 60;
+    }
+
+    function update() {
+        const h = hours();
+        hoursEl.textContent = h === null ? '—' : h === 0 ? '開始和結束相同' : fmt(h) + ' 小時';
+        const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
+        const over = h ? checked.filter(p => p.total + h > p.cap) : [];
+        warn.hidden = over.length === 0;
+        warn.textContent = over.length
+            ? '登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、')
+            : '';
+    }
+
+    function render() {
+        box.replaceChildren();
+        if (!people.length) { box.textContent = '這天還沒有班表，請先產生班表。'; update(); return; }
+        const q = search.value.trim().toLowerCase();
+        for (const p of people) {
+            const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
+            if (!hit && !selected.has(p.empNo)) continue;
+            const label = document.createElement('label');
+            label.className = 'ot-person' + (p.working ? '' : ' off');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.name = 'Input.EmpNos'; cb.value = p.empNo; cb.className = 'form-check-input mt-0';
+            cb.checked = selected.has(p.empNo);
+            cb.addEventListener('change', () => { cb.checked ? selected.add(p.empNo) : selected.delete(p.empNo); update(); });
+            const name = document.createElement('span');
+            name.textContent = p.name + ' ';
+            const no = document.createElement('small');
+            no.className = 'text-muted'; no.textContent = p.empNo;
+            name.append(no);
+            const pill = document.createElement('span');
+            pill.className = 'day-pill ms-auto'; pill.style.background = p.color; pill.textContent = p.label;
+            label.append(cb, name, pill);
+            box.append(label);
+        }
+        update();
+    }
+
+    async function load() {
+        if (!date.value) { people = []; box.textContent = '選日期後會列出當天的人員'; return; }
+        const res = await fetch(`${box.dataset.url}?date=${date.value}`);
+        people = res.ok ? await res.json() : [];
+        render();
+    }
+
+    date.addEventListener('change', load);
+    start.addEventListener('input', update);
+    end.addEventListener('input', update);
+    search.addEventListener('input', render);
+    load();
+})();
+</script>
+}

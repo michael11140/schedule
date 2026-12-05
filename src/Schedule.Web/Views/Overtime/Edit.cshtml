@@ -1,0 +1,70 @@
+@using Schedule.Web.Data.Entities
+@model Schedule.Web.Controllers.OvertimeInput
+@{
+    ViewData["Title"] = "編輯加班";
+    var ot = (Overtime)ViewBag.Ot;
+}
+
+<div class="d-flex align-items-center mb-3 gap-3">
+    <h1 class="h4 mb-0">編輯加班</h1>
+    <a asp-action="Index" asp-route-year="@ot.WorkDate.Year" asp-route-month="@ot.WorkDate.Month" class="ms-auto small">回加班清單</a>
+</div>
+
+<div class="card" style="max-width: 640px">
+    <div class="card-body">
+        <p class="mb-3">
+            <strong>@ot.Attendance!.Employee!.Name</strong> <span class="text-muted">@ot.EmpNo</span>
+            　@ot.WorkDate.ToString("yyyy-MM-dd")
+        </p>
+        <form asp-action="Edit" asp-route-id="@ot.Id" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label asp-for="Start" class="form-label"></label>
+                    <input asp-for="Start" type="time" class="form-control" />
+                </div>
+                <div class="col-sm-4">
+                    <label asp-for="End" class="form-label"></label>
+                    <input asp-for="End" type="time" class="form-control" />
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label">時數</label>
+                    <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Note" class="form-label"></label>
+                    <input asp-for="Note" class="form-control" />
+                </div>
+            </div>
+            <div class="form-text">結束早於開始代表跨夜。要改日期或人員，請刪掉這筆後重新登記。</div>
+            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+        </form>
+
+        <form asp-action="Delete" asp-route-id="@ot.Id" method="post" class="mt-4 pt-3 border-top"
+              onsubmit="return confirm('確定刪除這筆加班？')">
+            <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆加班</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const start = document.getElementById('Start');
+    const end = document.getElementById('End');
+    const out = document.getElementById('ot-hours');
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    function update() {
+        if (!start.value || !end.value) { out.textContent = '—'; return; }
+        const a = minutes(start.value);
+        let b = minutes(end.value);
+        if (a === b) { out.textContent = '開始和結束相同'; return; }
+        if (b < a) b += 1440;
+        out.textContent = String(Math.round((b - a) / 6) / 10) + ' 小時';
+    }
+    start.addEventListener('input', update);
+    end.addEventListener('input', update);
+    update();
+})();
+</script>
+}

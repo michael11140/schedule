@@ -18,11 +18,11 @@ public class TasksController : Controller
 [Authorize]
 public class AbsenceController : Controller
 {
-    public IActionResult Index() => View("ComingSoon", new ComingSoonModel("加班請假",
-        "登記與查詢加班、請假。",
-        "加班：某人某天幾點到幾點",
-        "請假：可以只請某天的幾個小時，也可以請一段日期",
-        "也可以在月班表的格子上直接登記"));
+    public IActionResult Index() => View("ComingSoon", new ComingSoonModel("請假",
+        "登記與查詢請假。",
+        "可以只請某天的幾個小時，也可以請一段日期",
+        "月班表格子依請假時段塗上假別顏色，下面寫「-時數」",
+        "每種假別有自己的顏色"));
 }
 
 public class StatsController : Controller

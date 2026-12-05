@@ -1,0 +1,268 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Schedule.Web.Data;
+using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
+
+namespace Schedule.Web.Controllers;
+
+public class OvertimeInput
+{
+    [Display(Name = "日期"), Required(ErrorMessage = "請選日期")]
+    public DateOnly? Date { get; set; }
+
+    [Display(Name = "人員")]
+    public List<string> EmpNos { get; set; } = [];
+
+    [Display(Name = "開始"), Required(ErrorMessage = "請填開始時間")]
+    public TimeOnly? Start { get; set; }
+
+    [Display(Name = "結束"), Required(ErrorMessage = "請填結束時間")]
+    public TimeOnly? End { get; set; }
+
+    [Display(Name = "備註"), StringLength(200)]
+    public string? Note { get; set; }
+}
+
+public record OvertimeRow(Overtime Ot, string Name, DayLook Day, decimal Hours);
+public record OvertimeTotalRow(string EmpNo, string Name, MonthOvertime Total);
+
+public class OvertimePageModel
+{
+    public DateOnly First { get; init; }
+    public string? Emp { get; init; }
+    public OvertimeInput Input { get; init; } = new();
+    public List<OvertimeRow> Rows { get; init; } = [];
+    public List<OvertimeTotalRow> Totals { get; init; } = [];
+    /// <summary>篩選用：當月有出勤資料的人。</summary>
+    public List<(string EmpNo, string Name)> People { get; init; } = [];
+}
+
+/// <summary>登記加班：選日期、人員、時間。結束早於開始代表跨夜。</summary>
+[Authorize]
+public class OvertimeController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
+{
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    public async Task<IActionResult> Index(int? year, int? month, string? emp)
+    {
+        var first = new DateOnly(year ?? Today.Year, month ?? Today.Month, 1);
+        var date = first.Year == Today.Year && first.Month == Today.Month ? Today : first;
+        return View(await BuildPage(first, emp, new OvertimeInput { Date = date }));
+    }
+
+    /// <summary>表單用：某天每個人的狀態與當月目前加班時數（JSON）。</summary>
+    public async Task<IActionResult> DayInfo(DateOnly date)
+    {
+        var first = new DateOnly(date.Year, date.Month, 1);
+        var (shifts, types) = await LoadLooks();
+        var day = await db.Attendances
+            .Where(a => a.WorkDate == date && a.Employee!.IsActive)
+            .Include(a => a.Employee)
+            .ToListAsync();
+        var totals = await MonthTotals(first, shifts);
+
+        var people = day
+            .Select(a =>
+            {
+                var look = DayLook.Of(a, shifts, types);
+                var t = totals.GetValueOrDefault(a.EmpNo);
+                var working = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Overtime;
+                return new
+                {
+                    empNo = a.EmpNo, name = a.Employee!.Name,
+                    label = look.Name, color = look.Color, working,
+                    total = t?.Total ?? 0, cap = t?.Cap ?? OvertimeCalculator.DefaultCap
+                };
+            })
+            .OrderBy(p => p.working ? 0 : 1).ThenBy(p => p.label).ThenBy(p => p.empNo)
+            .ToList();
+        return Json(people);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind(Prefix = "Input")] OvertimeInput input)
+    {
+        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
+        if (input.Start is { } s0 && input.End is { } e0 && s0 == e0)
+            ModelState.AddModelError("Input.End", "開始和結束不能相同");
+
+        var date = input.Date ?? Today;
+        var first = new DateOnly(date.Year, date.Month, 1);
+        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+
+        var start = input.Start!.Value;
+        var end = input.End!.Value;
+        var attendances = await db.Attendances
+            .Where(a => a.WorkDate == date && input.EmpNos.Contains(a.EmpNo))
+            .Include(a => a.Employee).Include(a => a.Overtimes)
+            .ToListAsync();
+
+        foreach (var empNo in input.EmpNos)
+        {
+            var a = attendances.FirstOrDefault(x => x.EmpNo == empNo);
+            if (a is null)
+            {
+                ModelState.AddModelError("", $"{empNo} 在 {date:M/d} 還沒有班表，請先產生班表。");
+                continue;
+            }
+            if (a.Overtimes.Any(o => OvertimeCalculator.Overlaps(o.StartTime, o.EndTime, start, end)))
+                ModelState.AddModelError("", $"{a.Employee!.Name} 在 {date:M/d} 已經有和這段重疊的加班。");
+        }
+        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+
+        var now = DateTime.UtcNow;
+        foreach (var a in attendances)
+        {
+            db.Overtimes.Add(new Overtime
+            {
+                EmpNo = a.EmpNo, WorkDate = date, StartTime = start, EndTime = end,
+                Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
+                CreatedAt = now, UpdatedAt = now
+            });
+            // 休息日（輪休、國定假日）來加班：格子改成「加」，並標成手動，重新產生班表時不會被蓋掉
+            if (a.AttendanceCode is Codes.Attendance.Off or Codes.Attendance.Holiday)
+            {
+                a.AttendanceCode = Codes.Attendance.Overtime;
+                a.IsManual = true;
+                a.UpdatedAt = now;
+            }
+        }
+        await db.SaveChangesAsync();
+
+        TempData["Message"] = $"已登記 {date:M/d} {start:HH\\:mm}–{end:HH\\:mm} 加班，共 {attendances.Count} 人。";
+        await WarnOverCap(first, input.EmpNos);
+        return RedirectToAction(nameof(Index), new { year = date.Year, month = date.Month });
+    }
+
+    public async Task<IActionResult> Edit(int id)
+    {
+        var ot = await db.Overtimes.Include(o => o.Attendance).ThenInclude(a => a!.Employee)
+            .FirstOrDefaultAsync(o => o.Id == id);
+        if (ot is null) return NotFound();
+        ViewBag.Ot = ot;
+        return View(new OvertimeInput { Date = ot.WorkDate, EmpNos = [ot.EmpNo], Start = ot.StartTime, End = ot.EndTime, Note = ot.Note });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, OvertimeInput input)
+    {
+        var ot = await db.Overtimes.Include(o => o.Attendance).ThenInclude(a => a!.Employee)
+            .FirstOrDefaultAsync(o => o.Id == id);
+        if (ot is null) return NotFound();
+
+        ModelState.Remove(nameof(OvertimeInput.Date));
+        if (input.Start is { } s0 && input.End is { } e0)
+        {
+            if (s0 == e0) ModelState.AddModelError(nameof(input.End), "開始和結束不能相同");
+            else
+            {
+                var sameDay = await db.Overtimes
+                    .Where(o => o.EmpNo == ot.EmpNo && o.WorkDate == ot.WorkDate && o.Id != id).ToListAsync();
+                if (sameDay.Any(o => OvertimeCalculator.Overlaps(o.StartTime, o.EndTime, s0, e0)))
+                    ModelState.AddModelError("", "和同一天的其他加班時間重疊。");
+            }
+        }
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Ot = ot;
+            return View(input);
+        }
+
+        ot.StartTime = input.Start!.Value;
+        ot.EndTime = input.End!.Value;
+        ot.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
+        ot.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        TempData["Message"] = $"已修改 {ot.Attendance!.Employee!.Name} {ot.WorkDate:M/d} 的加班。";
+        await WarnOverCap(new DateOnly(ot.WorkDate.Year, ot.WorkDate.Month, 1), [ot.EmpNo]);
+        return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var ot = await db.Overtimes.Include(o => o.Attendance).ThenInclude(a => a!.Employee)
+            .FirstOrDefaultAsync(o => o.Id == id);
+        if (ot is null) return NotFound();
+        var a = ot.Attendance!;
+        db.Overtimes.Remove(ot);
+
+        // 休息日加班的最後一筆刪掉了：還原成休息，交給班表規則重新判斷
+        var others = await db.Overtimes.CountAsync(o => o.EmpNo == ot.EmpNo && o.WorkDate == ot.WorkDate && o.Id != id);
+        var restore = others == 0 && a.AttendanceCode == Codes.Attendance.Overtime;
+        if (restore)
+        {
+            a.AttendanceCode = Codes.Attendance.Off;
+            a.IsManual = false;
+            a.UpdatedAt = DateTime.UtcNow;
+        }
+        await db.SaveChangesAsync();
+        if (restore) await generator.GenerateAsync(ot.WorkDate, ot.WorkDate, ot.EmpNo);
+
+        TempData["Message"] = $"已刪除 {a.Employee!.Name} {ot.WorkDate:M/d} {ot.StartTime:HH\\:mm}–{ot.EndTime:HH\\:mm} 的加班。";
+        return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
+    }
+
+    private async Task WarnOverCap(DateOnly first, IEnumerable<string> empNos)
+    {
+        var (shifts, _) = await LoadLooks();
+        var totals = await MonthTotals(first, shifts);
+        var names = await db.Employees.Where(e => empNos.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
+        var over = empNos.Select(e => totals.GetValueOrDefault(e)).Where(t => t is { IsOver: true }).ToList();
+        if (over.Count > 0)
+            TempData["Warning"] = "超過每月加班上限：" + string.Join("、", over.Select(t =>
+                $"{names.GetValueOrDefault(t!.EmpNo, t.EmpNo)} {OvertimeCalculator.Format(t.Total)} / {OvertimeCalculator.Format(t.Cap)} 小時"));
+    }
+
+    private async Task<(Dictionary<string, ShiftType>, Dictionary<string, AttendanceType>)> LoadLooks() =>
+        (await db.ShiftTypes.ToDictionaryAsync(s => s.Code), await db.AttendanceTypes.ToDictionaryAsync(t => t.Code));
+
+    private async Task<Dictionary<string, MonthOvertime>> MonthTotals(DateOnly first, Dictionary<string, ShiftType> shifts)
+    {
+        var last = first.AddMonths(1).AddDays(-1);
+        var attendances = await db.Attendances.Where(a => a.WorkDate >= first && a.WorkDate <= last).ToListAsync();
+        var overtimes = await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync();
+        return OvertimeCalculator.MonthTotals(attendances, overtimes, shifts);
+    }
+
+    private async Task<OvertimePageModel> BuildPage(DateOnly first, string? emp, OvertimeInput input)
+    {
+        var last = first.AddMonths(1).AddDays(-1);
+        var (shifts, types) = await LoadLooks();
+
+        var attendances = await db.Attendances
+            .Where(a => a.WorkDate >= first && a.WorkDate <= last)
+            .Include(a => a.Employee)
+            .ToListAsync();
+        var byKey = attendances.ToDictionary(a => (a.EmpNo, a.WorkDate));
+        var names = attendances.GroupBy(a => a.EmpNo).ToDictionary(g => g.Key, g => g.First().Employee!.Name);
+
+        var query = db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last);
+        var all = await query.ToListAsync();
+        var rows = all
+            .Where(o => string.IsNullOrEmpty(emp) || o.EmpNo == emp)
+            .OrderByDescending(o => o.WorkDate).ThenBy(o => o.EmpNo).ThenBy(o => o.StartTime)
+            .Select(o => new OvertimeRow(o, names.GetValueOrDefault(o.EmpNo, o.EmpNo),
+                byKey.TryGetValue((o.EmpNo, o.WorkDate), out var a)
+                    ? DayLook.Of(a, shifts, types)
+                    : new DayLook("?", "沒有班表", "#FFFFFF"),
+                OvertimeCalculator.Hours(o.StartTime, o.EndTime)))
+            .ToList();
+
+        var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts).Values
+            .Where(t => t.Total > 0 && (string.IsNullOrEmpty(emp) || t.EmpNo == emp))
+            .OrderByDescending(t => t.Total)
+            .Select(t => new OvertimeTotalRow(t.EmpNo, names.GetValueOrDefault(t.EmpNo, t.EmpNo), t))
+            .ToList();
+
+        return new OvertimePageModel
+        {
+            First = first, Emp = emp, Input = input, Rows = rows, Totals = totals,
+            People = names.OrderBy(n => n.Key).Select(n => (n.Key, n.Value)).ToList()
+        };
+    }
+}

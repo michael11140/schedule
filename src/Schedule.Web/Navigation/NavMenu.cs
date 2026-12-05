@@ -32,7 +32,8 @@ public static class NavMenu
         ]),
         new("加班請假",
         [
-            new("加班請假", "", "Absence", NeedsLogin: true),
+            new("加班", "", "Overtime", NeedsLogin: true),
+            new("請假", "", "Absence", NeedsLogin: true),
         ]),
         new("統計",
         [
