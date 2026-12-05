@@ -1,0 +1,207 @@
+@using Schedule.Web.Controllers
+@model Schedule.Web.Controllers.TaskFormModel
+@{
+    var isNew = Model.Id is null;
+    ViewData["Title"] = isNew ? "新增工作" : "修改工作";
+    var date = Model.Input.Date ?? DateOnly.FromDateTime(DateTime.Today);
+    var d = date.ToString("yyyy-MM-dd");
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+    var json = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+}
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a asp-action="Index" asp-route-date="@d" class="btn btn-outline-secondary btn-sm">‹ 回工作分配</a>
+    <h1 class="h4 mb-0">@(isNew ? "新增工作" : "修改工作")</h1>
+</div>
+
+<div class="card mb-4" style="max-width: 980px">
+    <div class="card-body">
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+
+            <h3 class="ot-step">1. 哪一天、什麼時候</h3>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-3">
+                    <label class="form-label" for="Input_Date">日期</label>
+                    @if (isNew)
+                    {
+                        <input type="date" id="Input_Date" name="Input.Date" value="@d" class="form-control" />
+                    }
+                    else
+                    {
+                        <input type="date" id="Input_Date" value="@d" class="form-control" disabled />
+                    }
+                    <div class="form-text">@(isNew ? "換日期會重新列出那天上班的人" : "日期不能改；要換天請刪掉重排")（@week[(int)date.DayOfWeek]）</div>
+                </div>
+                <div class="col-sm-2">
+                    <div class="form-check mb-2">
+                        <input type="checkbox" class="form-check-input" id="Input_WholeShift" name="Input.WholeShift" value="true" checked="@Model.Input.WholeShift" />
+                        <label class="form-check-label" for="Input_WholeShift">整個班</label>
+                        <input type="hidden" name="Input.WholeShift" value="false" />
+                    </div>
+                </div>
+                <div class="col-sm-3 tk-time">
+                    <label class="form-label">開始時間</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
+                </div>
+                <div class="col-sm-3 tk-time">
+                    <label class="form-label">結束時間</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
+                </div>
+            </div>
+
+            <h3 class="ot-step mt-4">2. 做什麼</h3>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label class="form-label" for="Input_LineCode">產線</label>
+                    <select id="Input_LineCode" name="Input.LineCode" class="form-select">
+                        <option value="">（不指定）</option>
+                        @foreach (var l in Model.Lines)
+                        {
+                            <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@l.Name@(l.IsActive ? "" : "（停用）")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label" for="Input_EquipmentCode">機台</label>
+                    <select id="Input_EquipmentCode" name="Input.EquipmentCode" class="form-select"
+                            data-value="@Model.Input.EquipmentCode"
+                            data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Equipments, json)"></select>
+                </div>
+                <div class="col-sm-4">
+                    <label class="form-label" for="Input_ItemCode">工作項目</label>
+                    <select id="Input_ItemCode" name="Input.ItemCode" class="form-select"
+                            data-value="@Model.Input.ItemCode"
+                            data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Items, json)"></select>
+                    <div class="form-text" id="tk-item-hint"></div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="Input_Description">說明（選填）</label>
+                    <input id="Input_Description" name="Input.Description" value="@Model.Input.Description" maxlength="200" class="form-control" placeholder="例如：換模後試產 50 片" />
+                </div>
+            </div>
+
+            <h3 class="ot-step mt-4">3. 派給誰</h3>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="small text-muted" id="tk-count">可複選；只列出這天上班的人</span>
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px" placeholder="搜尋姓名或工號" id="tk-search" />
+            </div>
+            <div class="tk-people">
+                @if (Model.People.Count == 0)
+                {
+                    <div class="text-muted small p-2">這天沒有人上班。</div>
+                }
+                @foreach (var g in Model.People)
+                {
+                    <div class="tk-group">
+                        <div class="tk-group-title small fw-semibold">@g.Title</div>
+                        <div class="ot-people border-0 p-0" style="max-height:none">
+                            @foreach (var p in g.People)
+                            {
+                                <label class="ot-person @(p.Working ? "" : "off")" data-q="@p.Name.ToLowerInvariant() @p.EmpNo.ToLowerInvariant()">
+                                    <input type="checkbox" class="form-check-input mt-0" name="Input.EmpNos" value="@p.EmpNo" checked="@Model.Input.EmpNos.Contains(p.EmpNo)" />
+                                    <span>@p.Name <small class="text-muted">@p.EmpNo</small></span>
+                                    @if (!string.IsNullOrEmpty(p.Info)) { <small class="ms-auto text-muted text-truncate" title="@p.Info">@p.Info</small> }
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-4">@(isNew ? "新增" : "儲存")</button>
+        </form>
+
+        @if (!isNew)
+        {
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-4 pt-3 border-top"
+                  data-confirm="確定刪除這筆工作？派給的人都會一起取消。">
+                <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆工作</button>
+            </form>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const whole = document.getElementById('Input_WholeShift');
+    const times = document.querySelectorAll('.tk-time');
+    const line = document.getElementById('Input_LineCode');
+    const equip = document.getElementById('Input_EquipmentCode');
+    const item = document.getElementById('Input_ItemCode');
+    const hint = document.getElementById('tk-item-hint');
+    const search = document.getElementById('tk-search');
+    const count = document.getElementById('tk-count');
+    const date = document.getElementById('Input_Date');
+    const equipments = JSON.parse(equip.dataset.list || '[]');
+    const items = JSON.parse(item.dataset.list || '[]');
+    const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+
+    function syncTimes() {
+        times.forEach(t => t.querySelectorAll('select').forEach(s => s.disabled = whole.checked));
+    }
+
+    // 機台：只列出所選產線的
+    function fillEquip(keep) {
+        const want = keep ?? equip.value;
+        equip.replaceChildren(opt('', line.value ? '（不指定）' : '（先選產線）'));
+        for (const e of equipments.filter(e => e.line === line.value))
+            equip.append(opt(e.code, e.name + (e.type ? `（${e.type}）` : '')));
+        equip.value = [...equip.options].some(o => o.value === want) ? want : '';
+        equip.disabled = !line.value;
+        fillItems();
+    }
+
+    // 工作項目：選了機台時，只列出這台機台類型能做的（項目沒限定類型的都列）
+    function fillItems(keep) {
+        const want = keep ?? item.value;
+        const e = equipments.find(x => x.code === equip.value);
+        const type = e && e.type ? e.type.toLowerCase() : null;
+        const ok = items.filter(i => !type || i.types.length === 0 || i.types.some(t => t.toLowerCase() === type));
+        item.replaceChildren(opt('', '請選擇'));
+        const groups = new Map();
+        for (const i of ok) {
+            if (!groups.has(i.cat)) { const g = document.createElement('optgroup'); g.label = i.cat; groups.set(i.cat, g); item.append(g); }
+            groups.get(i.cat).append(opt(i.code, i.name));
+        }
+        item.value = [...item.options].some(o => o.value === want) ? want : '';
+        hint.textContent = type ? `只列出能用在「${e.type}」的項目（${ok.length} 個）` : (items.length ? '' : '還沒有工作項目，請到「設定 → 工作項目」新增。');
+    }
+
+    function filterPeople() {
+        const q = search.value.trim().toLowerCase();
+        document.querySelectorAll('.tk-people .ot-person').forEach(p => {
+            const cb = p.querySelector('input');
+            p.hidden = q && !p.dataset.q.includes(q) && !cb.checked;
+        });
+    }
+    function countPeople() {
+        const n = document.querySelectorAll('.tk-people input:checked').length;
+        count.textContent = n ? `已選 ${n} 人` : '可複選；只列出這天上班的人';
+    }
+
+    whole.addEventListener('change', syncTimes);
+    // 開始時間改了、結束還沒填或早於開始：結束自動帶一小時後
+    document.getElementById('Input_Start').addEventListener('input', e => {
+        const s = e.target.value, end = document.getElementById('Input_End').value;
+        if (s && (!end || end <= s)) {
+            const [h, m] = s.split(':').map(Number);
+            qtimeSet('Input_End', `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+        }
+    });
+    line.addEventListener('change', () => fillEquip(''));
+    equip.addEventListener('change', () => fillItems());
+    search.addEventListener('input', filterPeople);
+    document.querySelectorAll('.tk-people input').forEach(cb => cb.addEventListener('change', countPeople));
+    if (date && !date.disabled) date.addEventListener('change', () => {
+        if (date.value) location.href = `@Url.Action("Create")?date=${date.value}`;
+    });
+
+    syncTimes();
+    fillEquip(equip.dataset.value || '');
+    fillItems(item.dataset.value || '');
+    countPeople();
+})();
+</script>
+}

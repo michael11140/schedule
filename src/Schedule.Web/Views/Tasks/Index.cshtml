@@ -1,0 +1,122 @@
+@using Schedule.Web.Services
+@model Schedule.Web.Controllers.TasksDayModel
+@{
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+    ViewData["Title"] = $"工作分配 {Model.Date:M/d}";
+    var d = Model.Date.ToString("yyyy-MM-dd");
+}
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="前一天">‹</a>
+    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）工作分配</h1>
+    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="後一天">›</a>
+    @if (Model.Date != Model.Today)
+    {
+        <a asp-action="Index" class="btn btn-link btn-sm">回到今天</a>
+    }
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="date" value="@d" class="form-control form-control-sm" aria-label="選擇日期" onchange="this.form.submit()" />
+    </form>
+    <a asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ 新增工作</a>
+</div>
+
+<form asp-action="SaveNote" method="post" class="card mb-3">
+    <div class="card-body py-2">
+        <input type="hidden" name="date" value="@d" />
+        <label for="note" class="form-label small fw-semibold mb-1">每日備註
+            @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">最後修改 @at.ToLocalTime().ToString("M/d HH:mm")</span> }
+        </label>
+        <div class="d-flex gap-2 align-items-start">
+            <textarea id="note" name="content" class="form-control form-control-sm" rows="2" maxlength="2000"
+                      placeholder="交接事項、注意事項…（會顯示在「今日」）">@Model.Note</textarea>
+            <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">儲存備註</button>
+        </div>
+    </div>
+</form>
+
+@if (!Model.HasSchedule)
+{
+    <div class="alert alert-info d-flex align-items-center gap-3">
+        <span>這一天還沒有班表。</span>
+        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a>
+    </div>
+}
+else if (Model.Groups.Count == 0)
+{
+    <div class="alert alert-info">這一天沒有人上班。</div>
+}
+
+@foreach (var g in Model.Groups)
+{
+    <section class="today-group">
+        <h2>
+            @g.Title <span class="text-muted fw-normal ms-2">@g.Time</span>
+            <span class="badge text-bg-secondary ms-2">@g.Rows.Count 人</span>
+            @if (g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">未分配 @g.Unassigned 人</span> }
+        </h2>
+        <div class="tl-scroll">
+            <div class="tl" style="--cols:@g.Hours.Count">
+                <div class="tl-row tl-head">
+                    <div class="tl-name small text-muted">人員</div>
+                    <div class="tl-track">
+                        @foreach (var h in g.Hours) { <div class="tl-hour">@h.ToString("HH:mm")</div> }
+                    </div>
+                </div>
+                @foreach (var r in g.Rows)
+                {
+                    <div class="tl-row">
+                        <div class="tl-name" title="@r.Name @r.EmpNo">@r.Name <small class="text-muted">@r.EmpNo</small></div>
+                        <div class="tl-track" style="--lanes:@r.Lanes">
+                            @foreach (var h in g.Hours)
+                            {
+                                <a class="tl-slot" asp-action="Create" asp-route-date="@d" asp-route-emp="@r.EmpNo" asp-route-start="@h.ToString("HH:mm")"
+                                   title="新增 @r.Name @h.ToString("HH:mm") 起的工作" aria-label="新增 @r.Name @h.ToString("HH:mm") 起的工作"></a>
+                            }
+                            @foreach (var b in g.Breaks)
+                            {
+                                <div class="tl-break" style="left:@b.Left.ToString("0.###")%;width:@b.Width.ToString("0.###")%" title="@b.Title"></div>
+                            }
+                            @foreach (var l in r.Leaves)
+                            {
+                                <div class="tl-leave" style="left:@l.Left.ToString("0.###")%;width:@l.Width.ToString("0.###")%;--c:@l.Color" title="@l.Title"></div>
+                            }
+                            @foreach (var b in r.Bars)
+                            {
+                                <a asp-action="Edit" asp-route-id="@b.Id" class="tl-bar @(b.Clash ? "clash" : "") @(b.OutOfShift ? "outside" : "")"
+                                   style="left:@b.Left.ToString("0.###")%;width:@b.Width.ToString("0.###")%;top:calc(@b.Lane * 26px + 3px);background:@b.Color"
+                                   title="@b.Title">@(b.Clash ? "⚠ " : "")@b.Label</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@if (Model.Orphans.Count > 0)
+{
+    <section class="today-group">
+        <h2>沒有顯示在上面的工作 <span class="text-muted fw-normal small ms-2">派的人這天已經沒上班（例如後來改成請假）</span></h2>
+        <ul class="list-unstyled mb-0 px-3 py-2">
+            @foreach (var (t, label, people) in Model.Orphans)
+            {
+                <li class="py-1">
+                    <a asp-action="Edit" asp-route-id="@t.Id">@TaskTimeline.TimeText(t.StartTime, t.EndTime) @label</a>
+                    <span class="text-muted small ms-2">@people</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Model.Groups.Count > 0)
+{
+    <p class="small text-muted">
+        點空白的格子新增那個人、那個小時的工作；點工作條修改或刪除。
+        <span class="tl-key tl-key-break"></span> 休息時間
+        <span class="tl-key tl-key-leave"></span> 請假
+        <span class="tl-key tl-key-clash"></span> 時間重疊
+        <span class="tl-key tl-key-outside"></span> 超出班的時間
+    </p>
+}

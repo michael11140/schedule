@@ -32,6 +32,10 @@ else if (Model.Working.Count == 0 && Model.NotWorking.Count == 0)
 }
 else
 {
+    @if (!string.IsNullOrWhiteSpace(Model.Note))
+    {
+        <div class="alert alert-light border today-note small"><span class="fw-semibold">備註　</span>@Model.Note</div>
+    }
     <p class="text-muted">上班 @total 人</p>
     @foreach (var g in Model.Working)
     {
@@ -40,7 +44,7 @@ else
             <div class="people">
                 @foreach (var a in g.People)
                 {
-                    <span class="person">@a.Employee!.Name <small class="text-muted">@a.EmpNo</small></span>
+                    <span class="person">@a.Employee!.Name <small class="text-muted">@a.EmpNo</small>@if (Model.Tasks.TryGetValue(a.EmpNo, out var mine)) {<span class="tasks">@foreach (var t in mine) {<span>@t</span>}</span>}</span>
                 }
             </div>
         </section>
@@ -61,5 +65,8 @@ else
             </section>
         }
     }
-    <p class="small text-muted">每個人今天做什麼工作，會在「工作分配」完成後顯示在這裡。</p>
+    @if (Model.Tasks.Count == 0 && User.Identity?.IsAuthenticated == true)
+    {
+        <p class="small text-muted">這天還沒有分配工作，到 <a asp-controller="Tasks" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">工作分配</a> 安排。</p>
+    }
 }

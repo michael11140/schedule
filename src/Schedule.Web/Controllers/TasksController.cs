@@ -1,0 +1,424 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Schedule.Web.Data;
+using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
+
+namespace Schedule.Web.Controllers;
+
+public class TaskInput
+{
+    [Display(Name = "日期"), Required(ErrorMessage = "請選日期")]
+    public DateOnly? Date { get; set; }
+
+    /// <summary>勾選 = 整個班（開始、結束存空白）。</summary>
+    [Display(Name = "整個班")]
+    public bool WholeShift { get; set; }
+
+    [Display(Name = "開始時間")]
+    public TimeOnly? Start { get; set; }
+
+    [Display(Name = "結束時間")]
+    public TimeOnly? End { get; set; }
+
+    [Display(Name = "產線")]
+    public string? LineCode { get; set; }
+
+    [Display(Name = "機台")]
+    public string? EquipmentCode { get; set; }
+
+    [Display(Name = "工作項目")]
+    public string? ItemCode { get; set; }
+
+    [Display(Name = "說明"), StringLength(200)]
+    public string? Description { get; set; }
+
+    [Display(Name = "人員")]
+    public List<string> EmpNos { get; set; } = [];
+}
+
+/// <summary>時間軸上的一條工作。Left、Width 是百分比；Lane 是第幾條（重疊時往下排）。</summary>
+public record TaskBar(int Id, double Left, double Width, int Lane, bool Clash, bool OutOfShift, string Color, string Label, string Title);
+/// <summary>時間軸上的底色區塊（休息時間、請假）。</summary>
+public record TimeMark(double Left, double Width, string Color, string Title);
+public record TaskPersonRow(string EmpNo, string Name, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
+public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TaskPersonRow> Rows)
+{
+    public int Unassigned => Rows.Count(r => r.Bars.Count == 0);
+}
+
+public class TasksDayModel
+{
+    public DateOnly Date { get; init; }
+    public DateOnly Today { get; init; }
+    public bool HasSchedule { get; init; }
+    public List<TaskShiftGroup> Groups { get; init; } = [];
+    /// <summary>沒有出現在任何一行的工作（指派的人這天已經沒上班，例如後來改成請假）。</summary>
+    public List<(WorkTask Task, string Label, string People)> Orphans { get; init; } = [];
+    public string? Note { get; init; }
+    public DateTime? NoteUpdatedAt { get; init; }
+}
+
+public record TaskPerson(string EmpNo, string Name, bool Working, string Info);
+public record TaskPeopleGroup(string Title, List<TaskPerson> People);
+
+public class TaskFormModel
+{
+    public int? Id { get; init; }
+    public TaskInput Input { get; init; } = new();
+    public List<TaskPeopleGroup> People { get; init; } = [];
+    public List<Line> Lines { get; init; } = [];
+    /// <summary>給畫面上的 JavaScript：機台（依產線篩選）與工作項目（依機台類型篩選）。</summary>
+    public object Equipments { get; init; } = Array.Empty<object>();
+    public object Items { get; init; } = Array.Empty<object>();
+}
+
+/// <summary>
+/// 工作分配：選一天，當天上班的人每人一行、每小時一格，工作畫成橫條。
+/// 點空白的格子新增（帶入那個人和那個小時），點橫條編輯。一筆工作可以派給好幾個人。
+/// 同一個人時間重疊只提醒、照樣存。
+/// </summary>
+[Authorize]
+public class TasksController(AppDbContext db, TimeProvider clock) : Controller
+{
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+
+    public async Task<IActionResult> Index(DateOnly? date)
+    {
+        var day = date ?? Today;
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
+        var working = await WorkingAttendances(day);
+        var tasks = await TasksOf(day);
+        var note = await db.DailyNotes.FindAsync(day);
+
+        var shown = new HashSet<int>();
+        var groups = working
+            .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))
+            .OrderBy(g => shifts[g.Key.Shift].AttendStart).ThenBy(g => g.Key.CrewCode)
+            .Select(g =>
+            {
+                var shift = shifts[g.Key.Shift];
+                var rows = g.Select(a =>
+                {
+                    var mine = tasks.Where(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo)).ToList();
+                    var spans = mine.Select(t => (t.Id, Span: TaskTimeline.Span(shift, t.StartTime, t.EndTime))).ToList();
+                    var (lane, lanes) = TaskTimeline.Lanes(spans);
+                    var clash = TaskTimeline.Overlapping(spans);
+                    var bars = mine.Select(t =>
+                    {
+                        shown.Add(t.Id);
+                        var (left, width) = TaskTimeline.Percent(shift, spans.First(s => s.Id == t.Id).Span);
+                        var others = t.Assignees.Where(x => x.EmpNo != a.EmpNo).Select(x => x.Employee?.Name ?? x.EmpNo).ToList();
+                        var outside = !TaskTimeline.Within(shift, t.StartTime, t.EndTime);
+                        var title = $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)}　{Label(t)}"
+                            + (string.IsNullOrEmpty(t.Description) ? "" : $"\n{t.Description}")
+                            + (others.Count > 0 ? $"\n一起：{string.Join("、", others)}" : "")
+                            + (clash.Contains(t.Id) ? "\n⚠ 和這個人的其他工作時間重疊" : "")
+                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}" : "");
+                        return new TaskBar(t.Id, left, width, lane[t.Id], clash.Contains(t.Id), outside,
+                            t.Item?.Category?.Color ?? "#CCCCCC", Label(t), title);
+                    }).ToList();
+                    var leaves = LeaveCalculator.Bands(shift, a.Leaves, leaveTypes)
+                        .Select(b => new TimeMark(b.From * Scale(shift), (b.To - b.From) * Scale(shift), b.Color, "請假"))
+                        .ToList();
+                    return new TaskPersonRow(a.EmpNo, a.Employee!.Name, bars, lanes, leaves);
+                }).ToList();
+                return new TaskShiftGroup($"{g.Key.CrewCode} 班　{shift.Name}", $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                    TaskTimeline.Hours(shift), BreakMarks(shift), rows);
+            })
+            .ToList();
+
+        var orphans = tasks.Where(t => !shown.Contains(t.Id))
+            .Select(t => (t, Label(t), string.Join("、", t.Assignees.Select(x => x.Employee?.Name ?? x.EmpNo))))
+            .ToList();
+
+        return View(new TasksDayModel
+        {
+            Date = day, Today = Today, Groups = groups, Orphans = orphans,
+            HasSchedule = await db.Attendances.AnyAsync(a => a.WorkDate == day),
+            Note = note?.Content, NoteUpdatedAt = note?.UpdatedAt
+        });
+    }
+
+    /// <summary>新增：從格子點進來會帶 emp（人）和 start（那一格的開始時間，預設一小時）。</summary>
+    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start)
+    {
+        var input = new TaskInput { Date = date ?? Today, WholeShift = start is null };
+        if (start is { } s) { input.Start = s; input.End = s.AddMinutes(60); }
+        if (!string.IsNullOrEmpty(emp)) input.EmpNos.Add(emp);
+        return View("Form", await BuildForm(null, input, []));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind(Prefix = "Input")] TaskInput input)
+    {
+        await Validate(input, []);
+        if (!ModelState.IsValid) return View("Form", await BuildForm(null, input, []));
+
+        var now = DateTime.UtcNow;
+        var task = new WorkTask { CreatedAt = now };
+        Apply(task, input, now);
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
+        await Report(task.WorkDate, task.Id, "已新增");
+        return RedirectToAction(nameof(Index), new { date = task.WorkDate.ToString("yyyy-MM-dd") });
+    }
+
+    public async Task<IActionResult> Edit(int id)
+    {
+        var t = await db.Tasks.Include(x => x.Assignees).FirstOrDefaultAsync(x => x.Id == id);
+        if (t is null) return NotFound();
+        var input = new TaskInput
+        {
+            Date = t.WorkDate, WholeShift = t.StartTime is null, Start = t.StartTime, End = t.EndTime,
+            LineCode = t.LineCode, EquipmentCode = t.EquipmentCode, ItemCode = t.ItemCode, Description = t.Description,
+            EmpNos = t.Assignees.Select(a => a.EmpNo).ToList()
+        };
+        return View("Form", await BuildForm(id, input, input.EmpNos));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, [Bind(Prefix = "Input")] TaskInput input)
+    {
+        var t = await db.Tasks.Include(x => x.Assignees).FirstOrDefaultAsync(x => x.Id == id);
+        if (t is null) return NotFound();
+        // 日期不能改（要換天請刪掉重排）；原本派的人就算這天後來沒上班，也可以留著（不然改不動這筆）
+        input.Date = t.WorkDate;
+        ModelState.Remove("Input.Date");
+        var kept = t.Assignees.Select(a => a.EmpNo).ToList();
+        await Validate(input, kept, t.ItemCode);
+        if (!ModelState.IsValid) return View("Form", await BuildForm(id, input, kept));
+
+        Apply(t, input, DateTime.UtcNow);
+        await db.SaveChangesAsync();
+        await Report(t.WorkDate, t.Id, "已儲存");
+        return RedirectToAction(nameof(Index), new { date = t.WorkDate.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var t = await db.Tasks.Include(x => x.Item).FirstOrDefaultAsync(x => x.Id == id);
+        if (t is null) return NotFound();
+        db.Tasks.Remove(t);
+        await db.SaveChangesAsync();
+        TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{t.Item?.Name ?? "工作"}。";
+        return RedirectToAction(nameof(Index), new { date = t.WorkDate.ToString("yyyy-MM-dd") });
+    }
+
+    /// <summary>每日備註：一天一段文字（交接、注意事項）；清空 = 刪掉。</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveNote(DateOnly date, string? content)
+    {
+        var text = content?.Trim() ?? "";
+        if (text.Length > 2000) text = text[..2000];
+        var note = await db.DailyNotes.FindAsync(date);
+        if (text.Length == 0)
+        {
+            if (note is not null) db.DailyNotes.Remove(note);
+        }
+        else if (note is null)
+            db.DailyNotes.Add(new DailyNote { WorkDate = date, Content = text, UpdatedAt = DateTime.UtcNow });
+        else
+        {
+            note.Content = text;
+            note.UpdatedAt = DateTime.UtcNow;
+        }
+        await db.SaveChangesAsync();
+        TempData["Message"] = text.Length == 0 ? $"已清除 {date:M/d} 的備註。" : $"已儲存 {date:M/d} 的備註。";
+        return RedirectToAction(nameof(Index), new { date = date.ToString("yyyy-MM-dd") });
+    }
+
+    // ---------- 內部 ----------
+
+    /// <summary>這天上班的人：有班別、出勤狀態算上班（整天請假、休息不算）。</summary>
+    private async Task<List<Attendance>> WorkingAttendances(DateOnly day)
+    {
+        var working = await db.AttendanceTypes.Where(t => t.IsWorking).Select(t => t.Code).ToListAsync();
+        return await db.Attendances
+            .Where(a => a.WorkDate == day && a.ShiftCode != null && working.Contains(a.AttendanceCode))
+            .Include(a => a.Employee).Include(a => a.Leaves)
+            .OrderBy(a => a.EmpNo)
+            .ToListAsync();
+    }
+
+    private Task<List<WorkTask>> TasksOf(DateOnly day) => db.Tasks
+        .Where(t => t.WorkDate == day)
+        .Include(t => t.Item).ThenInclude(i => i!.Category)
+        .Include(t => t.Line).Include(t => t.Equipment)
+        .Include(t => t.Assignees).ThenInclude(x => x.Employee)
+        .OrderBy(t => t.StartTime).ThenBy(t => t.Id)
+        .AsSplitQuery()
+        .ToListAsync();
+
+    /// <summary>橫條上的字：工作項目＋機台（沒有機台就寫產線）。</summary>
+    public static string Label(WorkTask t)
+    {
+        var where = t.Equipment?.Name ?? t.Line?.Name;
+        return where is null ? t.Item?.Name ?? t.ItemCode : $"{t.Item?.Name ?? t.ItemCode}・{where}";
+    }
+
+    /// <summary>LeaveCalculator.Bands 是以「到班～離班」為 100%，時間軸是以整數小時格為 100%，換算比例。</summary>
+    private static double Scale(ShiftType s)
+    {
+        var (a, b) = LeaveCalculator.ShiftSpan(s);
+        return (b - a) / (TaskTimeline.HourCount(s) * 60.0);
+    }
+
+    private static List<TimeMark> BreakMarks(ShiftType s)
+    {
+        var list = new List<TimeMark>();
+        foreach (var (bs, be) in new[] { (s.Break1Start, s.Break1End), (s.Break2Start, s.Break2End) })
+            if (bs is { } a && be is { } b)
+            {
+                var (left, width) = TaskTimeline.Percent(s, TaskTimeline.Span(s, a, b));
+                list.Add(new TimeMark(left, width, "", $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
+            }
+        return list;
+    }
+
+    private async Task Validate(TaskInput input, List<string> kept, string? currentItem = null)
+    {
+        input.EmpNos = input.EmpNos.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct().ToList();
+        input.LineCode = Blank(input.LineCode);
+        input.EquipmentCode = Blank(input.EquipmentCode);
+        if (input.WholeShift) { input.Start = null; input.End = null; }
+        else
+        {
+            if (input.Start is null) ModelState.AddModelError("Input.Start", "請填開始時間，或勾「整個班」");
+            if (input.End is null) ModelState.AddModelError("Input.End", "請填結束時間，或勾「整個班」");
+            if (input.Start is { } s && input.End is { } e)
+            {
+                if (s == e) ModelState.AddModelError("Input.End", "開始和結束不能相同");
+                if (s.Minute % 15 != 0 || e.Minute % 15 != 0) ModelState.AddModelError("Input.Start", "分鐘只能選 00、15、30、45");
+            }
+        }
+
+        var item = input.ItemCode is { } ic ? await db.TaskItems.Include(i => i.EquipTypes).FirstOrDefaultAsync(i => i.Code == ic) : null;
+        if (item is null || (!item.IsActive && item.Code != currentItem))
+            ModelState.AddModelError("Input.ItemCode", "請選工作項目");
+
+        if (input.LineCode is { } lc && !await db.Lines.AnyAsync(l => l.Code == lc))
+            ModelState.AddModelError("Input.LineCode", "產線不存在");
+        if (input.EquipmentCode is { } ec)
+        {
+            var eq = await db.Equipments.FindAsync(ec);
+            if (eq is null || eq.LineCode != input.LineCode)
+                ModelState.AddModelError("Input.EquipmentCode", "機台要屬於所選的產線");
+            else if (item is not null && !TaskTimeline.Fits(item.EquipTypes.Select(t => t.EquipType).ToList(), eq.EquipType))
+                ModelState.AddModelError("Input.ItemCode", $"{item.Name} 不能用在 {eq.Name}（機台類型 {eq.EquipType}）");
+        }
+
+        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
+        else if (input.Date is { } day)
+        {
+            var working = (await WorkingAttendances(day)).Select(a => a.EmpNo).ToHashSet();
+            var off = input.EmpNos.Where(e => !working.Contains(e) && !kept.Contains(e)).ToList();
+            if (off.Count > 0)
+            {
+                var names = await db.Employees.Where(e => off.Contains(e.EmpNo)).Select(e => e.Name).ToListAsync();
+                ModelState.AddModelError("Input.EmpNos", $"這天沒有上班，不能派工作：{string.Join("、", names.DefaultIfEmpty(string.Join("、", off)))}");
+            }
+        }
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static void Apply(WorkTask t, TaskInput input, DateTime now)
+    {
+        t.WorkDate = input.Date!.Value;
+        t.StartTime = input.WholeShift ? null : input.Start;
+        t.EndTime = input.WholeShift ? null : input.End;
+        t.ItemCode = input.ItemCode!;
+        t.LineCode = input.LineCode;
+        t.EquipmentCode = input.EquipmentCode;
+        t.Description = Blank(input.Description);
+        t.UpdatedAt = now;
+        t.Assignees.RemoveAll(a => !input.EmpNos.Contains(a.EmpNo));
+        foreach (var e in input.EmpNos.Where(e => t.Assignees.All(a => a.EmpNo != e)))
+            t.Assignees.Add(new TaskAssignee { EmpNo = e });
+    }
+
+    /// <summary>存檔後的訊息：時間重疊、超出班的時間只提醒。</summary>
+    private async Task Report(DateOnly day, int id, string verb)
+    {
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var tasks = await TasksOf(day);
+        var task = tasks.First(t => t.Id == id);
+        var att = await db.Attendances.Where(a => a.WorkDate == day).ToDictionaryAsync(a => a.EmpNo);
+        var warn = new List<string>();
+        foreach (var x in task.Assignees)
+        {
+            var name = x.Employee?.Name ?? x.EmpNo;
+            if (!att.TryGetValue(x.EmpNo, out var a) || a.ShiftCode is not { } sc || !shifts.TryGetValue(sc, out var shift)) continue;
+            if (!TaskTimeline.Within(shift, task.StartTime, task.EndTime))
+                warn.Add($"{name} 的班是 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}，這筆工作超出了班的時間");
+            var me = TaskTimeline.Span(shift, task.StartTime, task.EndTime);
+            var clash = tasks.Where(t => t.Id != id && t.Assignees.Any(y => y.EmpNo == x.EmpNo)
+                    && TaskTimeline.Span(shift, t.StartTime, t.EndTime).Overlaps(me))
+                .Select(t => $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {Label(t)}").ToList();
+            if (clash.Count > 0) warn.Add($"{name} 同時段還有：{string.Join("、", clash)}");
+        }
+        TempData["Message"] = $"{verb} {day:M/d} {TaskTimeline.TimeText(task.StartTime, task.EndTime)} {Label(task)}（{task.Assignees.Count} 人）。";
+        if (warn.Count > 0) TempData["Warning"] = "提醒：" + string.Join("；", warn) + "。";
+    }
+
+    private async Task<TaskFormModel> BuildForm(int? id, TaskInput input, List<string> kept)
+    {
+        var day = input.Date ?? Today;
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
+        var working = await WorkingAttendances(day);
+        var otherTasks = (await TasksOf(day)).Where(t => t.Id != id).ToList();
+
+        var groups = working
+            .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))
+            .OrderBy(g => shifts[g.Key.Shift].AttendStart).ThenBy(g => g.Key.CrewCode)
+            .Select(g =>
+            {
+                var shift = shifts[g.Key.Shift];
+                return new TaskPeopleGroup($"{g.Key.CrewCode} 班　{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                    g.Select(a =>
+                    {
+                        var info = new List<string>();
+                        info.AddRange(a.Leaves.OrderBy(l => l.StartTime).Select(l =>
+                            $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? "請假"} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
+                        var n = otherTasks.Count(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo));
+                        if (n > 0) info.Add($"已有 {n} 筆工作");
+                        return new TaskPerson(a.EmpNo, a.Employee!.Name, true, string.Join("，", info));
+                    }).ToList());
+            })
+            .ToList();
+        // 原本派的人這天已經沒上班：仍列出來，讓使用者可以取消勾選
+        var missing = kept.Where(e => working.All(a => a.EmpNo != e)).ToList();
+        if (missing.Count > 0)
+        {
+            var names = await db.Employees.Where(e => missing.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
+            groups.Add(new TaskPeopleGroup("這天沒上班（原本有派）",
+                missing.Select(e => new TaskPerson(e, names.GetValueOrDefault(e, e), false, "這天沒上班")).ToList()));
+        }
+
+        var lines = await db.Lines.Where(l => l.IsActive || l.Code == input.LineCode).OrderBy(l => l.Code).ToListAsync();
+        var equipments = await db.Equipments.Where(e => e.IsActive || e.Code == input.EquipmentCode)
+            .OrderBy(e => e.Code)
+            .Select(e => new { code = e.Code, line = e.LineCode, name = e.Name, type = e.EquipType })
+            .ToListAsync();
+        var items = await db.TaskItems.Where(i => i.IsActive || i.Code == input.ItemCode)
+            .Include(i => i.Category).Include(i => i.EquipTypes)
+            .OrderBy(i => i.CategoryCode).ThenBy(i => i.Code)
+            .ToListAsync();
+
+        return new TaskFormModel
+        {
+            Id = id, Input = input, People = groups, Lines = lines, Equipments = equipments,
+            Items = items.Select(i => new
+            {
+                code = i.Code, name = i.Name, cat = i.Category?.Name ?? i.CategoryCode,
+                types = i.EquipTypes.Select(t => t.EquipType).ToArray()
+            }).ToList()
+        };
+    }
+}

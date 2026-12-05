@@ -1,19 +1,8 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Schedule.Web.Controllers;
 
-// 第二階段的功能，目前只顯示「開發中」與預計內容。
-
-[Authorize]
-public class TasksController : Controller
-{
-    public IActionResult Index() => View("ComingSoon", new ComingSoonModel("工作分配",
-        "選一天，把工作派給當天上班的人。",
-        "先選產線，再選該產線的機台，工作項目只列出這台機台類型能做的",
-        "每筆工作有開始、結束時間，可以指派多人",
-        "派好的工作會顯示在「今日」"));
-}
+// 之後才會做的功能，目前只顯示「開發中」與預計內容。
 
 public class StatsController : Controller
 {
