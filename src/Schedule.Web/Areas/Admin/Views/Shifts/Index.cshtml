@@ -25,7 +25,7 @@
         {
             <tr class="@(s.IsActive ? "" : "text-muted")">
                 <td><span class="swatch" style="background:@s.Color"></span> @s.Code</td>
-                <td>@s.Name</td>
+                <td>@s.Name <span class="day-pill ms-1" style="background:@s.Color">@(string.IsNullOrWhiteSpace(s.ShortName) ? s.Name[..1] : s.ShortName)</span></td>
                 <td>@R(s.AttendStart, s.AttendEnd)</td>
                 <td>@R(s.RegularStart, s.RegularEnd)</td>
                 <td>@R(s.FixedOtStart, s.FixedOtEnd)</td>

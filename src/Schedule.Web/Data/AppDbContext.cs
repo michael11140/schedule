@@ -45,6 +45,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.MonthlyOtCap).HasPrecision(5, 1).HasDefaultValue(46m);
             e.Property(x => x.Color).HasMaxLength(7);
             e.ToTable(t => t.HasCheckConstraint("ck_shift_color", "color ~ '^#[0-9A-Fa-f]{6}$'"));

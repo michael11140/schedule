@@ -662,6 +662,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("regular_start");
 
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("short_name");
+
                     b.HasKey("Code")
                         .HasName("pk_shift_types");
 

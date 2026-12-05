@@ -35,9 +35,14 @@
                         <input class="form-control" value="@Model.Code" disabled />
                     }
                 </div>
-                <div class="col-sm-5">
+                <div class="col-sm-3">
                     <label asp-for="Name" class="form-label"></label>
                     <input asp-for="Name" class="form-control" placeholder="日班" />
+                </div>
+                <div class="col-sm-2">
+                    <label asp-for="ShortName" class="form-label"></label>
+                    <input asp-for="ShortName" class="form-control" placeholder="日" maxlength="2" />
+                    <div class="form-text">空白 = 名稱第一個字</div>
                 </div>
                 <div class="col-sm-4">
                     <label asp-for="Color" class="form-label"></label>

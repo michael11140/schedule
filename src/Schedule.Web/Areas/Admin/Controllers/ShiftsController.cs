@@ -18,6 +18,9 @@ public class ShiftInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
+    [StringLength(2, ErrorMessage = "格子顯示字最多 2 個字")] [Display(Name = "格子顯示字")]
+    public string? ShortName { get; set; }
+
     [Required(ErrorMessage = "請輸入到班時間")] public TimeOnly? AttendStart { get; set; }
     [Required(ErrorMessage = "請輸入離班時間")] public TimeOnly? AttendEnd { get; set; }
     [Required(ErrorMessage = "請輸入正常工時開始")] public TimeOnly? RegularStart { get; set; }
@@ -74,7 +77,7 @@ public class ShiftsController(AppDbContext db) : Controller
         if (s is null) return NotFound();
         return View(new ShiftInput
         {
-            Code = s.Code, Name = s.Name,
+            Code = s.Code, Name = s.Name, ShortName = s.ShortName,
             AttendStart = s.AttendStart, AttendEnd = s.AttendEnd, RegularStart = s.RegularStart, RegularEnd = s.RegularEnd,
             FixedOtStart = s.FixedOtStart, FixedOtEnd = s.FixedOtEnd,
             Break1Start = s.Break1Start, Break1End = s.Break1End, Break2Start = s.Break2Start, Break2End = s.Break2End,
@@ -138,6 +141,7 @@ public class ShiftsController(AppDbContext db) : Controller
     private static void Apply(ShiftType s, ShiftInput i)
     {
         s.Name = i.Name.Trim();
+        s.ShortName = string.IsNullOrWhiteSpace(i.ShortName) ? null : i.ShortName.Trim();
         s.AttendStart = i.AttendStart!.Value;
         s.AttendEnd = i.AttendEnd!.Value;
         s.RegularStart = i.RegularStart!.Value;
