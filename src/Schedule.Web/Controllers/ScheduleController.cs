@@ -24,6 +24,8 @@ public class MonthViewModel
     /// <summary>每人每天的請假紀錄。</summary>
     public Dictionary<(string EmpNo, DateOnly Date), List<Leave>> Leaves { get; init; } = [];
     public Dictionary<string, LeaveType> LeaveTypes { get; init; } = [];
+    /// <summary>每人每天分配到的工作（依開始時間排好），一筆一行「時間 工作項目・機台（說明）」，滑鼠移到格子上時顯示。</summary>
+    public Dictionary<(string EmpNo, DateOnly Date), List<string>> Tasks { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     public IEnumerable<DateOnly> Dates
     {
@@ -52,6 +54,17 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
         var leaves = (await db.Leaves.Where(l => l.WorkDate >= first && l.WorkDate <= last).ToListAsync())
             .GroupBy(l => (l.EmpNo, l.WorkDate))
             .ToDictionary(g => g.Key, g => g.OrderBy(l => l.StartTime).ToList());
+
+        // 工作分配：整個班的排前面，其餘依開始時間
+        var tasks = (await db.Tasks.Where(t => t.WorkDate >= first && t.WorkDate <= last)
+                .Include(t => t.Item).Include(t => t.Line).Include(t => t.Equipment).Include(t => t.Assignees)
+                .AsSplitQuery().ToListAsync())
+            .OrderBy(t => t.StartTime is null ? 0 : 1).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
+            .SelectMany(t => t.Assignees.Select(x => (Key: (x.EmpNo, t.WorkDate),
+                Text: $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {TasksController.Label(t)}"
+                    + (string.IsNullOrEmpty(t.Description) ? "" : $"（{t.Description}）"))))
+            .GroupBy(x => x.Key)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Text).ToList());
 
         // 分組：依這個人「目前」的班組＋班別時段（X 日、X 夜…）。
         // 本月看今天（還沒到今天就看當月第一筆）；其他月份看當月最後一筆，月中調班組的人會排在新班組。
@@ -93,6 +106,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             Types = await db.AttendanceTypes.ToDictionaryAsync(t => t.Code),
             Shifts = shifts, RestingCrews = resting, OtHours = otHours, Leaves = leaves,
             LeaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code),
+            Tasks = tasks,
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

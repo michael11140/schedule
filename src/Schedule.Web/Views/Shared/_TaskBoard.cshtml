@@ -24,7 +24,7 @@
         <div class="tv-scroll">
             <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count"
                  data-start="@(g.Hours[0].Hour * 60 + g.Hours[0].Minute)" data-total="@(g.Hours.Count * 60)" data-date="@d"
-                 data-editable="@(Model.Editable ? "1" : null)" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")">
+                 data-editable="@(Model.Editable ? "1" : "0")" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")">
                 <div class="tv-corner">時間</div>
                 @foreach (var p in g.People)
                 {

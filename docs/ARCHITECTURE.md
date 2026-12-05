@@ -118,7 +118,7 @@
 | [Services/TaskTimeline.cs](#s-tasktimeline) | 工作分配表的計算：每小時的列、色塊的上下位置、重疊的並排與提醒 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
-| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳、月班表格子的說明框 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
@@ -215,7 +215,7 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
+| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>5. 查這個月的工作分配，整理成每人每天一串「時間 工作項目・機台（說明）」（整個班的排最前面），格子的說明框用。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
 
 同一個檔案裡的資料類別：`MonthRow`、`MonthGroup`、`MonthViewModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -512,7 +512,7 @@
 - **步驟引導**：還沒完成第一次設定時顯示 [_GettingStarted](#v-gettingstarted)。
 - **這天沒有班表**：顯示提示和「產生班表」按鈕。
 - **每日備註**：有寫的話顯示在最上方（在[工作分配](#v-worktasks-index)填寫，保留換行）。
-- **上班的人**：直接顯示當天的工作分配表（[_TaskBoard](#v-taskboard)，和工作分配頁同一張）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時格子和色塊可以點（新增、修改），沒登入只能看。
+- **上班的人**：直接顯示當天的工作分配表（[_TaskBoard](#v-taskboard)，和工作分配頁同一張）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。這裡只展示、不能修改（登入了也一樣）；要排工作請到「工作分配」頁。
 - **沒有上班**：輪休、國定假日、請假各一個區塊，列出姓名和所屬班組。
 - 登入時如果這天還沒分配工作，頁尾有連到工作分配的提示。
 
@@ -531,7 +531,7 @@
   - 每人一列，每天一格。字和底色由 [DayLook](#s-daylook) 決定：上班日用班別時段的「格子顯示字」（沒填就用名稱第一個字）和班別顏色；休／國／加（休息日加班）／假用出勤狀態的顏色。
   - 有登記加班的格子，字下面多一行紅字 `+時數`（例如 `+2`）。
   - **請假**：格子從左到右代表那天的班（到班～離班），請假的時段塗上假別顏色，例如日班請上半天，左半邊變特休的橘色，字下面多一行咖啡色 `-時數`（扣掉休息後的時數）。整天請假整格塗滿假別顏色，字改成假別的格子顯示字（特、病…），不寫時數。上色用 [LeaveCalculator](#s-leave) 的 `Bands`、`Background` 算出 CSS 漸層。
-  - 滑鼠停在格子上會顯示完整資訊：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數，以及是否手動改過。
+  - 滑鼠移到格子上馬上顯示說明框：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數、是否手動改過，以及**當天的工作分配**（依時間一筆一行：時間、工作項目・機台、說明）。有分配工作的格子右上角有一個藍點。說明框由 [site.js](#w-js) 畫（把 `title` 搬到 `data-tip`，`aria-label` 保留給螢幕閱讀器）。
   - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
   - 左邊姓名欄和上方日期列捲動時固定不動。
 
@@ -605,7 +605,7 @@
   - **色塊右上角「⋯」**（滑過才出現）打開選單：修改、複製、刪除。按「複製」後畫面上方出現提示，滑鼠移動時有半透明色塊跟著，點任意一個人的任意一格就複製一份給他、從那裡開始；Esc 或點表格外面取消。刪除一樣跳確認視窗。
   - **點兩下色塊**到修改頁；只點一下不動作（避免拖曳或點選時誤進修改頁）。鍵盤 Tab 到色塊按 Enter 照常進去。
   - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`、`data-move`、`data-copy`、`data-delete`，`.tv-col` 的 `data-emp`，色塊的 `data-id`、`data-whole`（整個班）；防偽 token 放在隱藏的 `#tv-token` 表單。
-- 不能點時（今日頁沒登入）只能看。
+- 不能點時（今日頁）只能看：沒有連結、把手和「⋯」，`data-editable="0"`，拖曳程式不會啟用。
 - 人多時表格可以左右捲動（每人至少 120px），太長時上下捲動（最高 75% 螢幕）。
 
 <a id="v-worktasks-index"></a>
@@ -888,7 +888,7 @@ EF Core 和資料庫之間的橋樑。
 | `TodayViewModel` | 同上 | 今日 | 日期、今天、上班的組、沒上班的組、第一次使用進度、這天的分配表 `Board`、有沒有工作 `HasTasks`、每日備註 `Note` |
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
-| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、第一次使用進度、日期清單 |
+| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、第一次使用進度、日期清單 |
 | `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、備註 |
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
@@ -1074,6 +1074,7 @@ EF Core 和資料庫之間的橋樑。
 | 月班表加班 `.sched td.cell .ot`、`.legend .ot-legend` | 格子下方紅字 `+時數`、圖例的說明 |
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
 | 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing`、`.tv-bar.moving`、`.tv-ghost`、`.tv-menu`、`.tv-menu-list`、`.tv-tip`、`body.tv-copying` | 色塊上下緣的拖曳區（右上、右下角的小把手滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊、移動中原本那塊變淡、移動或複製時跟著滑鼠的半透明色塊、右上角「⋯」和它的選單、複製時上方的提示、複製時游標 |
+| 月班表 `.has-task`、`.sched-tip` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框 |
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 今日備註 `.today-note` | 每日備註（保留換行） |
@@ -1084,7 +1085,9 @@ EF Core 和資料庫之間的橋樑。
 
 時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
 
-工作分配表拖曳（只在 `.tv[data-editable]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
+工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
+
+月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
 

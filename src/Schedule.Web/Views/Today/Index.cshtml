@@ -37,7 +37,7 @@ else
         <div class="alert alert-light border today-note small"><span class="fw-semibold">備註　</span>@Model.Note</div>
     }
     <p class="text-muted">上班 @total 人</p>
-    <partial name="_TaskBoard" model="new Schedule.Web.Controllers.TaskBoardModel(Model.Date, Model.Board, User.Identity?.IsAuthenticated == true)" />
+    <partial name="_TaskBoard" model="new Schedule.Web.Controllers.TaskBoardModel(Model.Date, Model.Board, false)" />
     @if (Model.NotWorking.Count > 0)
     {
         <h2 class="h6 text-muted mt-4">沒有上班</h2>

@@ -78,6 +78,8 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .lv-type input:checked + span { border-color: #212529; font-weight: 600; }
 .lv-type input:focus-visible + span { outline: 2px solid #0d6efd; outline-offset: 2px; }
 .sched td.cell .lv { display: block; font-size: 10px; font-weight: 600; color: #6b3d1e; }
+.sched td.cell.has-task { position: relative; }
+.sched td.cell.has-task::after { content: ""; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #0d6efd; }
 .legend .lv-legend { border: none; color: #6b3d1e; font-weight: 600; }
 /* 月班表的顏色對照表：右上角小按鈕（四個色點），點開才顯示 */
 .legend-btn { padding: .2rem .45rem; line-height: 1; }
@@ -125,7 +127,7 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .tv-bar.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
 .tv-sel { position: absolute; left: 2px; right: 2px; z-index: 2; pointer-events: none; background: rgba(13, 110, 253, .15); border: 1px dashed #0d6efd; border-radius: .25rem; font-size: .75rem; color: #0d6efd; padding: .1rem .3rem; }
 .tv-ghost { z-index: 4; opacity: .75; pointer-events: none; outline: 2px dashed #0d6efd; outline-offset: -1px; }
-.tv[data-editable] .tv-col { cursor: crosshair; user-select: none; }
+.tv[data-editable="1"] .tv-col { cursor: crosshair; user-select: none; }
 .tv-time { font-size: .7rem; color: #495057; }
 .tv-label { font-weight: 600; }
 .tv-note { font-size: .7rem; color: #495057; }
@@ -139,3 +141,4 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .tk-group-title { color: #495057; margin-bottom: .25rem; }
 /* 今日：每日備註 */
 .today-note { white-space: pre-wrap; }
+.sched-tip { position: fixed; z-index: 1080; max-width: 340px; padding: .45rem .6rem; background: #fff; border: 1px solid #ced4da; border-radius: .375rem; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .15); font-size: .8rem; line-height: 1.4; pointer-events: none; }

@@ -73,7 +73,7 @@
     });
 })();
 
-// 工作分配表（_TaskBoard）的滑鼠操作，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
+// 工作分配表（_TaskBoard）的滑鼠操作，只在可以編輯時（.tv[data-editable="1"]）啟用；時間都以 5 分鐘為單位。
 // 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖過的格子（以一格＝一小時為單位）；只點一下不動作，點兩下才到新增頁（那一列起一小時）。
 // 2. 拖工作色塊上緣、下緣（右上角、右下角有小把手）→ 改開始、結束時間，放開後直接存檔（POST /Tasks/Resize）。
 // 3. 按住工作色塊中間拖到任意一格 → 移動：換時間（長度不變）、拖到別人的直行就轉給他（POST /Tasks/Move）。
@@ -95,7 +95,7 @@
     }
     const pct = (tv, m) => (m - Number(tv.dataset.start)) / Number(tv.dataset.total) * 100;
     // 滑鼠底下是哪一個人的直行（可以是別的班別的表）
-    const colAt = (x, y) => document.elementsFromPoint(x, y).map(el => el.closest?.('.tv[data-editable] .tv-col')).find(Boolean) || null;
+    const colAt = (x, y) => document.elementsFromPoint(x, y).map(el => el.closest?.('.tv[data-editable="1"] .tv-col')).find(Boolean) || null;
 
     // 色塊的開始（分鐘）、長度、是不是整個班
     function barInfo(bar) {
@@ -219,7 +219,7 @@
     }
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
 
-    document.querySelectorAll('.tv[data-editable]').forEach(tv => {
+    document.querySelectorAll('.tv[data-editable="1"]').forEach(tv => {
         const start = Number(tv.dataset.start), total = Number(tv.dataset.total);
 
         // ---------- 拖一段空白 → 新增 ----------
@@ -367,4 +367,35 @@
             });
         });
     });
+})();
+
+// 月班表（.sched）的格子：滑鼠移過去馬上顯示說明框（班別、請假、加班、當天的工作分配各時段），
+// 取代瀏覽器內建的 title 提示（要等一秒、不能換行排版）。title 的內容搬到 data-tip，並留在 aria-label 給螢幕閱讀器。
+(() => {
+    const cells = document.querySelectorAll('.sched td.cell[title]');
+    if (!cells.length) return;
+    const tip = Object.assign(document.createElement('div'), { className: 'sched-tip' });
+    tip.hidden = true;
+    document.body.append(tip);
+    cells.forEach(td => {
+        td.dataset.tip = td.title;
+        td.setAttribute('aria-label', td.title);
+        td.removeAttribute('title');
+        td.addEventListener('mouseenter', () => {
+            const [head, ...rest] = td.dataset.tip.split('\n');
+            tip.replaceChildren(Object.assign(document.createElement('div'), { className: 'fw-semibold', textContent: head }));
+            for (const line of rest)
+                tip.append(Object.assign(document.createElement('div'), { textContent: line, className: line.endsWith('：') ? 'mt-1 text-muted' : '' }));
+            tip.hidden = false;
+            const r = td.getBoundingClientRect();
+            const w = tip.offsetWidth, h = tip.offsetHeight;
+            let x = r.left + r.width / 2 - w / 2, y = r.bottom + 6;
+            if (y + h > innerHeight - 4) y = r.top - h - 6;
+            x = Math.max(4, Math.min(innerWidth - w - 4, x));
+            tip.style.left = `${x}px`;
+            tip.style.top = `${y}px`;
+        });
+        td.addEventListener('mouseleave', () => { tip.hidden = true; });
+    });
+    addEventListener('scroll', () => { tip.hidden = true; }, true);
 })();

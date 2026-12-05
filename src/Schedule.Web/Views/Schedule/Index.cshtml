@@ -40,7 +40,8 @@
             ? $" {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
         var otText = ot is { } h ? $"　加班 {OvertimeCalculator.Format(h)} 小時" : "";
         var lvText = leaveText.Length > 0 ? $"　請假 {leaveText}" : "";
-        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{lvText}{otText}{(a.IsManual ? "（手動）" : "")}";
+        var tkText = Model.Tasks.TryGetValue((e.EmpNo, a.WorkDate), out var tk) ? "\n工作分配：\n" + string.Join("\n", tk) : "";
+        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{lvText}{otText}{(a.IsManual ? "（手動）" : "")}{tkText}";
     }
     // 圖例：使用中的班別時段 + 上班、請假以外的出勤狀態 + 使用中的假別
     var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (s.Name, s.Color))
@@ -121,7 +122,7 @@ else
                             {
                                 var cell = Cell(a);
                                 decimal? ot = Model.OtHours.TryGetValue((r.Employee.EmpNo, d), out var h) ? h : null;
-                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
+                                <td class="cell @(d == Model.Today ? "today" : "") @(Model.Tasks.ContainsKey((r.Employee.EmpNo, d)) ? "has-task" : "")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
                             }
                             else
                             {
