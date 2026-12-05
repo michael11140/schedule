@@ -176,6 +176,7 @@
                     <div class="modal-footer py-2">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                         <button type="button" class="btn btn-outline-primary" data-pick="no"></button>
+                        <button type="button" class="btn btn-primary" data-pick="cap"></button>
                         <button type="button" class="btn btn-primary" data-pick="yes"></button>
                     </div>
                 </div>
@@ -185,12 +186,15 @@
         otModal.el = el;
         return otModal;
     }
-    function ask(msg, yes, no, yesDisabled = false) {
+    // 按鈕文字給 null 就不顯示那個按鈕
+    function ask(msg, buttons) {
         const m = otDialog();
         m.el.querySelector('[data-msg]').textContent = msg;
-        m.el.querySelector('[data-pick="yes"]').textContent = yes;
-        m.el.querySelector('[data-pick="yes"]').disabled = yesDisabled;
-        m.el.querySelector('[data-pick="no"]').textContent = no;
+        for (const key of ['yes', 'cap', 'no']) {
+            const b = m.el.querySelector(`[data-pick="${key}"]`);
+            b.textContent = buttons[key] ?? '';
+            b.hidden = !buttons[key];
+        }
         return new Promise(resolve => {
             let answer = null;
             const pick = e => { answer = e.target.dataset.pick; m.hide(); };
@@ -200,7 +204,9 @@
         });
     }
     // 工作要放在 col 這個人的 a～b：都在班內（含已登記的加班）就照放；超出時問
-    // 「報加班」→ 照放並把超出的部分登記成加班；「不用」→ 夾回能上班的時段（move 長度不變、resize 只切掉超出的）；取消 → null
+    // 「報加班」→ 照放並把超出的部分登記成加班；
+    // 超過每日、每月上限時改成「加到上限」→ 只報到上限，工作夾進「能上班的時段＋上限」；
+    // 「不用」→ 夾回能上班的時段（move 長度不變、resize 只切掉超出的）；取消 → null
     async function decide(col, a, b, mode) {
         const segs = allowedOf(col);
         const gaps = uncovered(segs, a, b);
@@ -208,16 +214,18 @@
         // 夾回去的目標：和這段重疊最多的時段，都沒重疊就選最近的
         const score = ([s, e]) => Math.min(b, e) - Math.max(a, s);
         const [s, e] = segs.reduce((x, y) => score(y) > score(x) ? y : x);
-        let na = a, nb = b;
-        if (mode === 'move') {
-            const len = b - a;
-            na = Math.max(s, Math.min(a, e - len));
-            nb = na + len;
-        } else {
-            na = Math.max(a, s);
-            nb = Math.min(b, e);
-            if (nb - na < STEP) { na = Math.max(s, Math.min(na, e - STEP)); nb = na + STEP; }
-        }
+        // 把 a～b 夾進 lo～hi（move 長度不變往內挪，resize 切掉超出的部分）
+        const clamp = (lo, hi) => {
+            if (mode === 'move') {
+                const len = b - a;
+                const x = Math.max(lo, Math.min(a, hi - len));
+                return [x, x + len];
+            }
+            let x = Math.max(a, lo), y = Math.min(b, hi);
+            if (y - x < STEP) { x = Math.max(lo, Math.min(x, hi - STEP)); y = x + STEP; }
+            return [x, y];
+        };
+        const [na, nb] = clamp(s, e);
         const range = (x, y) => `${fmt(x)}–${fmt(y)}`;
         const hrs = m => `${Math.round(Math.max(0, m) / 6) / 10} 小時`;
         const work = segs.map(([x, y]) => range(x, y)).join('、');
@@ -226,12 +234,22 @@
         const day = Number(col.dataset.roomDay ?? Infinity), month = Number(col.dataset.roomMonth ?? Infinity);
         const over = need > day ? `超過每日工時上限：這天只能再加 ${hrs(day)}。`
             : need > month ? `超過每月加班上限：這個月只能再加 ${hrs(month)}。` : '';
+        // 加到上限：剩下的額度（取整到 15 分鐘）接在超出的那一邊（下班後優先），工作夾進延長後的時段
+        const room = Math.floor(Math.max(0, Math.min(day, month)) / 15) * 15;
+        let cap = null;
+        if (over && room >= 15) {
+            const [lo, hi] = b > e ? [s, e + room] : [s - room, e];
+            const [ca, cb] = clamp(lo, hi);
+            const otText = uncovered(segs, ca, cb).map(([x, y]) => range(x, y)).join('、');
+            if (otText) cap = { a: ca, b: cb, label: `加到上限（加班 ${otText}，放在 ${range(ca, cb)}）` };
+        }
         const pick = await ask(
             `${col.dataset.name || ''} 這天能上班的時間是 ${work}，這筆工作 ${range(a, b)} 超出了。`
             + (over ? `要報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）會${over}`
                     : `要幫他報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）嗎？`),
-            over ? '不能報加班' : '報加班', `不用，放在 ${range(na, nb)}`, !!over);
+            { yes: over ? null : '報加班', cap: cap?.label, no: `不用，放在 ${range(na, nb)}` });
         if (pick === 'yes') return { a, b, overtime: true };
+        if (pick === 'cap' && cap) return { a: cap.a, b: cap.b, overtime: true };
         if (pick === 'no') return { a: na, b: nb, overtime: false };
         return null;
     }
