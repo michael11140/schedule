@@ -19,6 +19,8 @@ public class MonthViewModel
     public Dictionary<string, ShiftType> Shifts { get; init; } = [];
     /// <summary>每天輪休的班組（像紙本班表的「班別」列）。</summary>
     public Dictionary<DateOnly, string> RestingCrews { get; init; } = [];
+    /// <summary>每人每天登記的加班時數合計。</summary>
+    public Dictionary<(string EmpNo, DateOnly Date), decimal> OtHours { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     public IEnumerable<DateOnly> Dates
     {
@@ -41,6 +43,9 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             .ToListAsync();
         var crews = await db.Crews.Include(c => c.Segments).Where(c => c.IsActive).OrderBy(c => c.Code).ToListAsync();
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var otHours = (await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync())
+            .GroupBy(o => (o.EmpNo, o.WorkDate))
+            .ToDictionary(g => g.Key, g => g.Sum(o => OvertimeCalculator.Hours(o.StartTime, o.EndTime)));
 
         // 分組：依這個人當月第一筆出勤的「班組＋班別時段」（X 日、X 夜…）
         var groups = attendances
@@ -73,7 +78,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
         {
             First = first, Last = last, Today = today, Groups = groups,
             Types = await db.AttendanceTypes.ToDictionaryAsync(t => t.Code),
-            Shifts = shifts, RestingCrews = resting,
+            Shifts = shifts, RestingCrews = resting, OtHours = otHours,
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

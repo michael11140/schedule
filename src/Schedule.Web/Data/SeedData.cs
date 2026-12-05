@@ -16,7 +16,7 @@ public static class SeedData
             new AttendanceType { Code = Codes.Attendance.Work, Name = "上班", IsWorking = true, Color = "#FFFFFF" },
             new AttendanceType { Code = Codes.Attendance.Off, Name = "輪休", IsWorking = false, Color = "#BFBFBF" },
             new AttendanceType { Code = Codes.Attendance.Holiday, Name = "國定假日", IsWorking = false, Color = "#BFBFBF" },
-            new AttendanceType { Code = Codes.Attendance.Overtime, Name = "加班", IsWorking = true, Color = "#FFFF00" },
+            new AttendanceType { Code = Codes.Attendance.Overtime, Name = "休息日加班", IsWorking = true, Color = "#C0DD97" },
             new AttendanceType { Code = Codes.Attendance.Leave, Name = "請假", IsWorking = false, Color = "#F4B084" });
 
         b.Entity<LeaveType>().HasData(

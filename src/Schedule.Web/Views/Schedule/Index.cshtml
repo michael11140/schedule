@@ -1,4 +1,5 @@
 @using Schedule.Web.Data.Entities
+@using Schedule.Web.Services
 @model Schedule.Web.Controllers.MonthViewModel
 @{
     ViewData["Title"] = $"{Model.First:yyyy 年 M 月} 班表";
@@ -6,23 +7,19 @@
     var next = Model.First.AddMonths(1);
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
 
-    string CellText(Attendance a) => a.AttendanceCode switch
+    DayLook Look(Attendance a) => DayLook.Of(a, Model.Shifts, Model.Types);
+    string CellTitle(Employee e, Attendance a, decimal? ot)
     {
-        Codes.Attendance.Work => a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st) && st.AttendStart.Hour >= 12 ? "夜" : "日",
-        Codes.Attendance.Off => "休",
-        Codes.Attendance.Holiday => "國",
-        Codes.Attendance.Overtime => "加",
-        Codes.Attendance.Leave => "假",
-        _ => Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Name[..1] : a.AttendanceCode
-    };
-    string CellColor(Attendance a) => Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Color : "#FFFFFF";
-    string CellTitle(Employee e, Attendance a)
-    {
-        var type = Model.Types.TryGetValue(a.AttendanceCode, out var t) ? t.Name : a.AttendanceCode;
-        var shift = a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
-            ? $"　{st.Name} {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
-        return $"{e.Name} {a.WorkDate:M/d}　{type}{shift}{(a.IsManual ? "（手動）" : "")}";
+        var look = Look(a);
+        var shift = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
+            ? $" {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
+        var otText = ot is { } h ? $"　加班 {OvertimeCalculator.Format(h)} 小時" : "";
+        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{otText}{(a.IsManual ? "（手動）" : "")}";
     }
+    // 圖例：使用中的班別時段 + 上班以外的出勤狀態
+    var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (s.Name, s.Color))
+        .Concat(Model.Types.Values.Where(t => t.Code != Codes.Attendance.Work).Select(t => (t.Name, t.Color)))
+        .ToList();
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
@@ -31,10 +28,11 @@
     <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
     <a asp-action="Index" class="btn btn-link btn-sm">本月</a>
     <div class="legend ms-auto small">
-        @foreach (var t in Model.Types.Values)
+        @foreach (var (name, color) in legend)
         {
-            <span style="background:@t.Color">@t.Name</span>
+            <span style="background:@color">@name</span>
         }
+        <span class="ot-legend">+數字 = 加班時數</span>
     </div>
 </div>
 
@@ -84,7 +82,9 @@ else
                         {
                             if (r.Days.TryGetValue(d, out var a))
                             {
-                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@CellColor(a)" title="@CellTitle(r.Employee, a)">@CellText(a)</td>
+                                var look = Look(a);
+                                decimal? ot = Model.OtHours.TryGetValue((r.Employee.EmpNo, d), out var h) ? h : null;
+                                <td class="cell @(d == Model.Today ? "today" : "")" style="background:@look.Color" title="@CellTitle(r.Employee, a, ot)">@look.Short@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
                             }
                             else
                             {

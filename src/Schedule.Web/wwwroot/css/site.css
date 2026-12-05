@@ -65,3 +65,6 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .ot-total { display: grid; grid-template-columns: 6em minmax(0, 1fr) 6.5em; gap: .6rem; align-items: center; font-size: .85rem; margin-bottom: .45rem; }
 .ot-total .progress { height: 8px; }
 .ot-total > span:last-child { text-align: right; }
+.sched td.cell { line-height: 1.1; }
+.sched td.cell .ot { display: block; font-size: 10px; font-weight: 600; color: #a32d2d; }
+.legend .ot-legend { border: none; color: #a32d2d; font-weight: 600; }

@@ -40,6 +40,18 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
         var planned = SchedulePlanner.Plan(periods, crews, from, to, holidays);
         var merge = SchedulePlanner.Merge(planned, existing, empNos, from, to, today);
 
+        // 有加班或請假紀錄的日子不刪，免得紀錄跟著消失（資料庫也會擋）
+        if (merge.Deletes.Count > 0)
+        {
+            var keep = (await db.Overtimes.Where(o => o.WorkDate >= from && o.WorkDate <= to)
+                    .Select(o => new { o.EmpNo, o.WorkDate }).ToListAsync())
+                .Concat(await db.Leaves.Where(l => l.WorkDate >= from && l.WorkDate <= to)
+                    .Select(l => new { l.EmpNo, l.WorkDate }).ToListAsync())
+                .Select(k => (k.EmpNo, k.WorkDate))
+                .ToHashSet();
+            merge.Deletes.RemoveAll(a => keep.Contains((a.EmpNo, a.WorkDate)));
+        }
+
         var now = DateTime.UtcNow;
         foreach (var a in merge.Inserts) { a.CreatedAt = now; a.UpdatedAt = now; }
         foreach (var a in merge.Updates) a.UpdatedAt = now;

@@ -139,9 +139,9 @@ namespace Schedule.Web.Data.Migrations
                         new
                         {
                             Code = "OT",
-                            Color = "#FFFF00",
+                            Color = "#C0DD97",
                             IsWorking = true,
-                            Name = "加班"
+                            Name = "休息日加班"
                         },
                         new
                         {
