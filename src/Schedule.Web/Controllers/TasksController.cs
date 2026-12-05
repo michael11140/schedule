@@ -361,11 +361,11 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         return (groups, orphans);
     }
 
-    /// <summary>色塊上的字：工作項目＋機台（沒有機台就寫產線）。</summary>
+    /// <summary>色塊上的字：「工作項目・產線・機台」，有填的才寫（例如只選產線就是「工作項目・產線」）。</summary>
     public static string Label(WorkTask t)
     {
-        var where = t.Equipment?.Name ?? t.Line?.Name;
-        return where is null ? t.Item?.Name ?? t.ItemCode : $"{t.Item?.Name ?? t.ItemCode}・{where}";
+        string?[] parts = [t.Item?.Name ?? t.ItemCode, t.Line?.Name ?? t.LineCode, t.Equipment?.Name ?? t.EquipmentCode];
+        return string.Join("・", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 
     /// <summary>LeaveCalculator.Bands 是以「到班～離班」為 100%，分配表是以整數小時的列為 100%，換算比例。</summary>
