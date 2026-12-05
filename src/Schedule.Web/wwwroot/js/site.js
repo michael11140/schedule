@@ -597,8 +597,6 @@
             tip.replaceChildren(Object.assign(document.createElement('div'), { className: 'fw-semibold', textContent: head }));
             for (const line of rest)
                 tip.append(Object.assign(document.createElement('div'), { textContent: line, className: line.endsWith('：') ? 'mt-1 text-muted' : '' }));
-            if (tasksUrl && td.dataset.date)
-                tip.append(Object.assign(document.createElement('div'), { className: 'mt-1 text-primary small', textContent: '點兩下看這天的工作分配' }));
             tip.hidden = false;
             const r = td.getBoundingClientRect();
             const w = tip.offsetWidth, h = tip.offsetHeight;
