@@ -1,6 +1,6 @@
 @using Schedule.Web.Controllers
 @model TaskBoardModel
-@* 工作分配表：每組（班組＋班別）一張，每人一直行、每小時一橫列（從到班時間起）。工作分配頁和今日頁共用。
+@* 工作分配表：同一個班別時段一張（不分班組並排），每人一直行、每小時一橫列（從到班時間起）。工作分配頁和今日頁共用。
    Editable 時空白格子可以點（新增那個人那個小時的工作），工作色塊可以點（修改）。 *@
 @{
     var d = Model.Date.ToString("yyyy-MM-dd");
@@ -19,7 +19,7 @@
                 <div class="tv-corner">時間</div>
                 @foreach (var p in g.People)
                 {
-                    <div class="tv-name" title="@p.Name @p.EmpNo">@p.Name <small class="text-muted fw-normal">@p.EmpNo</small></div>
+                    <div class="tv-name" title="@p.Name @p.EmpNo（@p.Crew 班）">@p.Name<small class="d-block text-muted fw-normal">@p.Crew 班・@p.EmpNo</small></div>
                 }
                 <div class="tv-hours">
                     @foreach (var h in g.Hours) { <div class="tv-hour">@h.ToString("HH:mm")</div> }

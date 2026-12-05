@@ -47,8 +47,8 @@ public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, b
 /// <summary>分配表上的底色區塊（休息時間、請假）。</summary>
 public record TimeMark(double Top, double Height, string Color, string Title);
 /// <summary>一個人一直行。</summary>
-public record TaskPersonColumn(string EmpNo, string Name, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
-/// <summary>一組（班組＋班別）一張表：每人一直行、每小時一橫列。</summary>
+public record TaskPersonColumn(string EmpNo, string Name, string Crew, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
+/// <summary>同一個班別時段一張表：上班的人（不分班組）並排，每人一直行、每小時一橫列。</summary>
 public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TaskPersonColumn> People)
 {
     public int Unassigned => People.Count(r => r.Bars.Count == 0);
@@ -231,13 +231,14 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var tasks = await TasksOf(db, day);
 
         var shown = new HashSet<int>();
+        // 同一個班別時段的人（不管哪個班組）放在同一張表、並排，時間才對得齊
         var groups = working
-            .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))
-            .OrderBy(g => shifts[g.Key.Shift].AttendStart).ThenBy(g => g.Key.CrewCode)
+            .GroupBy(a => a.ShiftCode!)
+            .OrderBy(g => shifts[g.Key].AttendStart).ThenBy(g => g.Key)
             .Select(g =>
             {
-                var shift = shifts[g.Key.Shift];
-                var people = g.Select(a =>
+                var shift = shifts[g.Key];
+                var people = g.OrderBy(a => a.CrewCode).ThenBy(a => a.EmpNo).Select(a =>
                 {
                     var mine = tasks.Where(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo)).ToList();
                     var spans = mine.Select(t => (t.Id, Span: TaskTimeline.Span(shift, t.StartTime, t.EndTime))).ToList();
@@ -260,9 +261,9 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                     var leaves = LeaveCalculator.Bands(shift, a.Leaves, leaveTypes)
                         .Select(b => new TimeMark(b.From * Scale(shift), (b.To - b.From) * Scale(shift), b.Color, "請假"))
                         .ToList();
-                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, bars, lanes, leaves);
+                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves);
                 }).ToList();
-                return new TaskShiftGroup($"{g.Key.CrewCode} 班　{shift.Name}", $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
                     TaskTimeline.Hours(shift), BreakMarks(shift), people);
             })
             .ToList();
