@@ -125,6 +125,22 @@ public class TaskTimelineTests
     }
 
     [Fact]
+    public void Uncovered_GivesOvertimeToReport_RoundedTo15()
+    {
+        var shift = TaskTimeline.Span(Day, null, null);   // 08:00–17:30
+        // 17:00–18:10 → 要報 17:30–18:15
+        Assert.Equal([new TimeSpanOnShift(17 * 60 + 30, 18 * 60 + 15)],
+            TaskTimeline.Uncovered(TaskTimeline.Span(Day, T(17), T(18, 10)), [shift]));
+        // 已經有 17:30–18:00 的加班，工作到 19:00 → 只要再報 18:00–19:00
+        Assert.Equal([new TimeSpanOnShift(18 * 60, 19 * 60)],
+            TaskTimeline.Uncovered(TaskTimeline.Span(Day, T(17), T(19)), [shift, TaskTimeline.Span(Day, T(17, 30), T(18))]));
+        // 到班前 07:20 開始 → 07:15–08:00
+        Assert.Equal([new TimeSpanOnShift(7 * 60 + 15, 8 * 60)],
+            TaskTimeline.Uncovered(TaskTimeline.Span(Day, T(7, 20), T(9)), [shift]));
+        Assert.Empty(TaskTimeline.Uncovered(TaskTimeline.Span(Day, T(9), T(10)), [shift]));
+    }
+
+    [Fact]
     public void Covered_CountsOvertimeJoinedToShift()
     {
         List<TimeSpanOnShift> allowed = [TaskTimeline.Span(Day, null, null), TaskTimeline.Span(Day, T(17, 30), T(20))];

@@ -74,6 +74,27 @@ public static class TaskTimeline
         return (from, Math.Max(0, to - from));
     }
 
+    /// <summary>
+    /// 這段時間裡沒被班、加班蓋到的部分（要另外報加班的時段）。每段往外取整到 step 分鐘（加班以 15 分鐘為單位），
+    /// 例如 19:30 下班、工作到 20:10 → 19:30–20:15。
+    /// </summary>
+    public static List<TimeSpanOnShift> Uncovered(TimeSpanOnShift span, IEnumerable<TimeSpanOnShift> allowed, int step = 15)
+    {
+        var gaps = new List<TimeSpanOnShift>();
+        var at = span.Start;
+        foreach (var a in allowed.OrderBy(x => x.Start))
+        {
+            if (a.End <= at) continue;
+            if (a.Start >= span.End) break;
+            if (a.Start > at) gaps.Add(new(at, a.Start));
+            at = Math.Max(at, a.End);
+        }
+        if (at < span.End) gaps.Add(new(at, span.End));
+        int Floor(int m) => (int)Math.Floor(m / (double)step) * step;
+        int Ceil(int m) => (int)Math.Ceiling(m / (double)step) * step;
+        return gaps.Select(g => new TimeSpanOnShift(Floor(g.Start), Ceil(g.End))).ToList();
+    }
+
     /// <summary>這段時間是否完全落在這些時段（班、加班）裡；相連的時段算一段，例如 07:30–19:30 的班接 19:30–21:00 的加班。</summary>
     public static bool Covered(TimeSpanOnShift span, IEnumerable<TimeSpanOnShift> allowed)
     {

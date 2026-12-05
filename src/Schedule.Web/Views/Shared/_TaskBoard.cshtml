@@ -23,7 +23,7 @@
         </h2>
         <div class="tv-scroll">
             <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count"
-                 data-start="@(g.Hours[0].Hour * 60 + g.Hours[0].Minute)" data-total="@(g.Hours.Count * 60)" data-date="@d"
+                 data-start="@g.Start" data-grow-min="@g.GrowMin" data-grow-max="@g.GrowMax" data-total="@(g.Hours.Count * 60)" data-date="@d"
                  data-editable="@(Model.Editable ? "1" : "0")" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")">
                 <div class="tv-corner">時間</div>
                 @foreach (var p in g.People)
@@ -35,7 +35,8 @@
                 </div>
                 @foreach (var p in g.People)
                 {
-                    <div class="tv-col" data-emp="@p.EmpNo">
+                    @* data-allowed：這個人能上班的時段（班＋加班，和 data-start 同一條時間軸的分鐘），拖到外面時 site.js 會問要不要報加班 *@
+                    <div class="tv-col" data-emp="@p.EmpNo" data-name="@p.Name" data-room-day="@p.Room.Day" data-room-month="@Math.Min(p.Room.Month, 99999)" data-allowed="@string.Join(",", p.Allowed.Select(x => $"{x.Start}-{x.End}"))">
                         @foreach (var h in g.Hours)
                         {
                             if (Model.Editable)

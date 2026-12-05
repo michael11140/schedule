@@ -49,6 +49,14 @@
                     <label class="form-label">結束時間</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End, 5)' />
                 </div>
+                <div class="col-12 tk-time">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="Input_Overtime" name="Input.Overtime" value="true" checked="@Model.Input.Overtime" />
+                        <label class="form-check-label" for="Input_Overtime">超出班的部分幫他報加班</label>
+                        <input type="hidden" name="Input.Overtime" value="false" />
+                        <span class="form-text ms-1">（15 分鐘為單位；超過每日工時上限或每月加班上限就不能存）</span>
+                    </div>
+                </div>
             </div>
 
             <h3 class="ot-step mt-4">2. 做什麼</h3>

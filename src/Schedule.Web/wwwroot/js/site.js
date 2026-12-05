@@ -135,6 +135,153 @@
         return at;
     }
 
+    // ---------- 拖到班外：問要不要報加班 ----------
+    // 直行的 data-allowed 是這個人能上班的時段（班＋已登記的加班），相連的合成一段
+    function allowedOf(col) {
+        const list = (col.dataset.allowed || '').split(',').filter(Boolean).map(s => s.split('-').map(Number)).sort((x, y) => x[0] - y[0]);
+        const out = [];
+        for (const [s, e] of list) {
+            if (out.length && s <= out[out.length - 1][1]) out[out.length - 1][1] = Math.max(out[out.length - 1][1], e);
+            else out.push([s, e]);
+        }
+        return out;
+    }
+    // a～b 沒被蓋到的部分，往外取整到 15 分鐘（加班的單位）；和後端 TaskTimeline.Uncovered 一樣
+    function uncovered(segs, a, b) {
+        const gaps = [];
+        let at = a;
+        for (const [s, e] of segs) {
+            if (e <= at) continue;
+            if (s >= b) break;
+            if (s > at) gaps.push([at, s]);
+            at = Math.max(at, e);
+        }
+        if (at < b) gaps.push([at, b]);
+        return gaps.map(([x, y]) => [Math.floor(x / 15) * 15, Math.ceil(y / 15) * 15]);
+    }
+    let otModal = null;
+    function otDialog() {
+        if (otModal) return otModal;
+        const el = document.createElement('div');
+        el.className = 'modal fade';
+        el.tabIndex = -1;
+        el.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header py-2">
+                        <h5 class="modal-title fs-6">超出上班時間</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="取消"></button>
+                    </div>
+                    <div class="modal-body" data-msg></div>
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-outline-primary" data-pick="no"></button>
+                        <button type="button" class="btn btn-primary" data-pick="yes"></button>
+                    </div>
+                </div>
+            </div>`;
+        document.body.append(el);
+        otModal = new bootstrap.Modal(el);
+        otModal.el = el;
+        return otModal;
+    }
+    function ask(msg, yes, no, yesDisabled = false) {
+        const m = otDialog();
+        m.el.querySelector('[data-msg]').textContent = msg;
+        m.el.querySelector('[data-pick="yes"]').textContent = yes;
+        m.el.querySelector('[data-pick="yes"]').disabled = yesDisabled;
+        m.el.querySelector('[data-pick="no"]').textContent = no;
+        return new Promise(resolve => {
+            let answer = null;
+            const pick = e => { answer = e.target.dataset.pick; m.hide(); };
+            m.el.querySelectorAll('[data-pick]').forEach(b => b.onclick = pick);
+            m.el.addEventListener('hidden.bs.modal', () => resolve(answer), { once: true });
+            m.show();
+        });
+    }
+    // 工作要放在 col 這個人的 a～b：都在班內（含已登記的加班）就照放；超出時問
+    // 「報加班」→ 照放並把超出的部分登記成加班；「不用」→ 夾回能上班的時段（move 長度不變、resize 只切掉超出的）；取消 → null
+    async function decide(col, a, b, mode) {
+        const segs = allowedOf(col);
+        const gaps = uncovered(segs, a, b);
+        if (!segs.length || !gaps.length) return { a, b, overtime: false };
+        // 夾回去的目標：和這段重疊最多的時段，都沒重疊就選最近的
+        const score = ([s, e]) => Math.min(b, e) - Math.max(a, s);
+        const [s, e] = segs.reduce((x, y) => score(y) > score(x) ? y : x);
+        let na = a, nb = b;
+        if (mode === 'move') {
+            const len = b - a;
+            na = Math.max(s, Math.min(a, e - len));
+            nb = na + len;
+        } else {
+            na = Math.max(a, s);
+            nb = Math.min(b, e);
+            if (nb - na < STEP) { na = Math.max(s, Math.min(na, e - STEP)); nb = na + STEP; }
+        }
+        const range = (x, y) => `${fmt(x)}–${fmt(y)}`;
+        const hrs = m => `${Math.round(Math.max(0, m) / 6) / 10} 小時`;
+        const work = segs.map(([x, y]) => range(x, y)).join('、');
+        // 每日工時上限、每月加班上限：還能加多少（後端存檔時會再檢查一次）
+        const need = gaps.reduce((t, [x, y]) => t + y - x, 0);
+        const day = Number(col.dataset.roomDay ?? Infinity), month = Number(col.dataset.roomMonth ?? Infinity);
+        const over = need > day ? `超過每日工時上限：這天只能再加 ${hrs(day)}。`
+            : need > month ? `超過每月加班上限：這個月只能再加 ${hrs(month)}。` : '';
+        const pick = await ask(
+            `${col.dataset.name || ''} 這天能上班的時間是 ${work}，這筆工作 ${range(a, b)} 超出了。`
+            + (over ? `要報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）會${over}`
+                    : `要幫他報加班 ${gaps.map(([x, y]) => range(x, y)).join('、')}（${hrs(need)}）嗎？`),
+            over ? '不能報加班' : '報加班', `不用，放在 ${range(na, nb)}`, !!over);
+        if (pick === 'yes') return { a, b, overtime: true };
+        if (pick === 'no') return { a: na, b: nb, overtime: false };
+        return null;
+    }
+
+    // ---------- 拖過表的上下緣：表慢慢長出一列一列（最多到 data-grow-min／data-grow-max，也就是某人的每日工時上限） ----------
+    // 色塊、底色區塊的位置是「佔整條時間軸的 %」，長出一列後總長變了，全部重新換算；新的那列整列灰底（不在班內）
+    function grow(tv, before) {
+        const s = Number(tv.dataset.start), n = Number(tv.dataset.total);
+        if (before ? s <= Number(tv.dataset.growMin) : s + n >= Number(tv.dataset.growMax)) return false;
+        const n2 = n + 60, s2 = before ? s - 60 : s;
+        tv.querySelectorAll('.tv-col > :not(.tv-slot)').forEach(el => {
+            if (!el.style.top) return;
+            const m0 = s + parseFloat(el.style.top) / 100 * n, len = parseFloat(el.style.height) / 100 * n;
+            el.style.top = `${(m0 - s2) / n2 * 100}%`;
+            el.style.height = `${len / n2 * 100}%`;
+        });
+        tv.dataset.start = s2;
+        tv.dataset.total = n2;
+        tv.style.setProperty('--hours', n2 / 60);
+        const row = before ? s2 : s + n;
+        const label = Object.assign(document.createElement('div'), { className: 'tv-hour', textContent: fmt(row) });
+        const hours = tv.querySelector('.tv-hours');
+        if (before) hours.prepend(label); else hours.append(label);
+        tv.querySelectorAll('.tv-col').forEach(col => {
+            const slot = Object.assign(document.createElement('div'), { className: 'tv-slot' });
+            const slots = col.querySelectorAll('.tv-slot');
+            if (before) slots[0].before(slot); else slots[slots.length - 1].after(slot);
+            const off = Object.assign(document.createElement('div'), { className: 'tv-off', title: '不在班內' });
+            off.style.top = `${(row - s2) / n2 * 100}%`;
+            off.style.height = `${60 / n2 * 100}%`;
+            col.append(off);
+        });
+        return true;
+    }
+    // 拖曳時每 0.4 秒看一次：滑鼠停在（或超過）直行的上下緣就長一列，長完呼叫 onGrow 重畫；回傳停止的函式
+    function autoGrow(getCol, getY, onGrow) {
+        const id = setInterval(() => {
+            const c = getCol(), y = getY();
+            if (!c || y == null) return;
+            const r = c.getBoundingClientRect(), tv = c.closest('.tv');
+            if (y >= r.bottom - 4 && grow(tv, false)) {
+                if (r.bottom > innerHeight - 60) scrollBy(0, 40);
+                onGrow();
+            } else if (y <= r.top + 4 && grow(tv, true)) onGrow();
+        }, 400);
+        return () => clearInterval(id);
+    }
+    // 滑鼠在直行上下方（超出表格）時，水平位置還在原本那一直行就當成那一直行（才能拖到邊緣讓表長出來）
+    const colNear = (x, y, last) => colAt(x, y) || (last && (r => x >= r.left && x <= r.right)(last.getBoundingClientRect()) ? last : null);
+
     async function post(url, data) {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ __RequestVerificationToken: token(), ...data }) });
         if (!res.ok) alert(await res.text() || '儲存失敗');
@@ -177,8 +324,15 @@
         stopCopy();
         if (!c) return;
         const data = { id: bar.dataset.id, emp: c.dataset.emp };
-        if (!info.whole) data.start = fmt(at);
-        post(c.closest('.tv').dataset.copy, data);
+        (async () => {
+            if (!info.whole) {
+                const r = await decide(c, at, at + info.len, 'move');
+                if (!r) return;
+                data.start = fmt(r.a);
+                if (r.overtime) data.overtime = 'true';
+            }
+            post(c.closest('.tv').dataset.copy, data);
+        })();
     }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { stopCopy(); closeMenu(); } });
 
@@ -220,7 +374,8 @@
     document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
 
     document.querySelectorAll('.tv[data-editable="1"]').forEach(tv => {
-        const start = Number(tv.dataset.start), total = Number(tv.dataset.total);
+        // 表的開始、總長會在拖曳時長出來（grow），所以每次都重新讀
+        const tvStart = () => Number(tv.dataset.start), tvTotal = () => Number(tv.dataset.total);
 
         // ---------- 拖一段空白 → 新增 ----------
         tv.querySelectorAll('.tv-col').forEach(col => {
@@ -229,11 +384,13 @@
                 e.preventDefault();
                 // 拖一段新增以「一格」（一小時的列）為單位，不用拖到分鐘；精確時間等色塊出來再拖上下緣調整
                 const y0 = e.clientY;
-                const r = col.getBoundingClientRect();
-                const rows = total / 60;
-                const rowAt = y => Math.min(rows - 1, Math.max(0, Math.floor((y - r.top) / r.height * rows)));
-                const r0 = rowAt(y0);
-                let a = start + r0 * 60, b = a + 60, moved = false;
+                // 滑鼠所在那一列的開始時間（分鐘）
+                const rowAt = y => {
+                    const r = col.getBoundingClientRect(), rows = tvTotal() / 60;
+                    return tvStart() + Math.min(rows - 1, Math.max(0, Math.floor((y - r.top) / r.height * rows))) * 60;
+                };
+                const m0 = rowAt(y0);
+                let a = m0, b = a + 60, moved = false, lastY = null;
                 const sel = document.createElement('div');
                 sel.className = 'tv-sel';
                 col.append(sel);
@@ -245,19 +402,29 @@
                 };
                 draw();
                 col.setPointerCapture(e.pointerId);
-                const move = ev => {
-                    if (Math.abs(ev.clientY - y0) > 4) moved = true;
-                    const r1 = rowAt(ev.clientY);
-                    a = start + Math.min(r0, r1) * 60;
-                    b = start + (Math.max(r0, r1) + 1) * 60;
+                const follow = () => {
+                    const m1 = rowAt(lastY);
+                    a = Math.min(m0, m1);
+                    b = Math.max(m0, m1) + 60;
                     draw();
                 };
-                const up = ev => {
+                const move = ev => {
+                    if (Math.abs(ev.clientY - y0) > 4) moved = true;
+                    lastY = ev.clientY;
+                    follow();
+                };
+                const stopGrow = autoGrow(() => col, () => moved ? lastY : null, follow);
+                const up = async () => {
+                    stopGrow();
                     col.removeEventListener('pointermove', move);
                     col.removeEventListener('pointerup', up);
                     sel.remove();
                     if (!moved) return;   // 只點一下：不動作（點兩下才新增）
-                    const q = new URLSearchParams({ date: tv.dataset.date, emp: col.dataset.emp, start: fmt(a), end: fmt(b) });
+                    // 拖到班外：問要不要報加班（是 → 新增頁「幫他報加班」先勾好；不用 → 時間切回班內）
+                    const r = await decide(col, a, b, 'resize');
+                    if (!r) { location.reload(); return; }
+                    const q = new URLSearchParams({ date: tv.dataset.date, emp: col.dataset.emp, start: fmt(r.a), end: fmt(r.b) });
+                    if (r.overtime) q.set('overtime', 'true');
                     location.href = `${tv.dataset.create}?${q}`;
                 };
                 col.addEventListener('pointermove', move);
@@ -304,17 +471,20 @@
                 const grab = info.whole ? 0 : minutesAt(col, e.clientY, Math.round) - info.a;   // 抓在色塊的哪裡
                 const ghost = makeGhost(bar);
                 const x0 = e.clientX, y0 = e.clientY;
-                let target = null, at = info.a, moved = false;
+                let target = null, at = info.a, moved = false, last = null;
                 bar.setPointerCapture(e.pointerId);
                 const move = ev => {
                     if (!moved && Math.abs(ev.clientY - y0) + Math.abs(ev.clientX - x0) <= 4) return;
                     moved = true;
+                    last = ev;
                     bar.classList.add('moving');
-                    target = colAt(ev.clientX, ev.clientY);
+                    target = colNear(ev.clientX, ev.clientY, target);
                     if (!target) { ghost.remove(); return; }
                     at = placeGhost(ghost, target, ev.clientY, info, grab);
                 };
-                const up = () => {
+                const stopGrow = autoGrow(() => target, () => last?.clientY, () => last && move(last));
+                const up = async () => {
+                    stopGrow();
                     bar.removeEventListener('pointermove', move);
                     bar.removeEventListener('pointerup', up);
                     ghost.remove();
@@ -322,10 +492,16 @@
                     if (!moved) return;            // 只點一下：不動作（點兩下才到修改頁）
                     suppress();
                     if (!target) return;           // 放在表格外面：取消
-                    const sameTime = info.whole || at === info.a;
-                    if (target === col && sameTime) return;
+                    if (target === col && (info.whole || at === info.a)) return;
                     const data = { id: bar.dataset.id, from: col.dataset.emp, to: target.dataset.emp };
-                    if (!sameTime) data.start = fmt(at);
+                    if (!info.whole) {
+                        // 放到班外（含換給沒加班的人）：問要不要報加班；選「不用」就夾回班內
+                        const r = await decide(target, at, at + info.len, 'move');
+                        if (!r) return;
+                        if (target === col && r.a === info.a && !r.overtime) return;
+                        if (r.a !== info.a) data.start = fmt(r.a);
+                        if (r.overtime) data.overtime = 'true';
+                    }
                     post(target.closest('.tv').dataset.move, data);
                 };
                 bar.addEventListener('pointermove', move);
@@ -339,27 +515,43 @@
                     e.preventDefault();
                     e.stopPropagation();
                     const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
-                    let a = Math.round((start + top / 100 * total) / STEP) * STEP;
-                    let b = Math.round((start + (top + height) / 100 * total) / STEP) * STEP;
+                    let a = Math.round((tvStart() + top / 100 * tvTotal()) / STEP) * STEP;
+                    let b = Math.round((tvStart() + (top + height) / 100 * tvTotal()) / STEP) * STEP;
                     const orig = [a, b];
                     const range = bar.querySelector('.tv-range');
                     const isTop = grip.classList.contains('top');
                     bar.classList.add('resizing');
                     grip.setPointerCapture(e.pointerId);
-                    const move = ev => {
-                        const m = minutesAt(col, ev.clientY, Math.round);
-                        if (isTop) a = Math.min(m, b - STEP); else b = Math.max(m, a + STEP);
+                    const draw = () => {
                         bar.style.top = pct(tv, a) + '%';
                         bar.style.height = (pct(tv, b) - pct(tv, a)) + '%';
                         range.textContent = `${fmt(a)}–${fmt(b)}`;
                     };
-                    const up = () => {
+                    let lastY = null;
+                    const move = ev => {
+                        lastY = ev.clientY;
+                        const m = minutesAt(col, ev.clientY, Math.round);
+                        if (isTop) a = Math.min(m, b - STEP); else b = Math.max(m, a + STEP);
+                        draw();
+                    };
+                    // 拉到上下緣停住：表長出一列，色塊跟著拉長
+                    const stopGrow = autoGrow(() => col, () => lastY, () => move({ clientY: lastY }));
+                    const up = async () => {
+                        stopGrow();
                         grip.removeEventListener('pointermove', move);
                         grip.removeEventListener('pointerup', up);
                         suppress();
                         bar.classList.remove('resizing');
                         if (a === orig[0] && b === orig[1]) return;
-                        post(tv.dataset.resize, { id: bar.dataset.id, start: fmt(a), end: fmt(b) });
+                        // 拉到班外：問要不要報加班；「不用」就切回班內，取消就還原
+                        const r = await decide(col, a, b, 'resize');
+                        if (!r) { [a, b] = orig; draw(); return; }
+                        [a, b] = [r.a, r.b];
+                        draw();
+                        if (a === orig[0] && b === orig[1]) return;
+                        const data = { id: bar.dataset.id, start: fmt(a), end: fmt(b), emp: col.dataset.emp };
+                        if (r.overtime) data.overtime = 'true';
+                        post(tv.dataset.resize, data);
                     };
                     grip.addEventListener('pointermove', move);
                     grip.addEventListener('pointerup', up);

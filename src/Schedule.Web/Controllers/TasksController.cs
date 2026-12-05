@@ -37,6 +37,10 @@ public class TaskInput
 
     [Display(Name = "人員")]
     public List<string> EmpNos { get; set; } = [];
+
+    /// <summary>工作時間超出派的人的班時，超出的部分順便幫他報加班（超過每日、每月上限就擋下）。</summary>
+    [Display(Name = "超出班的部分幫他報加班")]
+    public bool Overtime { get; set; }
 }
 
 /// <summary>
@@ -47,15 +51,18 @@ public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, b
 /// <summary>分配表上的底色區塊（休息時間、請假）。</summary>
 public record TimeMark(double Top, double Height, string Color, string Title);
 /// <summary>一個人一直行。</summary>
-public record TaskPersonColumn(string EmpNo, string Name, string Crew, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves, List<TimeMark> Overtimes);
+public record TaskPersonColumn(string EmpNo, string Name, string Crew, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves, List<TimeMark> Overtimes, List<TimeSpanOnShift> Allowed, OvertimeRoom Room);
 /// <summary>
 /// 同一個班別時段一張表：上班的人（不分班組）並排，每人一直行、每小時一橫列。
 /// 有人加班時表會往前、往後延長；Off 是延長出來、不在班內的時段（灰底），加班的人在自己那直行用 Overtimes 標出來。
 /// </summary>
-public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TimeMark> Off, List<TaskPersonColumn> People)
+public record TaskShiftGroup(string Title, string Time, int Start, int GrowMin, int GrowMax, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TimeMark> Off, List<TaskPersonColumn> People)
 {
     public int Unassigned => People.Count(r => r.Bars.Count == 0);
 }
+
+/// <summary>某人這天還能再加班幾分鐘：Day 依每日工時上限、Month 依每月加班上限（負的＝已經超過）。</summary>
+public record OvertimeRoom(int Day, int Month);
 
 /// <summary>畫分配表（_TaskBoard）用：分組、日期、能不能點格子新增和點工作修改。</summary>
 public record TaskBoardModel(DateOnly Date, List<TaskShiftGroup> Groups, bool Editable);
@@ -99,9 +106,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// 新增：從分配表點進來會帶 emp（人）和 start（點的那一列的開始時間，預設一小時）；
     /// 在表上拖曳一段時，另外帶 end（拖到哪裡）。
     /// </summary>
-    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)
+    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy, bool overtime = false)
     {
-        var input = new TaskInput { Date = date ?? Today, WholeShift = start is null };
+        // overtime：在分配表上拖到班外、選了「報加班」時帶進來，表單上的「幫他報加班」預設勾起來
+        var input = new TaskInput { Date = date ?? Today, WholeShift = start is null, Overtime = overtime };
         if (start is { } s) { input.Start = s; input.End = end is { } e && e != s ? e : s.AddMinutes(60); }
         // 從修改頁按「複製成新工作」：帶入原本那筆的時間和內容（日期可以改，人要重新選）
         if (copy is { } cid && await db.Tasks.FindAsync(cid) is { } src)
@@ -125,6 +133,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     public async Task<IActionResult> Create([Bind(Prefix = "Input")] TaskInput input)
     {
         await Validate(input, []);
+        var plans = ModelState.IsValid ? await PlanOvertimes(input) : [];
         if (!ModelState.IsValid) return View("Form", await BuildForm(null, input, []));
 
         var now = DateTime.UtcNow;
@@ -132,7 +141,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         Apply(task, input, now);
         db.Tasks.Add(task);
         await db.SaveChangesAsync();
-        await Report(task.WorkDate, task.Id, "已新增");
+        await Report(task.WorkDate, task.Id, "已新增", await ApplyOvertimes(plans));
         return BackToDay(task.WorkDate);
     }
 
@@ -159,11 +168,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         ModelState.Remove("Input.Date");
         var kept = t.Assignees.Select(a => a.EmpNo).ToList();
         await Validate(input, kept, t.ItemCode);
+        var plans = ModelState.IsValid ? await PlanOvertimes(input) : [];
         if (!ModelState.IsValid) return View("Form", await BuildForm(id, input, kept));
 
         Apply(t, input, DateTime.UtcNow);
         await db.SaveChangesAsync();
-        await Report(t.WorkDate, t.Id, "已儲存");
+        await Report(t.WorkDate, t.Id, "已儲存", await ApplyOvertimes(plans));
         return BackToDay(t.WorkDate);
     }
 
@@ -178,32 +188,148 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         return BackToDay(t.WorkDate);
     }
 
+
     /// <summary>
     /// 在分配表上拖曳工作色塊的上緣或下緣，直接改開始、結束時間（5 分鐘為單位）。
     /// 一筆工作派給好幾個人時，所有人的這筆一起改。成功後畫面重新載入，重疊、超出班的提醒照樣顯示。
+    /// overtime = true 時，超出 emp 的班的部分幫他報加班（超過每日工時、每月加班上限就不存，回 400）。
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Resize(int id, TimeOnly start, TimeOnly end)
+    public async Task<IActionResult> Resize(int id, TimeOnly start, TimeOnly end, string? emp = null, bool overtime = false)
     {
         var t = await db.Tasks.FindAsync(id);
         if (t is null) return NotFound();
         if (start == end || start.Minute % 5 != 0 || end.Minute % 5 != 0 || start.Second != 0 || end.Second != 0)
             return BadRequest("時間以 5 分鐘為單位，開始和結束不能相同。");
+        var plan = overtime && emp is not null ? await PlanOvertime(t.WorkDate, start, end, emp) : null;
+        if (plan?.Error is { } err) return BadRequest(err);
         t.StartTime = start;
         t.EndTime = end;
         t.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        await Report(t.WorkDate, t.Id, "已調整");
+        await Report(t.WorkDate, t.Id, "已調整", await ApplyOvertime(plan));
         return Ok();
+    }
+
+    /// <summary>要報的加班：哪個人、超出的時段（班的時間軸上的分鐘）；Error 有值表示超過上限、不能報。</summary>
+    private record OvertimePlan(Attendance Attendance, ShiftType Shift, List<TimeSpanOnShift> Gaps, string? Error);
+
+    /// <summary>
+    /// 工作放在 emp 的 start～end 時，超出他的班和既有加班的部分（15 分鐘為單位往外取整）要報多少加班，
+    /// 並檢查報了之後會不會超過每日工時上限、每月加班上限。沒有要報的回傳 null。不存檔。
+    /// </summary>
+    private async Task<OvertimePlan?> PlanOvertime(DateOnly day, TimeOnly? start, TimeOnly? end, string emp)
+    {
+        if (start is null || end is null) return null;
+        var a = await db.Attendances.Include(x => x.Overtimes).Include(x => x.Leaves).Include(x => x.Employee)
+            .FirstOrDefaultAsync(x => x.WorkDate == day && x.EmpNo == emp);
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        if (a?.ShiftCode is not { } sc || !shifts.TryGetValue(sc, out var shift)) return null;
+
+        List<TimeSpanOnShift> allowed = [TaskTimeline.Span(shift, null, null), .. a.Overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime))];
+        var gaps = TaskTimeline.Uncovered(TaskTimeline.Span(shift, start, end), allowed);
+        if (gaps.Count == 0) return null;
+
+        var need = gaps.Sum(g => g.End - g.Start);
+        var room = (await OvertimeRooms(db, day, [a], shifts))[emp];
+        var name = a.Employee?.Name ?? emp;
+        string H(int minutes) => OvertimeCalculator.Format(Math.Max(0, minutes) / 60m);
+        string? error = need > room.Day
+            ? $"{name} 要加班 {H(need)} 小時，會超過每日工時上限（這天還能加 {H(room.Day)} 小時）。"
+            : need > room.Month
+                ? $"{name} 要加班 {H(need)} 小時，會超過每月加班上限（這個月還能加 {H(room.Month)} 小時）。"
+                : null;
+        return new OvertimePlan(a, shift, gaps, error);
+    }
+
+    /// <summary>表單勾了「幫他報加班」：每個派的人各自算要報的加班；超過上限的加到 ModelState（整筆不存）。</summary>
+    private async Task<List<OvertimePlan>> PlanOvertimes(TaskInput input)
+    {
+        var plans = new List<OvertimePlan>();
+        if (!input.Overtime || input.WholeShift || input.Date is not { } day) return plans;
+        foreach (var emp in input.EmpNos)
+            if (await PlanOvertime(day, input.Start, input.End, emp) is { } p)
+            {
+                if (p.Error is not null) ModelState.AddModelError("", p.Error);
+                plans.Add(p);
+            }
+        return plans;
+    }
+
+    private async Task<string?> ApplyOvertimes(List<OvertimePlan> plans)
+    {
+        var done = new List<string>();
+        foreach (var p in plans)
+            if (await ApplyOvertime(p) is { } msg) done.Add(msg);
+        return done.Count > 0 ? string.Join("、", done) : null;
+    }
+
+    /// <summary>
+    /// 照 PlanOvertime 的結果登記加班：和既有的加班相接時直接延長那一筆，不然新增一筆。
+    /// 回傳訊息（例如「小明 加班 19:30–20:30」），沒有要報的回傳 null。
+    /// </summary>
+    private async Task<string?> ApplyOvertime(OvertimePlan? plan)
+    {
+        if (plan is null || plan.Error is not null) return null;
+        var (a, shift) = (plan.Attendance, plan.Shift);
+        var spans = a.Overtimes.Select(o => (Ot: o, Span: TaskTimeline.Span(shift, o.StartTime, o.EndTime))).ToList();
+        var now = DateTime.UtcNow;
+        foreach (var g in plan.Gaps)
+        {
+            // 和既有的加班相接（例如原本 19:30–20:30，現在要到 21:00）就延長那一筆，不另外多一筆
+            if (spans.FirstOrDefault(x => x.Span.End == g.Start) is { Ot: not null } before)
+            {
+                before.Ot.EndTime = TaskTimeline.At(g.End);
+                before.Ot.UpdatedAt = now;
+            }
+            else if (spans.FirstOrDefault(x => x.Span.Start == g.End) is { Ot: not null } after)
+            {
+                after.Ot.StartTime = TaskTimeline.At(g.Start);
+                after.Ot.UpdatedAt = now;
+            }
+            else
+            {
+                db.Overtimes.Add(new Overtime
+                {
+                    EmpNo = a.EmpNo, WorkDate = a.WorkDate, StartTime = TaskTimeline.At(g.Start), EndTime = TaskTimeline.At(g.End),
+                    Note = "工作分配時登記", CreatedAt = now, UpdatedAt = now
+                });
+            }
+        }
+        await db.SaveChangesAsync();
+        return $"{a.Employee?.Name ?? a.EmpNo} 加班 {string.Join("、", plan.Gaps.Select(g => $"{TaskTimeline.At(g.Start):HH\\:mm}–{TaskTimeline.At(g.End):HH\\:mm}"))}";
+    }
+
+    /// <summary>
+    /// 每個人這天還能再加班幾分鐘：Day 依每日工時上限（班的上班時數－請假＋已登記的加班），
+    /// Month 依每月加班上限（班別固定加班＋這個月已登記的加班）。可能是負的（已經超過）。
+    /// attendances 要先載入 Overtimes、Leaves。
+    /// </summary>
+    public static async Task<Dictionary<string, OvertimeRoom>> OvertimeRooms(AppDbContext db, DateOnly day,
+        IReadOnlyCollection<Attendance> attendances, IReadOnlyDictionary<string, ShiftType> shifts)
+    {
+        var first = new DateOnly(day.Year, day.Month, 1);
+        var last = first.AddMonths(1).AddDays(-1);
+        var emps = attendances.Select(a => a.EmpNo).ToList();
+        var monthAtt = await db.Attendances.AsNoTracking().Where(a => a.WorkDate >= first && a.WorkDate <= last && emps.Contains(a.EmpNo)).ToListAsync();
+        var monthOt = await db.Overtimes.AsNoTracking().Where(o => o.WorkDate >= first && o.WorkDate <= last && emps.Contains(o.EmpNo)).ToListAsync();
+        var totals = OvertimeCalculator.MonthTotals(monthAtt, monthOt, shifts);
+        return attendances.ToDictionary(a => a.EmpNo, a =>
+        {
+            var (hours, cap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves);
+            var m = totals.GetValueOrDefault(a.EmpNo);
+            return new OvertimeRoom((int)Math.Floor((cap - hours) * 60), m is null ? int.MaxValue : (int)Math.Floor((m.Cap - m.Total) * 60));
+        });
     }
 
     /// <summary>
     /// 在分配表上把整塊工作拖到別的時間或別人的直行：
     /// 有 start 時開始時間改成 start、長度不變（派給好幾個人時所有人一起改）；
     /// to 和 from 不同時，把這筆工作從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。
+    /// overtime = true 時，超出 to 的班的部分幫他報加班（超過上限就不存，回 400）。
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Move(int id, string from, string to, TimeOnly? start)
+    public async Task<IActionResult> Move(int id, string from, string to, TimeOnly? start, bool overtime = false)
     {
         var t = await db.Tasks.Include(x => x.Assignees).FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFound();
@@ -222,9 +348,11 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             t.EndTime = s.AddMinutes(Length(a0, b0));
             t.StartTime = s;
         }
+        var plan = overtime ? await PlanOvertime(t.WorkDate, t.StartTime, t.EndTime, to) : null;
+        if (plan?.Error is { } err) return BadRequest(err);
         t.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        await Report(t.WorkDate, t.Id, to != from ? "已轉派" : "已移動");
+        await Report(t.WorkDate, t.Id, to != from ? "已轉派" : "已移動", await ApplyOvertime(plan));
         return Ok();
     }
 
@@ -234,9 +362,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// <summary>
     /// 複製一筆工作給某個人（在分配表上從色塊右上角「⋯ → 複製」，再點一格）：同一天、同樣的工作項目、產線、機台、說明，
     /// 只派給 emp 一個人。有帶 start 時從 start 開始、長度不變；整個班的工作複製後也是整個班。
+    /// overtime = true 時，超出 emp 的班的部分幫他報加班（超過上限就不存，回 400）。
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Copy(int id, string emp, TimeOnly? start)
+    public async Task<IActionResult> Copy(int id, string emp, TimeOnly? start, bool overtime = false)
     {
         var t = await db.Tasks.FindAsync(id);
         if (t is null) return NotFound();
@@ -256,10 +385,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             copy.StartTime = s;
             copy.EndTime = s.AddMinutes(Length(a, b));
         }
+        var plan = overtime ? await PlanOvertime(copy.WorkDate, copy.StartTime, copy.EndTime, emp) : null;
+        if (plan?.Error is { } err) return BadRequest(err);
         copy.Assignees.Add(new TaskAssignee { EmpNo = emp });
         db.Tasks.Add(copy);
         await db.SaveChangesAsync();
-        await Report(copy.WorkDate, copy.Id, "已複製");
+        await Report(copy.WorkDate, copy.Id, "已複製", await ApplyOvertime(plan));
         return Ok();
     }
 
@@ -319,6 +450,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
         var working = await WorkingAttendances(db, day);
+        // 每個人這天還能加班幾分鐘（每日工時上限、每月加班上限）：拖到班外時問要不要報加班、表最多能往外長多少
+        var rooms = await OvertimeRooms(db, day, working, shifts);
         var tasks = await TasksOf(db, day);
 
         var shown = new HashSet<int>();
@@ -369,7 +502,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                             $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? "請假"} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"))
                         .Where(m => m.Height > 0).ToList();
                     var otMarks = myOts.Select(x => Mark(x.Span, "", $"加班 {x.Ot.StartTime:HH\\:mm}–{x.Ot.EndTime:HH\\:mm}")).ToList();
-                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves, otMarks);
+                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves, otMarks, allowed, rooms[a.EmpNo]);
                 }).ToList();
 
                 // 延長出來、不在班內的時段
@@ -383,7 +516,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 if (allOt.Count > 0 && allOt.Max(x => x.End) > shiftSpan.End) notes.Add($"加班到 {TaskTimeline.At(allOt.Max(x => x.End)):HH\\:mm}");
                 var otText = notes.Count > 0 ? $"（{string.Join("、", notes)}）" : "";
                 var breaks = BreakMarks(shift).Select(b => Mark(b.Span, "", b.Title)).ToList();
-                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}",
+                // 拖曳超過表的上下緣時，表可以再長出來，最多到某個人的每日工時上限（JavaScript 一次長一列）
+                var growMin = g.Min(a => ots[a.EmpNo].Select(x => x.Span.Start).Append(shiftSpan.Start).Min() - Math.Max(0, rooms[a.EmpNo].Day));
+                var growMax = g.Max(a => ots[a.EmpNo].Select(x => x.Span.End).Append(shiftSpan.End).Max() + Math.Max(0, rooms[a.EmpNo].Day));
+                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}", window.Start, growMin, growMax,
                     TaskTimeline.Hours(window), breaks, off, people);
             })
             .ToList();
@@ -474,7 +610,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     }
 
     /// <summary>存檔後的訊息：時間重疊、超出班的時間只提醒。</summary>
-    private async Task Report(DateOnly day, int id, string verb)
+    private async Task Report(DateOnly day, int id, string verb, string? overtime = null)
     {
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var tasks = await TasksOf(db, day);
@@ -497,7 +633,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 .Select(t => $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {Label(t)}").ToList();
             if (clash.Count > 0) warn.Add($"{name} 同時段還有：{string.Join("、", clash)}");
         }
-        TempData["Message"] = $"{verb} {day:M/d} {TaskTimeline.TimeText(task.StartTime, task.EndTime)} {Label(task)}（{task.Assignees.Count} 人）。";
+        TempData["Message"] = $"{verb} {day:M/d} {TaskTimeline.TimeText(task.StartTime, task.EndTime)} {Label(task)}（{task.Assignees.Count} 人）。"
+            + (overtime is null ? "" : $"已登記 {overtime}。");
         if (warn.Count > 0) TempData["Warning"] = "提醒：" + string.Join("；", warn) + "。";
     }
 
