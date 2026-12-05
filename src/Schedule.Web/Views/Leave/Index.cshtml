@@ -261,7 +261,13 @@
             if (checked.filter(p => p.working).length > 1) quick.textContent = '勾選的人班別不同，請自己填時間。';
             return;
         }
-        if (!timesManual && !start.value) { qtimeSet('Input_Start', s.start); qtimeSet('Input_End', s.end); }
+        if (!timesManual && !start.value) {
+            // 帶入時間會觸發 input 事件再呼叫一次 update，這裡直接結束，免得按鈕畫兩次
+            timesManual = true;
+            qtimeSet('Input_End', s.end);
+            qtimeSet('Input_Start', s.start);
+            return;
+        }
         const options = [];
         if (s.breaks.length) {
             options.push(['上半天', s.start, s.breaks[0][0]]);
