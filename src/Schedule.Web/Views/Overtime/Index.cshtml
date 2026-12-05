@@ -1,4 +1,5 @@
 @using Schedule.Web.Services
+@using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.OvertimePageModel
 @{
     ViewData["Title"] = "加班";
@@ -19,24 +20,25 @@
                     <label asp-for="Input.Date" class="form-label"></label>
                     <input asp-for="Input.Date" type="date" class="form-control" />
                 </div>
-                <div class="col-sm-2">
-                    <label asp-for="Input.Start" class="form-label"></label>
-                    <input asp-for="Input.Start" type="time" class="form-control" />
+                <div class="col-sm-3">
+                    <label class="form-label">開始</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
+                    <div id="ot-suggest" class="small mt-1"></div>
                 </div>
-                <div class="col-sm-2">
-                    <label asp-for="Input.End" class="form-label"></label>
-                    <input asp-for="Input.End" type="time" class="form-control" />
+                <div class="col-sm-3">
+                    <label class="form-label">結束</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
                 </div>
-                <div class="col-sm-2">
+                <div class="col-sm-3">
                     <label class="form-label">時數</label>
                     <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
                 </div>
-                <div class="col-sm-3">
+                <div class="col-12">
                     <label asp-for="Input.Note" class="form-label"></label>
                     <input asp-for="Input.Note" class="form-control" placeholder="趕貨" />
                 </div>
             </div>
-            <div class="form-text">結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。</div>
+            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。勾選人員後，開始時間會自動帶入他當天的下班時間。</div>
 
             <div class="mt-3">
                 <div class="d-flex align-items-center gap-2 mb-2">
@@ -168,6 +170,37 @@
         warn.textContent = over.length
             ? '登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、')
             : '';
+        suggest(checked);
+    }
+
+    // 依勾選人員當天的下班時間帶入開始時間；使用者自己改過開始時間就不再自動覆蓋，只顯示可點的建議
+    const suggestEl = document.getElementById('ot-suggest');
+    let startManual = !!start.value;
+    document.querySelectorAll('.qtime[data-target="Input_Start"] select')
+        .forEach(s => s.addEventListener('change', () => { startManual = true; }));
+    const quarter = hhmm => {
+        let [h, m] = hhmm.split(':').map(Number);
+        m = Math.ceil(m / 15) * 15;
+        if (m === 60) { m = 0; h = (h + 1) % 24; }
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    };
+    function suggest(checked) {
+        const ends = [...new Set(checked.filter(p => p.end).map(p => quarter(p.end)))].sort();
+        if (ends.length === 1 && !startManual && start.value !== ends[0]) {
+            qtimeSet('Input_Start', ends[0]);
+            return;
+        }
+        suggestEl.replaceChildren();
+        for (const t of ends) {
+            if (t === start.value) continue;
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'btn btn-link btn-sm p-0 me-2';
+            b.textContent = `從下班 ${t} 開始`;
+            b.addEventListener('click', () => qtimeSet('Input_Start', t));
+            suggestEl.append(b);
+        }
+        if (ends.length === 1 && start.value === ends[0])
+            suggestEl.append(Object.assign(document.createElement('span'), { className: 'text-muted', textContent: '＝當天下班時間' }));
     }
 
     function render() {

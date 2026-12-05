@@ -1,4 +1,25 @@
-﻿// Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-// for details on configuring this project to bundle and minify static web assets.
+﻿// 時間選擇（_QuarterTime）：小時＋15 分鐘下拉，同步到隱藏欄位，並在隱藏欄位上觸發 input 事件。
+// 其他程式要設定時間時呼叫 qtimeSet('欄位 id', 'HH:mm')；會自動進位到 15 分鐘。
+(() => {
+    function sync(box) {
+        const hidden = document.getElementById(box.dataset.target);
+        const h = box.querySelector('.qtime-h').value;
+        const m = box.querySelector('.qtime-m').value;
+        hidden.value = h ? `${h}:${m}` : '';
+        hidden.dispatchEvent(new Event('input', { bubbles: true }));
+    }
 
-// Write your JavaScript code.
+    window.qtimeSet = (id, hhmm) => {
+        const box = document.querySelector(`.qtime[data-target="${id}"]`);
+        if (!box || !hhmm) return;
+        let [h, m] = hhmm.split(':').map(Number);
+        m = Math.ceil(m / 15) * 15;
+        if (m === 60) { m = 0; h = (h + 1) % 24; }
+        box.querySelector('.qtime-h').value = String(h).padStart(2, '0');
+        box.querySelector('.qtime-m').value = String(m).padStart(2, '0');
+        sync(box);
+    };
+
+    document.querySelectorAll('.qtime').forEach(box =>
+        box.querySelectorAll('select').forEach(s => s.addEventListener('change', () => sync(box))));
+})();

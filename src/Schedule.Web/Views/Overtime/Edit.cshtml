@@ -1,4 +1,5 @@
 @using Schedule.Web.Data.Entities
+@using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.OvertimeInput
 @{
     ViewData["Title"] = "編輯加班";
@@ -20,12 +21,12 @@
             <div asp-validation-summary="All" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-4">
-                    <label asp-for="Start" class="form-label"></label>
-                    <input asp-for="Start" type="time" class="form-control" />
+                    <label class="form-label">開始</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Start", "Start", Model.Start)' />
                 </div>
                 <div class="col-sm-4">
-                    <label asp-for="End" class="form-label"></label>
-                    <input asp-for="End" type="time" class="form-control" />
+                    <label class="form-label">結束</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label">時數</label>
@@ -36,7 +37,7 @@
                     <input asp-for="Note" class="form-control" />
                 </div>
             </div>
-            <div class="form-text">結束早於開始代表跨夜。要改日期或人員，請刪掉這筆後重新登記。</div>
+            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜。要改日期或人員，請刪掉這筆後重新登記。</div>
             <button type="submit" class="btn btn-primary mt-4">儲存</button>
         </form>
 

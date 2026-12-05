@@ -26,6 +26,9 @@ public class OvertimeInput
     public string? Note { get; set; }
 }
 
+/// <summary>_QuarterTime 部分檢視的參數。</summary>
+public record QuarterTimeModel(string Name, string Id, TimeOnly? Value);
+
 public record OvertimeRow(Overtime Ot, string Name, DayLook Day, decimal Hours);
 public record OvertimeTotalRow(string EmpNo, string Name, MonthOvertime Total);
 
@@ -74,7 +77,10 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 {
                     empNo = a.EmpNo, name = a.Employee!.Name,
                     label = look.Name, color = look.Color, working,
-                    total = t?.Total ?? 0, cap = t?.Cap ?? OvertimeCalculator.DefaultCap
+                    total = t?.Total ?? 0, cap = t?.Cap ?? OvertimeCalculator.DefaultCap,
+                    // 當天班別的離班時間，表單用來帶入加班開始時間
+                    end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
+                        ? st.AttendEnd.ToString("HH:mm") : null
                 };
             })
             .OrderBy(p => p.working ? 0 : 1).ThenBy(p => p.label).ThenBy(p => p.empNo)
@@ -86,6 +92,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
     public async Task<IActionResult> Create([Bind(Prefix = "Input")] OvertimeInput input)
     {
         if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
+        CheckQuarter(input, "Input.");
         if (input.Start is { } s0 && input.End is { } e0 && s0 == e0)
             ModelState.AddModelError("Input.End", "開始和結束不能相同");
 
@@ -154,6 +161,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         if (ot is null) return NotFound();
 
         ModelState.Remove(nameof(OvertimeInput.Date));
+        CheckQuarter(input, "");
         if (input.Start is { } s0 && input.End is { } e0)
         {
             if (s0 == e0) ModelState.AddModelError(nameof(input.End), "開始和結束不能相同");
@@ -205,6 +213,15 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         TempData["Message"] = $"已刪除 {a.Employee!.Name} {ot.WorkDate:M/d} {ot.StartTime:HH\\:mm}–{ot.EndTime:HH\\:mm} 的加班。";
         return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
+    }
+
+    /// <summary>加班以 15 分鐘為單位：分鐘只能是 00、15、30、45。</summary>
+    private void CheckQuarter(OvertimeInput input, string prefix)
+    {
+        if (input.Start is { } s && (s.Minute % 15 != 0 || s.Second != 0))
+            ModelState.AddModelError(prefix + nameof(input.Start), "開始時間的分鐘只能選 00、15、30、45");
+        if (input.End is { } e && (e.Minute % 15 != 0 || e.Second != 0))
+            ModelState.AddModelError(prefix + nameof(input.End), "結束時間的分鐘只能選 00、15、30、45");
     }
 
     private async Task WarnOverCap(DateOnly first, IEnumerable<string> empNos)
