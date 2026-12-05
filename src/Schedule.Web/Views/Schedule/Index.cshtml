@@ -54,13 +54,21 @@
     <h1 class="h4 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")</h1>
     <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
     <a asp-action="Index" class="btn btn-link btn-sm">本月</a>
-    <div class="legend ms-auto small">
-        @foreach (var (name, color) in legend)
-        {
-            <span style="background:@color">@name</span>
-        }
-        <span class="ot-legend">+數字 = 加班時數</span>
-        <span class="lv-legend">-數字 = 請假時數</span>
+    @* 顏色對照表：平常收起來，按右上角的小圖示才展開 *@
+    <div class="dropdown ms-auto">
+        <button type="button" class="btn btn-outline-secondary btn-sm legend-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                aria-expanded="false" title="顏色對照表" aria-label="顏色對照表">
+            <span class="legend-dots" aria-hidden="true">@foreach (var (_, color) in legend.Take(4)) {<i style="background:@color"></i>}</span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end legend small p-2">
+            <div class="fw-semibold mb-1">顏色對照</div>
+            @foreach (var (name, color) in legend)
+            {
+                <div class="legend-row"><span style="background:@color">&nbsp;</span>@name</div>
+            }
+            <div class="legend-row"><span class="ot-legend">+2</span>加班時數</div>
+            <div class="legend-row"><span class="lv-legend">-4</span>請假時數</div>
+        </div>
     </div>
 </div>
 

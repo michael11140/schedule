@@ -79,3 +79,10 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .lv-type input:focus-visible + span { outline: 2px solid #0d6efd; outline-offset: 2px; }
 .sched td.cell .lv { display: block; font-size: 10px; font-weight: 600; color: #6b3d1e; }
 .legend .lv-legend { border: none; color: #6b3d1e; font-weight: 600; }
+/* 月班表的顏色對照表：右上角小按鈕（四個色點），點開才顯示 */
+.legend-btn { padding: .2rem .45rem; line-height: 1; }
+.legend-dots { display: inline-grid; grid-template-columns: repeat(2, 8px); gap: 2px; vertical-align: middle; }
+.legend-dots i { width: 8px; height: 8px; border-radius: 2px; border: 1px solid rgba(0,0,0,.2); }
+.dropdown-menu.legend { min-width: 11rem; }
+.legend-row { display: flex; align-items: center; gap: .5rem; padding: 2px 0; white-space: nowrap; }
+.legend-row span { margin-right: 0; }
