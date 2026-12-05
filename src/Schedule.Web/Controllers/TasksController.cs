@@ -361,10 +361,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         return (groups, orphans);
     }
 
-    /// <summary>色塊上的字：「工作項目・產線・機台」，有填的才寫（例如只選產線就是「工作項目・產線」）。</summary>
+    /// <summary>色塊上的字：「產線・機台・工作項目」，有填的才寫（例如只選產線就是「產線・工作項目」）。</summary>
     public static string Label(WorkTask t)
     {
-        string?[] parts = [t.Item?.Name ?? t.ItemCode, t.Line?.Name ?? t.LineCode, t.Equipment?.Name ?? t.EquipmentCode];
+        string?[] parts = [t.Line?.Name ?? t.LineCode, t.Equipment?.Name ?? t.EquipmentCode, t.Item?.Name ?? t.ItemCode];
         return string.Join("・", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 

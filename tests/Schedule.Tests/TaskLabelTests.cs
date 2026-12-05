@@ -3,7 +3,7 @@ using Schedule.Web.Data.Entities;
 
 namespace Schedule.Tests;
 
-/// <summary>工作色塊上的字：工作項目・產線・機台，有填的才寫。用虛構的項目、產線、機台。</summary>
+/// <summary>工作色塊上的字：產線・機台・工作項目，有填的才寫。用虛構的項目、產線、機台。</summary>
 public class TaskLabelTests
 {
     private static WorkTask Task(bool line, bool equip) => new()
@@ -14,6 +14,6 @@ public class TaskLabelTests
     };
 
     [Fact] public void ItemOnly() => Assert.Equal("保養", TasksController.Label(Task(false, false)));
-    [Fact] public void ItemAndLine() => Assert.Equal("保養・一線", TasksController.Label(Task(true, false)));
-    [Fact] public void ItemLineAndEquipment() => Assert.Equal("保養・一線・一號機", TasksController.Label(Task(true, true)));
+    [Fact] public void ItemAndLine() => Assert.Equal("一線・保養", TasksController.Label(Task(true, false)));
+    [Fact] public void ItemLineAndEquipment() => Assert.Equal("一線・一號機・保養", TasksController.Label(Task(true, true)));
 }
