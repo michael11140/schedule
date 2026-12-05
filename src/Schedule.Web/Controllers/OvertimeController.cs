@@ -27,7 +27,8 @@ public class OvertimeInput
 }
 
 /// <summary>_QuarterTime 部分檢視的參數。</summary>
-public record QuarterTimeModel(string Name, string Id, TimeOnly? Value);
+/// <summary>時間選擇（_QuarterTime）：欄位名稱、id、目前的值、分鐘的單位（加班請假 15 分鐘，工作分配 5 分鐘）。</summary>
+public record QuarterTimeModel(string Name, string Id, TimeOnly? Value, int Step = 15);
 
 public record OvertimeRow(Overtime Ot, string Name, DayLook Day, decimal Hours);
 public record OvertimeTotalRow(string EmpNo, string Name, MonthOvertime Total);

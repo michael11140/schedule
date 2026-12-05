@@ -1,10 +1,11 @@
 @model Schedule.Web.Controllers.QuarterTimeModel
-@* 時間選擇：小時＋分鐘（只能 00、15、30、45），實際送出的是隱藏欄位 HH:mm *@
+@* 時間選擇：小時＋分鐘（以 Step 分鐘為單位，預設 15：00、15、30、45），實際送出的是隱藏欄位 HH:mm *@
 @{
+    var step = Model.Step is > 0 and <= 60 ? Model.Step : 15;
     var h = Model.Value?.Hour;
-    var m = Model.Value is { } v ? v.Minute / 15 * 15 : (int?)null;
+    var m = Model.Value is { } v ? v.Minute / step * step : (int?)null;
 }
-<div class="qtime d-flex align-items-center gap-1" data-target="@Model.Id">
+<div class="qtime d-flex align-items-center gap-1" data-target="@Model.Id" data-step="@step">
     <select class="form-select qtime-h" aria-label="時">
         <option value="">--</option>
         @for (var i = 0; i < 24; i++)
@@ -14,10 +15,10 @@
     </select>
     <span>:</span>
     <select class="form-select qtime-m" aria-label="分">
-        @foreach (var i in new[] { 0, 15, 30, 45 })
+        @for (var i = 0; i < 60; i += step)
         {
             <option value="@i.ToString("00")" selected="@(m == i)">@i.ToString("00")</option>
         }
     </select>
 </div>
-<input type="hidden" name="@Model.Name" id="@Model.Id" value="@(Model.Value is { } t ? new TimeOnly(t.Hour, t.Minute / 15 * 15).ToString("HH:mm") : "")" />
+<input type="hidden" name="@Model.Name" id="@Model.Id" value="@(Model.Value is { } t ? new TimeOnly(t.Hour, t.Minute / step * step).ToString("HH:mm") : "")" />

@@ -1,10 +1,16 @@
 @using Schedule.Web.Controllers
 @model TaskBoardModel
 @* 工作分配表：同一個班別時段一張（不分班組並排），每人一直行、每小時一橫列（從到班時間起）。工作分配頁和今日頁共用。
-   Editable 時空白格子可以點（新增那個人那個小時的工作），工作色塊可以點（修改）。 *@
+   Editable 時空白格子可以點（新增那個人那個小時的工作），工作色塊可以點（修改）。
+   拖曳（site.js 的分配表拖曳）：在空白處拖一段 → 新增那段時間的工作；拖色塊右上角、右下角 → 直接改開始、結束時間。都以 5 分鐘為單位。 *@
 @{
     var d = Model.Date.ToString("yyyy-MM-dd");
     string P(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+}
+@if (Model.Editable)
+{
+    @* ææ³æ¹æéè¦éåºè¡¨å®ç¨çé²å½ token *@
+    <form id="tv-token" hidden>@Html.AntiForgeryToken()</form>
 }
 @foreach (var g in Model.Groups)
 {
@@ -15,7 +21,9 @@
             @if (Model.Editable && g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">未分配 @g.Unassigned 人</span> }
         </h2>
         <div class="tv-scroll">
-            <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count">
+            <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count"
+                 data-start="@(g.Hours[0].Hour * 60 + g.Hours[0].Minute)" data-total="@(g.Hours.Count * 60)" data-date="@d"
+                 data-editable="@(Model.Editable ? "1" : null)" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")">
                 <div class="tv-corner">時間</div>
                 @foreach (var p in g.People)
                 {
@@ -26,7 +34,7 @@
                 </div>
                 @foreach (var p in g.People)
                 {
-                    <div class="tv-col">
+                    <div class="tv-col" data-emp="@p.EmpNo">
                         @foreach (var h in g.Hours)
                         {
                             if (Model.Editable)
@@ -53,7 +61,7 @@
                             var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
                             if (Model.Editable)
                             {
-                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title"><span class="tv-time">@(b.Clash ? "⚠ " : "")@b.Time</span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
+                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" draggable="false"><span class="tv-grip top" title="上下拖曳改開始時間"></span><span class="tv-grip bottom" title="上下拖曳改結束時間"></span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
                             }
                             else
                             {

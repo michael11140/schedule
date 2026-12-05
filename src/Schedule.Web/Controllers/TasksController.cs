@@ -107,11 +107,14 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         });
     }
 
-    /// <summary>新增：從格子點進來會帶 emp（人）和 start（那一格的開始時間，預設一小時）。</summary>
-    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start)
+    /// <summary>
+    /// 新增：從分配表點進來會帶 emp（人）和 start（點的那一列的開始時間，預設一小時）；
+    /// 在表上拖曳一段時，另外帶 end（拖到哪裡）。
+    /// </summary>
+    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end)
     {
         var input = new TaskInput { Date = date ?? Today, WholeShift = start is null };
-        if (start is { } s) { input.Start = s; input.End = s.AddMinutes(60); }
+        if (start is { } s) { input.Start = s; input.End = end is { } e && e != s ? e : s.AddMinutes(60); }
         if (!string.IsNullOrEmpty(emp)) input.EmpNos.Add(emp);
         return View("Form", await BuildForm(null, input, []));
     }
@@ -171,6 +174,25 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         await db.SaveChangesAsync();
         TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{t.Item?.Name ?? "工作"}。";
         return RedirectToAction(nameof(Index), new { date = t.WorkDate.ToString("yyyy-MM-dd") });
+    }
+
+    /// <summary>
+    /// 在分配表上拖曳工作色塊的上緣或下緣，直接改開始、結束時間（5 分鐘為單位）。
+    /// 一筆工作派給好幾個人時，所有人的這筆一起改。成功後畫面重新載入，重疊、超出班的提醒照樣顯示。
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Resize(int id, TimeOnly start, TimeOnly end)
+    {
+        var t = await db.Tasks.FindAsync(id);
+        if (t is null) return NotFound();
+        if (start == end || start.Minute % 5 != 0 || end.Minute % 5 != 0 || start.Second != 0 || end.Second != 0)
+            return BadRequest("時間以 5 分鐘為單位，開始和結束不能相同。");
+        t.StartTime = start;
+        t.EndTime = end;
+        t.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        await Report(t.WorkDate, t.Id, "已調整");
+        return Ok();
     }
 
     /// <summary>每日備註：一天一段文字（交接、注意事項）；清空 = 刪掉。</summary>
@@ -313,7 +335,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             if (input.Start is { } s && input.End is { } e)
             {
                 if (s == e) ModelState.AddModelError("Input.End", "開始和結束不能相同");
-                if (s.Minute % 15 != 0 || e.Minute % 15 != 0) ModelState.AddModelError("Input.Start", "分鐘只能選 00、15、30、45");
+                if (s.Minute % 5 != 0 || e.Minute % 5 != 0) ModelState.AddModelError("Input.Start", "時間以 5 分鐘為單位");
             }
         }
 

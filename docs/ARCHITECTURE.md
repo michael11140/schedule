@@ -57,7 +57,7 @@
 | [Views/Shared/ComingSoon.cshtml](#v-comingsoon) | 「開發中」頁面 |
 | [Views/Shared/Error.cshtml](#v-error) | 錯誤頁 |
 | [Views/Shared/_ValidationScriptsPartial.cshtml](#v-validation) | 表單即時檢查的 JavaScript |
-| [Views/Shared/_QuarterTime.cshtml](#v-quartertime) | 時間選擇：小時＋15 分鐘下拉 |
+| [Views/Shared/_QuarterTime.cshtml](#v-quartertime) | 時間選擇：小時＋分鐘下拉（加班請假 15 分鐘、工作分配 5 分鐘為單位） |
 | [Views/Today/Index.cshtml](#v-today) | 今日 |
 | [Views/Schedule/Index.cshtml](#v-schedule) | 月班表 |
 | [Views/Overtime/Index.cshtml](#v-overtime-index) | 加班列表：當月清單、本月累計、「＋ 新增加班」按鈕 |
@@ -118,7 +118,7 @@
 | [Services/TaskTimeline.cs](#s-tasktimeline) | 工作分配表的計算：每小時的列、色塊的上下位置、重疊的並排與提醒 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
-| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇（15 分鐘）的下拉同步、刪除前的確認視窗 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
@@ -266,13 +266,14 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 用 `BuildBoard` 組出這天的分配表，再讀每日備註。沒給日期就用今天。 | [Tasks/Index.cshtml](#v-worktasks-index) |
-| `Create(DateOnly? date, string? emp, TimeOnly? start)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30` | 新增表單。從時間軸的空格點進來會帶那個人和那一格的開始時間（預設一小時）；沒帶 start 時預設「整個班」 | [Tasks/Form.cshtml](#v-worktasks-form) |
+| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖的時間範圍；只點一下帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間 | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
+| `Resize(int id, TimeOnly start, TimeOnly end)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：直接改開始、結束時間（5 分鐘為單位、開始≠結束，不對回 400）。派給好幾個人的工作所有人一起改。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
 | `Delete(int id)` POST | `/Tasks/Delete/{id}` | 刪除一筆，指派的人一起刪（cascade） | 回時間軸 |
 | `SaveNote(DateOnly date, string? content)` POST | `/Tasks/SaveNote` | 每日備註：一天一段文字（最多 2000 字），清空就刪掉。存在 `daily_notes` | 回時間軸 |
 
-- **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，15 分鐘為單位，開始≠結束。
+- **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，5 分鐘為單位，開始≠結束。
 - **提醒（照樣存）**：`Report` 存檔後檢查每個被派的人：時間超出他的班、和他同時段的其他工作重疊，放進 `TempData["Warning"]`（黃色訊息）。
 - `BuildBoard(db, day)`（static，今日頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
 - `Label(task)`：色塊上的字「工作項目・機台」，沒有機台就寫產線。
@@ -595,7 +596,12 @@
 - **每人一直行**（上方是姓名，捲動時固定在上面）、**每小時一橫列**（左邊是時間，從到班時間起，每列 40px）。
 - 工作是色塊，從開始時間畫到結束時間，底色是工作類別的顏色，上面直接寫時間、「工作項目・機台」和說明；滑過另外顯示一起做的人和提醒。同一個人時間重疊的工作在他那一直行裡左右並排，加紅框和 ⚠；超出班的時間用虛線框。
 - 休息時間是灰色斜線，請假的時段塗上假別顏色（半透明）。
-- 能點時（`Editable`）：空白格子點了到新增頁，帶入這個人和這一列的時間；色塊點了到修改頁。不能點時（今日頁沒登入）只能看。
+- 能點時（`Editable`）：
+  - 在某個人的直行空白處**按住往下拖一段**，放開後到新增頁，帶入這個人和拖的時間範圍（拖的時候顯示藍色虛線框和時間）；只點一下照舊帶那一列起一小時。
+  - **拖色塊右上角、右下角**（滑過色塊時出現的深色小把手）改開始、結束時間，放開就存檔並重新載入。
+  - 點色塊到修改頁。
+  - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`，`.tv-col` 的 `data-emp`，色塊的 `data-id`；防偽 token 放在隱藏的 `#tv-token` 表單。
+- 不能點時（今日頁沒登入）只能看。
 - 人多時表格可以左右捲動（每人至少 120px），太長時上下捲動（最高 75% 螢幕）。
 
 <a id="v-worktasks-index"></a>
@@ -623,7 +629,7 @@
 <a id="v-quartertime"></a>
 ### [Views/Shared/_QuarterTime.cshtml](../src/Schedule.Web/Views/Shared/_QuarterTime.cshtml)
 
-時間選擇的部分檢視，Model 是 `QuarterTimeModel`（欄位名稱、id、目前的值）。畫出「小時（00～23）」和「分鐘（00、15、30、45）」兩個下拉，實際送出的是一個隱藏欄位 `HH:mm`。兩個下拉和隱藏欄位的同步寫在 [site.js](#w-js)。
+時間選擇的部分檢視，Model 是 `QuarterTimeModel`（欄位名稱、id、目前的值、分鐘單位 `Step`，預設 15）。畫出「小時（00～23）」和「分鐘（依 Step：15 → 00、15、30、45；工作分配用 5 → 00、05…55）」兩個下拉，實際送出的是一個隱藏欄位 `HH:mm`。兩個下拉和隱藏欄位的同步寫在 [site.js](#w-js)。
 
 <a id="v-login"></a>
 ### [Views/Account/Login.cshtml](../src/Schedule.Web/Views/Account/Login.cshtml)
@@ -883,7 +889,7 @@ EF Core 和資料庫之間的橋樑。
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
 | `OvertimePageModel` | 同上 | 加班頁 | 月份、人員篩選、表單內容、清單、累計、篩選用人員清單 |
-| `QuarterTimeModel` | 同上 | [_QuarterTime](#v-quartertime) | 欄位名稱、id、目前的值 |
+| `QuarterTimeModel` | 同上 | [_QuarterTime](#v-quartertime) | 欄位名稱、id、目前的值、分鐘單位（預設 15） |
 | `LeaveInput` | [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs) | 登記、編輯請假 | 人員（多選）、假別、開始日期、開始時間、結束日期、結束時間、備註 |
 | `LeaveRow` | 同上 | 請假清單 | 一筆請假、姓名、假別、班別名稱、時數、是否整天 |
 | `LeaveTotalRow` | 同上 | 本月請假時數 | 工號、姓名、每種假別的時數；`Total` 合計 |
@@ -1063,6 +1069,7 @@ EF Core 和資料庫之間的橋樑。
 | 加班 `.ot-step`、`.day-pill`（`.none` 沒有班表）、`.ot-people`、`.ot-person`、`.ot-total` | 表單步驟標題、班別色塊標籤、登記表單的人員勾選區、本月累計的進度條 |
 | 月班表加班 `.sched td.cell .ot`、`.legend .ot-legend` | 格子下方紅字 `+時數`、圖例的說明 |
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
+| 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing` | 色塊角落的小把手（滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊 |
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 今日備註 `.today-note` | 每日備註（保留換行） |
@@ -1072,6 +1079,8 @@ EF Core 和資料庫之間的橋樑。
 ### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)
 
 時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
+
+工作分配表拖曳（只在 `.tv[data-editable]` 啟用，5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框，放開後到 `/Tasks/Create?...&start=&end=`；只點一下照格子連結。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。手機觸控不啟用拖一段（避免擋住捲動）。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
 

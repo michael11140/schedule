@@ -105,7 +105,15 @@ a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
 a.tv-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
 .tv-bar.clash { border: 2px solid #dc3545; }
 .tv-bar.outside { border-style: dashed; }
-.tv-bar span { display: block; }
+.tv-bar > span { display: block; }
+.tv-range { font-style: normal; }
+.tv-grip { position: absolute; right: 0; width: 16px; height: 9px; cursor: ns-resize; touch-action: none; opacity: 0; background: rgba(0, 0, 0, .45); }
+.tv-grip.top { top: 0; border-radius: 0 .2rem 0 .3rem; }
+.tv-grip.bottom { bottom: 0; border-radius: .3rem 0 .2rem 0; }
+.tv-bar:hover .tv-grip, .tv-bar.resizing .tv-grip { opacity: 1; }
+.tv-bar.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
+.tv-sel { position: absolute; left: 2px; right: 2px; z-index: 2; pointer-events: none; background: rgba(13, 110, 253, .15); border: 1px dashed #0d6efd; border-radius: .25rem; font-size: .75rem; color: #0d6efd; padding: .1rem .3rem; }
+.tv[data-editable] .tv-col { cursor: crosshair; user-select: none; }
 .tv-time { font-size: .7rem; color: #495057; }
 .tv-label { font-weight: 600; }
 .tv-note { font-size: .7rem; color: #495057; }
