@@ -74,7 +74,7 @@
 })();
 
 // 工作分配表（_TaskBoard）的滑鼠操作，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
-// 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下照舊（那一列起一小時）。
+// 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下不動作，點兩下才到新增頁（那一列起一小時）。
 // 2. 拖工作色塊上緣、下緣（右上角、右下角有小把手）→ 改開始、結束時間，放開後直接存檔（POST /Tasks/Resize）。
 // 3. 按住工作色塊中間拖到任意一格 → 移動：換時間（長度不變）、拖到別人的直行就轉給他（POST /Tasks/Move）。
 // 4. 點兩下色塊 → 修改頁（點一下不動作）。
@@ -252,17 +252,22 @@
                     col.removeEventListener('pointermove', move);
                     col.removeEventListener('pointerup', up);
                     sel.remove();
-                    if (!moved) {
-                        // 只點一下：照原本的格子連結（那一列起一小時）
-                        const slot = document.elementsFromPoint(ev.clientX, ev.clientY).find(el => el.classList?.contains('tv-slot'));
-                        if (slot?.href) location.href = slot.href;
-                        return;
-                    }
+                    if (!moved) return;   // 只點一下：不動作（點兩下才新增）
                     const q = new URLSearchParams({ date: tv.dataset.date, emp: col.dataset.emp, start: fmt(a), end: fmt(b) });
                     location.href = `${tv.dataset.create}?${q}`;
                 };
                 col.addEventListener('pointermove', move);
                 col.addEventListener('pointerup', up);
+            });
+
+            // 空白格子：點一下不動作，點兩下才到新增頁（那一列起一小時）；鍵盤按 Enter（detail = 0）照常進去
+            col.addEventListener('click', e => {
+                if (e.target.closest('.tv-slot') && e.detail !== 0) e.preventDefault();
+            });
+            col.addEventListener('dblclick', e => {
+                if (copying || e.target.closest('.tv-bar')) return;
+                const slot = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList?.contains('tv-slot'));
+                if (slot?.href) location.href = slot.href;
             });
         });
 
