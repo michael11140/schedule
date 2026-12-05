@@ -47,14 +47,21 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             .GroupBy(o => (o.EmpNo, o.WorkDate))
             .ToDictionary(g => g.Key, g => g.Sum(o => OvertimeCalculator.Hours(o.StartTime, o.EndTime)));
 
-        // 分組：依這個人當月第一筆出勤的「班組＋班別時段」（X 日、X 夜…）
+        // 分組：依這個人「目前」的班組＋班別時段（X 日、X 夜…）。
+        // 本月看今天（還沒到今天就看當月第一筆）；其他月份看當月最後一筆，月中調班組的人會排在新班組。
+        var refDate = today >= first && today <= last ? today : last;
         var groups = attendances
             .GroupBy(a => a.EmpNo)
             .Select(g =>
             {
                 var days = g.ToDictionary(a => a.WorkDate);
-                var firstWork = g.OrderBy(a => a.WorkDate).FirstOrDefault(a => a.ShiftCode != null);
-                var key = (Crew: g.OrderBy(a => a.WorkDate).First().CrewCode, Shift: firstWork?.ShiftCode ?? "");
+                var ordered = g.OrderBy(a => a.WorkDate).ToList();
+                var upToRef = ordered.Where(a => a.WorkDate <= refDate).ToList();
+                var basis = upToRef.Count > 0 ? upToRef : ordered;
+                var current = basis[^1];
+                var lastWork = basis.LastOrDefault(a => a.ShiftCode != null && a.CrewCode == current.CrewCode)
+                    ?? ordered.FirstOrDefault(a => a.ShiftCode != null && a.CrewCode == current.CrewCode);
+                var key = (Crew: current.CrewCode, Shift: lastWork?.ShiftCode ?? "");
                 return (Key: key, Row: new MonthRow(g.First().Employee!, days));
             })
             .GroupBy(x => x.Key)
