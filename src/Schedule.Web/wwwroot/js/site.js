@@ -73,10 +73,12 @@
     });
 })();
 
-// 工作分配表（_TaskBoard）的拖曳，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
+// 工作分配表（_TaskBoard）的滑鼠操作，只在可以編輯時（.tv[data-editable]）啟用；時間都以 5 分鐘為單位。
 // 1. 在某個人的直行空白處按住往上下拖一段 → 放開後到新增頁，帶入這個人和拖的時間範圍；只點一下照舊（那一列起一小時）。
-// 2. 拖工作色塊右上角（開始）或右下角（結束）→ 放開後直接存檔（POST /Tasks/Resize），再重新載入畫面。
-// 3. 按住 Ctrl 拖工作色塊到某個人的直行 → 複製一份給那個人、從放下的時間開始（POST /Tasks/Copy），再重新載入畫面。
+// 2. 拖工作色塊上緣、下緣（右上角、右下角有小把手）→ 改開始、結束時間，放開後直接存檔（POST /Tasks/Resize）。
+// 3. 按住工作色塊中間拖到任意一格 → 移動：換時間（長度不變）、拖到別人的直行就轉給他（POST /Tasks/Move）。
+// 4. 色塊右上角「⋯」→ 選單：修改、複製（之後點任意一格放下，POST /Tasks/Copy；Esc 取消）、刪除。
+// 存檔後都重新載入畫面，重疊、超出班的提醒照樣顯示。
 (() => {
     const STEP = 5;
     const fmt = m => { m = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -91,6 +93,130 @@
         return start + round(ratio * total / STEP) * STEP;
     }
     const pct = (tv, m) => (m - Number(tv.dataset.start)) / Number(tv.dataset.total) * 100;
+    // 滑鼠底下是哪一個人的直行（可以是別的班別的表）
+    const colAt = (x, y) => document.elementsFromPoint(x, y).map(el => el.closest?.('.tv[data-editable] .tv-col')).find(Boolean) || null;
+
+    // 色塊的開始（分鐘）、長度、是不是整個班
+    function barInfo(bar) {
+        const tv = bar.closest('.tv');
+        const start = Number(tv.dataset.start), total = Number(tv.dataset.total);
+        const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
+        return {
+            a: Math.round((start + top / 100 * total) / STEP) * STEP,
+            len: Math.round(height / 100 * total / STEP) * STEP,
+            whole: bar.dataset.whole === '1'
+        };
+    }
+
+    // 移動、複製時跟著滑鼠的半透明色塊；放在 c 這一直行，開始時間 = 滑鼠位置 - grab。回傳開始時間（整個班回傳 null）
+    function makeGhost(bar) {
+        const g = bar.cloneNode(true);
+        g.classList.add('tv-ghost');
+        g.removeAttribute('href');
+        g.querySelectorAll('.tv-grip, .tv-menu').forEach(x => x.remove());
+        g.style.left = '2px';
+        g.style.width = 'calc(100% - 4px)';
+        return g;
+    }
+    function placeGhost(g, c, clientY, info, grab) {
+        const t = c.closest('.tv');
+        const s = Number(t.dataset.start), n = Number(t.dataset.total);
+        let at = null;
+        if (info.whole) { g.style.top = '0%'; g.style.height = '100%'; }
+        else {
+            at = Math.min(s + n - info.len, Math.max(s, minutesAt(c, clientY, Math.round) - grab));
+            g.style.top = pct(t, at) + '%';
+            g.style.height = (info.len / n * 100) + '%';
+            const r = g.querySelector('.tv-range');
+            if (r) r.textContent = `${fmt(at)}–${fmt(at + info.len)}`;
+        }
+        if (g.parentElement !== c) c.append(g);
+        return at;
+    }
+
+    async function post(url, data) {
+        const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ __RequestVerificationToken: token(), ...data }) });
+        if (!res.ok) alert(await res.text() || '儲存失敗');
+        location.reload();
+    }
+
+    // ---------- 複製模式：選單按「複製」後，點任意一格放下 ----------
+    let copying = null;
+    function startCopy(bar) {
+        const info = barInfo(bar);
+        const ghost = makeGhost(bar);
+        const tip = document.createElement('div');
+        tip.className = 'tv-tip alert alert-primary py-2 px-3 shadow';
+        tip.textContent = `複製「${bar.querySelector('.tv-label')?.textContent || '工作'}」：點任意一個人的任意一格放下（Esc 或點表格外面取消）`;
+        document.body.append(tip);
+        document.body.classList.add('tv-copying');
+        copying = { bar, info, ghost, tip, at: null, col: null };
+    }
+    function stopCopy() {
+        if (!copying) return;
+        copying.ghost.remove();
+        copying.tip.remove();
+        document.body.classList.remove('tv-copying');
+        copying = null;
+    }
+    document.addEventListener('pointermove', e => {
+        if (!copying) return;
+        const c = colAt(e.clientX, e.clientY);
+        copying.col = c;
+        if (!c) { copying.ghost.remove(); return; }
+        copying.at = placeGhost(copying.ghost, c, e.clientY, copying.info, 0);
+    });
+    document.addEventListener('click', e => {
+        if (!copying) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const c = colAt(e.clientX, e.clientY);
+        const { bar, info } = copying;
+        const at = c ? placeGhost(copying.ghost, c, e.clientY, info, 0) : null;
+        stopCopy();
+        if (!c) return;
+        const data = { id: bar.dataset.id, emp: c.dataset.emp };
+        if (!info.whole) data.start = fmt(at);
+        post(c.closest('.tv').dataset.copy, data);
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { stopCopy(); closeMenu(); } });
+
+    // ---------- 「⋯」選單 ----------
+    let menu = null;
+    function closeMenu() { menu?.remove(); menu = null; }
+    function openMenu(btn, bar) {
+        closeMenu();
+        const tv = bar.closest('.tv');
+        menu = document.createElement('div');
+        menu.className = 'dropdown-menu show tv-menu-list shadow';
+        const item = (text, fn, cls = '') => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `dropdown-item ${cls}`;
+            b.textContent = text;
+            b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); closeMenu(); fn(); });
+            menu.append(b);
+        };
+        item('修改', () => { location.href = bar.href; });
+        item('複製', () => startCopy(bar));
+        menu.append(Object.assign(document.createElement('div'), { className: 'dropdown-divider' }));
+        item('刪除', () => {
+            const f = document.createElement('form');
+            f.method = 'post';
+            f.action = `${tv.dataset.delete}/${bar.dataset.id}`;
+            f.dataset.confirm = '確定刪除這筆工作？派給的人都會一起取消。';
+            f.hidden = true;
+            f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: '__RequestVerificationToken', value: token() }));
+            document.body.append(f);
+            f.requestSubmit();
+        }, 'text-danger');
+        document.body.append(menu);
+        const r = btn.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.top = `${r.bottom + 2}px`;
+        menu.style.left = `${Math.max(4, r.right - menu.offsetWidth)}px`;
+    }
+    document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) closeMenu(); });
 
     document.querySelectorAll('.tv[data-editable]').forEach(tv => {
         const start = Number(tv.dataset.start), total = Number(tv.dataset.total);
@@ -98,7 +224,7 @@
         // ---------- 拖一段空白 → 新增 ----------
         tv.querySelectorAll('.tv-col').forEach(col => {
             col.addEventListener('pointerdown', e => {
-                if (e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.tv-bar')) return;
+                if (copying || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.tv-bar')) return;
                 e.preventDefault();
                 const y0 = e.clientY;
                 const a0 = minutesAt(col, y0, Math.floor);
@@ -139,70 +265,58 @@
             });
         });
 
-        // ---------- 拖色塊角落 → 改時間 ----------
         tv.querySelectorAll('.tv-bar[data-id]').forEach(bar => {
             const col = bar.closest('.tv-col');
             let suppressClick = false;
             bar.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); suppressClick = false; } });
-            // 按住 Ctrl 拖色塊 → 複製一份給放下去那一直行的人，從放下的時間開始（長度不變；整個班的照樣整個班）
+            const suppress = () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 300); };
+
+            // ---------- 「⋯」 ----------
+            const dots = bar.querySelector('.tv-menu');
+            dots?.addEventListener('pointerdown', e => e.stopPropagation());
+            dots?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (!copying) openMenu(dots, bar); });
+            dots?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(dots, bar); } });
+
+            // ---------- 拖整塊 → 移動時間、轉給別人 ----------
             bar.addEventListener('pointerdown', e => {
-                if (e.button !== 0 || !(e.ctrlKey || e.metaKey) || e.target.closest('.tv-grip')) return;
+                if (copying || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.tv-grip, .tv-menu')) return;
                 e.preventDefault();
-                const whole = bar.dataset.whole === '1';
-                const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
-                const a0 = Math.round((start + top / 100 * total) / STEP) * STEP;
-                const len = Math.round(height / 100 * total / STEP) * STEP;
-                const grab = minutesAt(col, e.clientY, Math.round) - a0;   // 抓在色塊的哪裡
-                const ghost = bar.cloneNode(true);
-                ghost.classList.add('tv-ghost');
-                ghost.removeAttribute('href');
-                ghost.querySelectorAll('.tv-grip').forEach(g => g.remove());
-                ghost.style.left = '2px';
-                ghost.style.width = 'calc(100% - 4px)';
-                let target = null, at = a0, moved = false;
-                const y0 = e.clientY, x0 = e.clientX;
+                const info = barInfo(bar);
+                const grab = info.whole ? 0 : minutesAt(col, e.clientY, Math.round) - info.a;   // 抓在色塊的哪裡
+                const ghost = makeGhost(bar);
+                const x0 = e.clientX, y0 = e.clientY;
+                let target = null, at = info.a, moved = false;
                 bar.setPointerCapture(e.pointerId);
                 const move = ev => {
-                    if (Math.abs(ev.clientY - y0) + Math.abs(ev.clientX - x0) > 4) moved = true;
-                    if (!moved) return;
-                    const c = document.elementsFromPoint(ev.clientX, ev.clientY)
-                        .map(el => el.closest?.('.tv[data-editable] .tv-col')).find(Boolean);
-                    if (!c) { ghost.remove(); target = null; return; }
-                    const t = c.closest('.tv');
-                    const s = Number(t.dataset.start), n = Number(t.dataset.total);
-                    if (whole) { at = null; ghost.style.top = '0%'; ghost.style.height = '100%'; }
-                    else {
-                        at = Math.min(s + n - len, Math.max(s, minutesAt(c, ev.clientY, Math.round) - grab));
-                        ghost.style.top = pct(t, at) + '%';
-                        ghost.style.height = (len / n * 100) + '%';
-                        const r = ghost.querySelector('.tv-range');
-                        if (r) r.textContent = `${fmt(at)}–${fmt(at + len)}`;
-                    }
-                    if (ghost.parentElement !== c) c.append(ghost);
-                    target = c;
+                    if (!moved && Math.abs(ev.clientY - y0) + Math.abs(ev.clientX - x0) <= 4) return;
+                    moved = true;
+                    bar.classList.add('moving');
+                    target = colAt(ev.clientX, ev.clientY);
+                    if (!target) { ghost.remove(); return; }
+                    at = placeGhost(ghost, target, ev.clientY, info, grab);
                 };
-                const up = async () => {
+                const up = () => {
                     bar.removeEventListener('pointermove', move);
                     bar.removeEventListener('pointerup', up);
                     ghost.remove();
-                    if (!moved) return;
-                    suppressClick = true;
-                    setTimeout(() => { suppressClick = false; }, 300);
-                    if (!target) return;
-                    const t = target.closest('.tv');
-                    const body = new URLSearchParams({ __RequestVerificationToken: token(), id: bar.dataset.id, emp: target.dataset.emp });
-                    if (!whole) body.set('start', fmt(at));
-                    const res = await fetch(t.dataset.copy, { method: 'POST', body });
-                    if (!res.ok) alert(await res.text() || '複製失敗');
-                    location.reload();
+                    bar.classList.remove('moving');
+                    if (!moved) return;            // 只點一下：照常到修改頁
+                    suppress();
+                    if (!target) return;           // 放在表格外面：取消
+                    const sameTime = info.whole || at === info.a;
+                    if (target === col && sameTime) return;
+                    const data = { id: bar.dataset.id, from: col.dataset.emp, to: target.dataset.emp };
+                    if (!sameTime) data.start = fmt(at);
+                    post(target.closest('.tv').dataset.move, data);
                 };
                 bar.addEventListener('pointermove', move);
                 bar.addEventListener('pointerup', up);
             });
 
+            // ---------- 拖上緣、下緣 → 改開始、結束時間 ----------
             bar.querySelectorAll('.tv-grip').forEach(grip => {
                 grip.addEventListener('pointerdown', e => {
-                    if (e.button !== 0) return;
+                    if (copying || e.button !== 0) return;
                     e.preventDefault();
                     e.stopPropagation();
                     const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
@@ -220,17 +334,13 @@
                         bar.style.height = (pct(tv, b) - pct(tv, a)) + '%';
                         range.textContent = `${fmt(a)}–${fmt(b)}`;
                     };
-                    const up = async () => {
+                    const up = () => {
                         grip.removeEventListener('pointermove', move);
                         grip.removeEventListener('pointerup', up);
-                        suppressClick = true;
-                        setTimeout(() => { suppressClick = false; }, 300);
+                        suppress();
                         bar.classList.remove('resizing');
                         if (a === orig[0] && b === orig[1]) return;
-                        const body = new URLSearchParams({ __RequestVerificationToken: token(), id: bar.dataset.id, start: fmt(a), end: fmt(b) });
-                        const res = await fetch(tv.dataset.resize, { method: 'POST', body });
-                        if (!res.ok) alert(await res.text() || '儲存失敗');
-                        location.reload();
+                        post(tv.dataset.resize, { id: bar.dataset.id, start: fmt(a), end: fmt(b) });
                     };
                     grip.addEventListener('pointermove', move);
                     grip.addEventListener('pointerup', up);

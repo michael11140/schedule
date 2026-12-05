@@ -107,10 +107,21 @@ a.tv-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
 .tv-bar.outside { border-style: dashed; }
 .tv-bar > span { display: block; }
 .tv-range { font-style: normal; }
-.tv-grip { position: absolute; right: 0; width: 16px; height: 9px; cursor: ns-resize; touch-action: none; opacity: 0; background: rgba(0, 0, 0, .45); }
-.tv-grip.top { top: 0; border-radius: 0 .2rem 0 .3rem; }
-.tv-grip.bottom { bottom: 0; border-radius: .3rem 0 .2rem 0; }
-.tv-bar:hover .tv-grip, .tv-bar.resizing .tv-grip { opacity: 1; }
+.tv-grip { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
+.tv-grip::after { content: ""; position: absolute; right: 0; width: 16px; height: 6px; opacity: 0; background: rgba(0, 0, 0, .45); }
+.tv-grip.top { top: 0; }
+.tv-grip.top::after { top: 0; border-radius: 0 .2rem 0 .3rem; }
+.tv-grip.bottom { bottom: 0; }
+.tv-grip.bottom::after { bottom: 0; border-radius: .3rem 0 .2rem 0; }
+.tv-bar:hover .tv-grip::after, .tv-bar.resizing .tv-grip::after { opacity: 1; }
+a.tv-bar[data-id] { cursor: grab; }
+.tv-bar.moving { opacity: .35; }
+.tv-menu { position: absolute; top: 6px; right: 2px; z-index: 2; padding: 0 .3rem; line-height: 1.1; font-size: .9rem; font-weight: 700; border-radius: .25rem; cursor: pointer; opacity: 0; background: rgba(255, 255, 255, .85); }
+.tv-bar:hover .tv-menu, .tv-menu:focus { opacity: 1; }
+.tv-menu:hover { background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
+.tv-menu-list { z-index: 1080; min-width: 7rem; }
+.tv-tip { position: fixed; top: 4.5rem; left: 50%; transform: translateX(-50%); z-index: 1080; font-size: .9rem; }
+body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .tv-bar.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
 .tv-sel { position: absolute; left: 2px; right: 2px; z-index: 2; pointer-events: none; background: rgba(13, 110, 253, .15); border: 1px dashed #0d6efd; border-radius: .25rem; font-size: .75rem; color: #0d6efd; padding: .1rem .3rem; }
 .tv-ghost { z-index: 4; opacity: .75; pointer-events: none; outline: 2px dashed #0d6efd; outline-offset: -1px; }

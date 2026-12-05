@@ -212,7 +212,41 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     }
 
     /// <summary>
-    /// 複製一筆工作給某個人（在分配表上按住 Ctrl 拖色塊到別人的直行）：同一天、同樣的工作項目、產線、機台、說明，
+    /// 在分配表上把整塊工作拖到別的時間或別人的直行：
+    /// 有 start 時開始時間改成 start、長度不變（派給好幾個人時所有人一起改）；
+    /// to 和 from 不同時，把這筆工作從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Move(int id, string from, string to, TimeOnly? start)
+    {
+        var t = await db.Tasks.Include(x => x.Assignees).FirstOrDefaultAsync(x => x.Id == id);
+        if (t is null) return NotFound();
+        if (start is { } s0 && (s0.Minute % 5 != 0 || s0.Second != 0))
+            return BadRequest("時間以 5 分鐘為單位。");
+        if (to != from)
+        {
+            if (t.Assignees.All(a => a.EmpNo != from)) return BadRequest("這筆工作原本沒有派給這個人。");
+            if ((await WorkingAttendances(db, t.WorkDate)).All(a => a.EmpNo != to))
+                return BadRequest("這個人這天沒有上班，不能派工作。");
+            t.Assignees.RemoveAll(a => a.EmpNo == from);
+            if (t.Assignees.All(a => a.EmpNo != to)) t.Assignees.Add(new TaskAssignee { EmpNo = to });
+        }
+        if (start is { } s && t.StartTime is { } a0 && t.EndTime is { } b0)
+        {
+            t.EndTime = s.AddMinutes(Length(a0, b0));
+            t.StartTime = s;
+        }
+        t.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        await Report(t.WorkDate, t.Id, to != from ? "已轉派" : "已移動");
+        return Ok();
+    }
+
+    /// <summary>開始到結束幾分鐘（跨午夜也算對）。</summary>
+    private static double Length(TimeOnly a, TimeOnly b) => (b.ToTimeSpan() - a.ToTimeSpan() + TimeSpan.FromDays(1)).TotalMinutes % 1440;
+
+    /// <summary>
+    /// 複製一筆工作給某個人（在分配表上從色塊右上角「⋯ → 複製」，再點一格）：同一天、同樣的工作項目、產線、機台、說明，
     /// 只派給 emp 一個人。有帶 start 時從 start 開始、長度不變；整個班的工作複製後也是整個班。
     /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
@@ -233,9 +267,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         };
         if (start is { } s && t.StartTime is { } a && t.EndTime is { } b)
         {
-            var len = (b.ToTimeSpan() - a.ToTimeSpan() + TimeSpan.FromDays(1)).TotalMinutes % 1440;
             copy.StartTime = s;
-            copy.EndTime = s.AddMinutes(len);
+            copy.EndTime = s.AddMinutes(Length(a, b));
         }
         copy.Assignees.Add(new TaskAssignee { EmpNo = emp });
         db.Tasks.Add(copy);
