@@ -88,7 +88,7 @@ else if (Model.Groups.Count == 0)
 else
 {
     <div class="sched-wrap">
-        <table class="sched">
+        <table class="sched" data-tasks="@(User.Identity?.IsAuthenticated == true ? Url.Action("Index", "Tasks") : "")">
             <thead>
                 <tr>
                     <th class="name">人員</th>
@@ -122,7 +122,7 @@ else
                             {
                                 var cell = Cell(a);
                                 decimal? ot = Model.OtHours.TryGetValue((r.Employee.EmpNo, d), out var h) ? h : null;
-                                <td class="cell @(d == Model.Today ? "today" : "") @(Model.Tasks.ContainsKey((r.Employee.EmpNo, d)) ? "has-task" : "")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
+                                <td class="cell @(d == Model.Today ? "today" : "") @(Model.Tasks.ContainsKey((r.Employee.EmpNo, d)) ? "has-task" : "")" data-date="@d.ToString("yyyy-MM-dd")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
                             }
                             else
                             {

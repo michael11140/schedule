@@ -532,6 +532,7 @@
   - 有登記加班的格子，字下面多一行紅字 `+時數`（例如 `+2`）。
   - **請假**：格子從左到右代表那天的班（到班～離班），請假的時段塗上假別顏色，例如日班請上半天，左半邊變特休的橘色，字下面多一行咖啡色 `-時數`（扣掉休息後的時數）。整天請假整格塗滿假別顏色，字改成假別的格子顯示字（特、病…），不寫時數。上色用 [LeaveCalculator](#s-leave) 的 `Bands`、`Background` 算出 CSS 漸層。
   - 滑鼠移到格子上馬上顯示說明框：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數、是否手動改過，以及**當天的工作分配**（依時間一筆一行：時間、工作項目・機台、說明）。有分配工作的格子右上角有一個藍點。說明框由 [site.js](#w-js) 畫（把 `title` 搬到 `data-tip`，`aria-label` 保留給螢幕閱讀器）。
+  - 登入時點兩下有班的格子，跳到那天的[工作分配](#c-tasks)頁（表格的 `data-tasks` 放工作分配頁網址，沒登入是空的；格子的 `data-date` 是日期）；說明框最後多一行「點兩下看這天的工作分配」。
   - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
   - 左邊姓名欄和上方日期列捲動時固定不動。
 
@@ -1074,7 +1075,7 @@ EF Core 和資料庫之間的橋樑。
 | 月班表加班 `.sched td.cell .ot`、`.legend .ot-legend` | 格子下方紅字 `+時數`、圖例的說明 |
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
 | 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing`、`.tv-bar.moving`、`.tv-ghost`、`.tv-menu`、`.tv-menu-list`、`.tv-tip`、`body.tv-copying` | 色塊上下緣的拖曳區（右上、右下角的小把手滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊、移動中原本那塊變淡、移動或複製時跟著滑鼠的半透明色塊、右上角「⋯」和它的選單、複製時上方的提示、複製時游標 |
-| 月班表 `.has-task`、`.sched-tip` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框 |
+| 月班表 `.has-task`、`.sched-tip`、`.to-tasks` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框、登入時可以點兩下到工作分配的格子（手指游標） |
 | 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 今日備註 `.today-note` | 每日備註（保留換行） |
@@ -1087,7 +1088,7 @@ EF Core 和資料庫之間的橋樑。
 
 工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
 
-月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。
+月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。登入時（`.sched` 的 `data-tasks` 有值）有班的格子加上 `.to-tasks`，點兩下到 `{data-tasks}?date={data-date}`。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
 

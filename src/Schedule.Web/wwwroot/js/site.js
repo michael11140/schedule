@@ -371,9 +371,11 @@
 
 // 月班表（.sched）的格子：滑鼠移過去馬上顯示說明框（班別、請假、加班、當天的工作分配各時段），
 // 取代瀏覽器內建的 title 提示（要等一秒、不能換行排版）。title 的內容搬到 data-tip，並留在 aria-label 給螢幕閱讀器。
+// 登入時（表格有 data-tasks）點兩下有班的格子，跳到那天的工作分配頁。
 (() => {
     const cells = document.querySelectorAll('.sched td.cell[title]');
     if (!cells.length) return;
+    const tasksUrl = document.querySelector('.sched')?.dataset.tasks || '';
     const tip = Object.assign(document.createElement('div'), { className: 'sched-tip' });
     tip.hidden = true;
     document.body.append(tip);
@@ -386,6 +388,8 @@
             tip.replaceChildren(Object.assign(document.createElement('div'), { className: 'fw-semibold', textContent: head }));
             for (const line of rest)
                 tip.append(Object.assign(document.createElement('div'), { textContent: line, className: line.endsWith('：') ? 'mt-1 text-muted' : '' }));
+            if (tasksUrl && td.dataset.date)
+                tip.append(Object.assign(document.createElement('div'), { className: 'mt-1 text-primary small', textContent: '點兩下看這天的工作分配' }));
             tip.hidden = false;
             const r = td.getBoundingClientRect();
             const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -396,6 +400,10 @@
             tip.style.top = `${y}px`;
         });
         td.addEventListener('mouseleave', () => { tip.hidden = true; });
+        if (tasksUrl && td.dataset.date) {
+            td.classList.add('to-tasks');
+            td.addEventListener('dblclick', () => { location.href = `${tasksUrl}?date=${td.dataset.date}`; });
+        }
     });
     addEventListener('scroll', () => { tip.hidden = true; }, true);
 })();
