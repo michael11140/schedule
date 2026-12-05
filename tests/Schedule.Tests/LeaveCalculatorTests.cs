@@ -71,6 +71,30 @@ public class LeaveCalculatorTests
     }
 
     [Fact]
+    public void Split_RangeAcrossDaysFollowsEachShift()
+    {
+        var d = (int day) => new DateOnly(2026, 1, day);
+        // 1/5 13:00 ～ 1/7 12:00，三天都上日班：1/5 下午、1/6 整天、1/7 上午
+        var pieces = LeaveCalculator.Split(new DateTime(2026, 1, 5, 13, 0, 0), new DateTime(2026, 1, 7, 12, 0, 0),
+            [(d(5), Day), (d(6), Day), (d(7), Day)]);
+        Assert.Equal([(d(5), T(13), T(17)), (d(6), T(8), T(17)), (d(7), T(8), T(12))], pieces);
+
+        // 休息日不在 workDays 裡，就不產生
+        Assert.Equal(2, LeaveCalculator.Split(new DateTime(2026, 1, 5, 8, 0, 0), new DateTime(2026, 1, 7, 17, 0, 0),
+            [(d(5), Day), (d(7), Day)]).Count);
+    }
+
+    [Fact]
+    public void Split_NightShiftBelongsToStartDay()
+    {
+        var d = (int day) => new DateOnly(2026, 1, day);
+        // 1/6 01:00 ～ 05:00 是 1/5 夜班的後半段
+        var pieces = LeaveCalculator.Split(new DateTime(2026, 1, 6, 1, 0, 0), new DateTime(2026, 1, 6, 5, 0, 0),
+            [(d(5), Night), (d(6), Night)]);
+        Assert.Equal([(d(5), T(1), T(5))], pieces);
+    }
+
+    [Fact]
     public void DayHours_SubtractsLeave()
     {
         var shifts = new Dictionary<string, ShiftType> { ["DAY"] = Day };

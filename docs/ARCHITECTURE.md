@@ -33,7 +33,7 @@
 | [TodayController.cs](#c-today) | `/`、`/Today` | 今日（首頁）：某天誰上班 |
 | [ScheduleController.cs](#c-schedule) | `/Schedule` | 月班表 |
 | [OvertimeController.cs](#c-overtime) | `/Overtime` | 加班：登記、清單、本月累計、上限提醒 |
-| [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記（整天或幾個小時）、清單、本月請假時數 |
+| [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記一段時間（依每天的班切開）、清單、本月請假時數 |
 | [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員 |
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
 | [PlannedControllers.cs](#c-planned) | `/Tasks`、`/Stats` | 工作分配、統計（開發中） |
@@ -235,7 +235,7 @@
 |---|---|---|---|
 | `Index(int? year, int? month, string? emp)` | `/Leave?year=2026&month=12&emp=E001` | 上方登記表單（日期預設今天）；下方這個月的請假清單（可篩選人員）和每人每種假別的時數 | [Leave/Index.cshtml](#v-leave-index) |
 | `DayInfo(DateOnly date)` | `/Leave/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員在這天的班別（名稱、顏色）、能不能請假（上班日才能）、到班與離班時間、休息時間、這天已請的假。表單用來列人員、算時數、給「上半天／下半天／整個班」按鈕 | JSON |
-| `Create(LeaveInput)` POST | `/Leave/Create` | 一次登記多人。**整天**：可以選一段日期（最多 62 天），每個上班日請整個班（到班～離班），休息日和沒有班表的日子自動跳過。**只請幾個小時**：只能選一天，時間 15 分鐘為單位、要在班別的到班～離班之內。都會檢查：要選假別、不能和同一天已有的請假重疊；只選一天時，那天不是上班日或沒有班表會直接告訴使用者 | 回清單；有錯就重新顯示表單 |
+| `Create(LeaveInput)` POST | `/Leave/Create` | 一次登記多人。輸入是一段連續的時間「開始日期＋時間 ～ 結束日期＋時間」（15 分鐘為單位，最多 62 天）。每個人用 [LeaveCalculator.Split](#s-leave) 和他每個上班日的班取交集，切成每天一筆；休息日、整天已請假的日子、班以外的時間不算。從開始日期的前一天找起，因為前一天的夜班可能跨進來。檢查：要選假別、結束晚於開始、這段時間要碰到至少一個班、不能和同一天已有的請假重疊 | 回清單；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Leave/Edit/{id}` | 改假別、時間、備註（日期、人員不能改）。同樣檢查範圍和重疊 | [Leave/Edit.cshtml](#v-leave-edit) |
 | `Delete(int id)` POST | `/Leave/Delete/{id}` | 刪除一筆 | 回清單 |
 
@@ -504,9 +504,9 @@
 - **登記請假**（表單），分四步：
   1. 誰要請假：和加班頁一樣，JavaScript 呼叫 `DayInfo` 列出所有在職人員，可複選、可搜尋；右邊色塊是所選（第一天）日期的班別。
   2. 假別：每種假別一個彩色按鈕，選中的加粗框。
-  3. 哪幾天：選「整天」時有「從～到」兩個日期；選「只請幾個小時」時只有一個日期，加上開始、結束（[_QuarterTime](#v-quartertime)）。勾選的人班別相同時，會自動帶入到班～離班，並出現「上半天（到班～第一段休息開始）」「下半天（第一段休息結束～離班）」「整個班」按鈕，旁邊即時顯示扣掉休息後的時數。
+  3. 什麼時候：開始日期、開始時間、結束日期、結束時間（[_QuarterTime](#v-quartertime)）。第一次勾人時自動帶入他那天的整個班；勾選的人班別相同時，有「上半天（到班～第一段休息開始）」「下半天（第一段休息結束～離班）」「整個班」按鈕，夜班落在隔天的時間會自動把日期調成隔天。旁邊即時顯示扣掉休息後的時數；超過一個班時改成提示「登記時依每天的班切開計算」。改開始日期時，結束日期跟著移動同樣天數。
   4. 備註（選填）。
-  - 黃色提醒：這天沒有班表、這天不是上班日（不用請假）、這天已經有請假。
+  - 黃色提醒：開始那天沒有班表、不是上班日、已經有請假；結束早於開始。
 - **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、假別（色塊）、時間（整天會註明）與班別、時數、備註、編輯、刪除。
 - **本月請假時數**：每人一列，每種假別一欄，最後是合計。
 
@@ -761,7 +761,7 @@ EF Core 和資料庫之間的橋樑。
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
 | `OvertimePageModel` | 同上 | 加班頁 | 月份、人員篩選、表單內容、清單、累計、篩選用人員清單 |
 | `QuarterTimeModel` | 同上 | [_QuarterTime](#v-quartertime) | 欄位名稱、id、目前的值 |
-| `LeaveInput` | [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs) | 登記、編輯請假 | 人員（多選）、假別、從、到、整天或幾個小時、開始、結束、備註 |
+| `LeaveInput` | [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs) | 登記、編輯請假 | 人員（多選）、假別、開始日期、開始時間、結束日期、結束時間、備註 |
 | `LeaveRow` | 同上 | 請假清單 | 一筆請假、姓名、假別、班別名稱、時數、是否整天 |
 | `LeaveTotalRow` | 同上 | 本月請假時數 | 工號、姓名、每種假別的時數；`Total` 合計 |
 | `LeavePageModel` | 同上 | 請假頁 | 月份、人員篩選、表單內容、使用中假別、清單、時數、篩選用人員清單 |
@@ -859,6 +859,7 @@ EF Core 和資料庫之間的橋樑。
 | `Within(shift, start, end)` | 請假是否完全落在到班～離班之內 |
 | `Hours(shift, start, end)` | 請假時數：扣掉和休息 1、休息 2 重疊的部分。例如日班 08:00–17:00、12–13 休息，請 08:00–12:00 是 4 小時，請整個班是 8 小時 |
 | `IsFullDay(shift, leaves)` | 當天請假時數 ≥ 班別上班時數，就算整天 |
+| `Split(from, to, workDays)` | 把一段連續的請假時間依每個上班日的班切開：每天取請假時間和到班～離班重疊的部分。例如 12/5 13:00～12/7 12:00 → 12/5 13:00–17:00、12/6 整個班、12/7 08:00–12:00 |
 | `Bands(shift, leaves, types)` | 每段請假在格子裡從左邊幾 % 到幾 %、用哪個假別顏色 |
 | `Background(baseColor, bands)` | 組成 CSS `linear-gradient`：底色是班別顏色，請假的部分換成假別顏色；沒有請假就只回傳底色 |
 | `Short(leaveType)` | 整天請假時格子裡的字：格子顯示字，沒填就用名稱第一個字 |
@@ -939,4 +940,6 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `LeaveCalculatorTests.Within_ChecksShiftSpan` | 請假超出到班～離班會被擋 |
 | `LeaveCalculatorTests.IsFullDay_WhenLeavesCoverWorkHours` | 上半天＋下半天＝整天 |
 | `LeaveCalculatorTests.Background_PaintsLeavePortion` | 格子塗色的位置與 CSS 漸層 |
+| `LeaveCalculatorTests.Split_RangeAcrossDaysFollowsEachShift` | 跨三天的請假切成下午、整天、上午；休息日不產生 |
+| `LeaveCalculatorTests.Split_NightShiftBelongsToStartDay` | 凌晨的請假算在前一天的夜班 |
 | `LeaveCalculatorTests.DayHours_SubtractsLeave` | 當天工時扣掉請假 |

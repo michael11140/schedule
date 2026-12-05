@@ -91,6 +91,28 @@ public static class LeaveCalculator
         return $"linear-gradient(to right, {string.Join(", ", stops)})";
     }
 
+    /// <summary>
+    /// 把一段連續的請假時間（例如 12/5 13:00 ～ 12/7 12:00）依每個上班日的班切開：
+    /// 每天取「請假時間」和「那天班別的到班～離班」重疊的部分。沒有重疊的日子不產生。
+    /// workDays 是可以請假的日子（上班日）和當天的班別；跨夜班從前一天開始算，所以呼叫端要多給前一天。
+    /// </summary>
+    public static List<(DateOnly Date, TimeOnly Start, TimeOnly End)> Split(
+        DateTime from, DateTime to, IEnumerable<(DateOnly Date, ShiftType Shift)> workDays)
+    {
+        var result = new List<(DateOnly, TimeOnly, TimeOnly)>();
+        foreach (var (date, shift) in workDays.OrderBy(w => w.Date))
+        {
+            var (ss, se) = ShiftSpan(shift);
+            var dayStart = date.ToDateTime(TimeOnly.MinValue);
+            var shiftFrom = dayStart.AddMinutes(ss);
+            var shiftTo = dayStart.AddMinutes(se);
+            var a = from > shiftFrom ? from : shiftFrom;
+            var b = to < shiftTo ? to : shiftTo;
+            if (b > a) result.Add((date, TimeOnly.FromDateTime(a), TimeOnly.FromDateTime(b)));
+        }
+        return result;
+    }
+
     /// <summary>整天請假時格子顯示的字。</summary>
     public static string Short(LeaveType t) =>
         string.IsNullOrWhiteSpace(t.ShortName) ? (t.Name.Length > 0 ? t.Name[..1] : "假") : t.ShortName;
