@@ -580,7 +580,7 @@
 
 // 月班表（.sched）的格子：滑鼠移過去馬上顯示說明框（班別、請假、加班、當天的工作分配各時段），
 // 取代瀏覽器內建的 title 提示（要等一秒、不能換行排版）。title 的內容搬到 data-tip，並留在 aria-label 給螢幕閱讀器。
-// 登入時（表格有 data-tasks）點兩下有班的格子，跳到那天的工作分配頁。
+// 表格有 data-tasks 時（不用登入）點兩下有班的格子，跳到那天的工作分配頁。
 (() => {
     const cells = document.querySelectorAll('.sched td.cell[title]');
     if (!cells.length) return;

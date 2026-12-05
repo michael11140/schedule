@@ -88,7 +88,8 @@ else if (Model.Groups.Count == 0)
 else
 {
     <div class="sched-wrap">
-        <table class="sched" data-tasks="@(User.Identity?.IsAuthenticated == true ? Url.Action("Index", "Today") : "")">
+        @* 點兩下格子跳到那天的工作分配（工作分配不用登入就看得到，所以大家都能點） *@
+        <table class="sched" data-tasks="@Url.Action("Index", "Today")">
             <thead>
                 <tr>
                     <th class="name">人員</th>
