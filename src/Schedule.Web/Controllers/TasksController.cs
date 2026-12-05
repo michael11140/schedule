@@ -47,9 +47,12 @@ public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, b
 /// <summary>分配表上的底色區塊（休息時間、請假）。</summary>
 public record TimeMark(double Top, double Height, string Color, string Title);
 /// <summary>一個人一直行。</summary>
-public record TaskPersonColumn(string EmpNo, string Name, string Crew, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
-/// <summary>同一個班別時段一張表：上班的人（不分班組）並排，每人一直行、每小時一橫列。</summary>
-public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TaskPersonColumn> People)
+public record TaskPersonColumn(string EmpNo, string Name, string Crew, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves, List<TimeMark> Overtimes);
+/// <summary>
+/// 同一個班別時段一張表：上班的人（不分班組）並排，每人一直行、每小時一橫列。
+/// 有人加班時表會往前、往後延長；Off 是延長出來、不在班內的時段（灰底），加班的人在自己那直行用 Overtimes 標出來。
+/// </summary>
+public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TimeMark> Off, List<TaskPersonColumn> People)
 {
     public int Unassigned => People.Count(r => r.Bars.Count == 0);
 }
@@ -291,7 +294,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var working = await db.AttendanceTypes.Where(t => t.IsWorking).Select(t => t.Code).ToListAsync();
         return await db.Attendances
             .Where(a => a.WorkDate == day && a.ShiftCode != null && working.Contains(a.AttendanceCode))
-            .Include(a => a.Employee).Include(a => a.Leaves)
+            .Include(a => a.Employee).Include(a => a.Leaves).Include(a => a.Overtimes)
+            .AsSplitQuery()
             .OrderBy(a => a.EmpNo)
             .ToListAsync();
     }
@@ -325,8 +329,21 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g =>
             {
                 var shift = shifts[g.Key];
+                var shiftSpan = TaskTimeline.Span(shift, null, null);
+                // 加班的時段：表的時間範圍延長到涵蓋所有人的加班
+                var ots = g.ToDictionary(a => a.EmpNo, a => a.Overtimes.OrderBy(o => o.StartTime)
+                    .Select(o => (Ot: o, Span: TaskTimeline.Span(shift, o.StartTime, o.EndTime))).ToList());
+                var window = TaskTimeline.Window(shift, ots.Values.SelectMany(l => l.Select(x => x.Span)));
+                TimeMark Mark(TimeSpanOnShift span, string color, string title)
+                {
+                    var (top, height) = TaskTimeline.Percent(window, span);
+                    return new TimeMark(top, height, color, title);
+                }
+
                 var people = g.OrderBy(a => a.CrewCode).ThenBy(a => a.EmpNo).Select(a =>
                 {
+                    var myOts = ots[a.EmpNo];
+                    List<TimeSpanOnShift> allowed = [shiftSpan, .. myOts.Select(x => x.Span)];
                     var mine = tasks.Where(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo)).ToList();
                     var spans = mine.Select(t => (t.Id, Span: TaskTimeline.Span(shift, t.StartTime, t.EndTime))).ToList();
                     var (lane, lanes) = TaskTimeline.Lanes(spans);
@@ -334,24 +351,40 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                     var bars = mine.Select(t =>
                     {
                         shown.Add(t.Id);
-                        var (top, height) = TaskTimeline.Percent(shift, spans.First(s => s.Id == t.Id).Span);
+                        var span = spans.First(s => s.Id == t.Id).Span;
+                        var (top, height) = TaskTimeline.Percent(window, span);
                         var others = t.Assignees.Where(x => x.EmpNo != a.EmpNo).Select(x => x.Employee?.Name ?? x.EmpNo).ToList();
-                        var outside = !TaskTimeline.Within(shift, t.StartTime, t.EndTime);
+                        var outside = !TaskTimeline.Covered(span, allowed);
                         var title = $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)}　{Label(t)}"
                             + (string.IsNullOrEmpty(t.Description) ? "" : $"\n{t.Description}")
                             + (others.Count > 0 ? $"\n一起：{string.Join("、", others)}" : "")
                             + (clash.Contains(t.Id) ? "\n⚠ 和這個人的其他工作時間重疊" : "")
-                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}" : "");
+                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{(myOts.Count > 0 ? "和加班時間" : "")}" : "");
                         return new TaskBar(t.Id, top, height, lane[t.Id], clash.Contains(t.Id), outside,
                             t.Item?.Category?.Color ?? "#CCCCCC", TaskTimeline.TimeText(t.StartTime, t.EndTime), Label(t), t.Description, title);
                     }).ToList();
-                    var leaves = LeaveCalculator.Bands(shift, a.Leaves, leaveTypes)
-                        .Select(b => new TimeMark(b.From * Scale(shift), (b.To - b.From) * Scale(shift), b.Color, "請假"))
-                        .ToList();
-                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves);
+                    var leaves = a.Leaves
+                        .Select(l => Mark(TaskTimeline.Span(shift, l.StartTime, l.EndTime),
+                            leaveTypes.GetValueOrDefault(l.LeaveCode)?.Color ?? "#F4B084",
+                            $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? "請假"} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"))
+                        .Where(m => m.Height > 0).ToList();
+                    var otMarks = myOts.Select(x => Mark(x.Span, "", $"加班 {x.Ot.StartTime:HH\\:mm}–{x.Ot.EndTime:HH\\:mm}")).ToList();
+                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves, otMarks);
                 }).ToList();
-                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
-                    TaskTimeline.Hours(shift), BreakMarks(shift), people);
+
+                // 延長出來、不在班內的時段
+                var off = new List<TimeMark>();
+                if (window.Start < shiftSpan.Start) off.Add(Mark(new(window.Start, shiftSpan.Start), "", "不在班內"));
+                if (window.End > shiftSpan.End) off.Add(Mark(new(shiftSpan.End, window.Start + TaskTimeline.HourCount(window) * 60), "", "不在班內"));
+                // 標題註明加班把表延長到哪裡，例如「（加班到 20:30）」
+                var allOt = ots.Values.SelectMany(l => l.Select(x => x.Span)).ToList();
+                var notes = new List<string>();
+                if (allOt.Count > 0 && allOt.Min(x => x.Start) < shiftSpan.Start) notes.Add($"加班從 {TaskTimeline.At(allOt.Min(x => x.Start)):HH\\:mm}");
+                if (allOt.Count > 0 && allOt.Max(x => x.End) > shiftSpan.End) notes.Add($"加班到 {TaskTimeline.At(allOt.Max(x => x.End)):HH\\:mm}");
+                var otText = notes.Count > 0 ? $"（{string.Join("、", notes)}）" : "";
+                var breaks = BreakMarks(shift).Select(b => Mark(b.Span, "", b.Title)).ToList();
+                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}",
+                    TaskTimeline.Hours(window), breaks, off, people);
             })
             .ToList();
 
@@ -368,22 +401,13 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         return string.Join("・", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 
-    /// <summary>LeaveCalculator.Bands 是以「到班～離班」為 100%，分配表是以整數小時的列為 100%，換算比例。</summary>
-    private static double Scale(ShiftType s)
+    /// <summary>班別的休息時段（在班的時間軸上）。</summary>
+    private static List<(TimeSpanOnShift Span, string Title)> BreakMarks(ShiftType s)
     {
-        var (a, b) = LeaveCalculator.ShiftSpan(s);
-        return (b - a) / (TaskTimeline.HourCount(s) * 60.0);
-    }
-
-    private static List<TimeMark> BreakMarks(ShiftType s)
-    {
-        var list = new List<TimeMark>();
+        var list = new List<(TimeSpanOnShift, string)>();
         foreach (var (bs, be) in new[] { (s.Break1Start, s.Break1End), (s.Break2Start, s.Break2End) })
             if (bs is { } a && be is { } b)
-            {
-                var (top, height) = TaskTimeline.Percent(s, TaskTimeline.Span(s, a, b));
-                list.Add(new TimeMark(top, height, "", $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
-            }
+                list.Add((TaskTimeline.Span(s, a, b), $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
         return list;
     }
 
@@ -455,15 +479,19 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var tasks = await TasksOf(db, day);
         var task = tasks.First(t => t.Id == id);
-        var att = await db.Attendances.Where(a => a.WorkDate == day).ToDictionaryAsync(a => a.EmpNo);
+        var att = await db.Attendances.Where(a => a.WorkDate == day).Include(a => a.Overtimes).ToDictionaryAsync(a => a.EmpNo);
         var warn = new List<string>();
         foreach (var x in task.Assignees)
         {
             var name = x.Employee?.Name ?? x.EmpNo;
             if (!att.TryGetValue(x.EmpNo, out var a) || a.ShiftCode is not { } sc || !shifts.TryGetValue(sc, out var shift)) continue;
-            if (!TaskTimeline.Within(shift, task.StartTime, task.EndTime))
-                warn.Add($"{name} 的班是 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}，這筆工作超出了班的時間");
             var me = TaskTimeline.Span(shift, task.StartTime, task.EndTime);
+            // 班的時間加上這天的加班時間都算在內
+            List<TimeSpanOnShift> allowed = [TaskTimeline.Span(shift, null, null), .. a.Overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime))];
+            if (!TaskTimeline.Covered(me, allowed))
+                warn.Add($"{name} 的班是 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}"
+                    + (a.Overtimes.Count > 0 ? $"（加班 {string.Join("、", a.Overtimes.OrderBy(o => o.StartTime).Select(o => $"{o.StartTime:HH\\:mm}–{o.EndTime:HH\\:mm}"))}）" : "")
+                    + "，這筆工作超出了上班時間");
             var clash = tasks.Where(t => t.Id != id && t.Assignees.Any(y => y.EmpNo == x.EmpNo)
                     && TaskTimeline.Span(shift, t.StartTime, t.EndTime).Overlaps(me))
                 .Select(t => $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {Label(t)}").ToList();

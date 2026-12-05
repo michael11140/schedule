@@ -94,4 +94,42 @@ public class TaskTimelineTests
         Assert.True(TaskTimeline.Within(Night, T(23), T(2)));
         Assert.False(TaskTimeline.Within(Day, T(17), T(18)));
     }
+
+    [Fact]
+    public void Window_ExtendsForOvertimeAfterShift()
+    {
+        var ot = TaskTimeline.Span(Day, T(17, 30), T(20));
+        var w = TaskTimeline.Window(Day, [ot]);
+        Assert.Equal(12, TaskTimeline.HourCount(w));             // 08:00～20:00
+        Assert.Equal(T(19), TaskTimeline.Hours(w)[^1]);
+    }
+
+    [Fact]
+    public void Window_ExtendsBeforeShift_AlignedToAttendStart()
+    {
+        // 到班前 06:30 開始加班：往前補兩列，列的時間仍對齊整點（06:00、07:00、08:00…）
+        var ot = TaskTimeline.Span(Day, T(6, 30), T(8));
+        Assert.Equal(new TimeSpanOnShift(6 * 60 + 30, 8 * 60), ot);
+        var w = TaskTimeline.Window(Day, [ot]);
+        Assert.Equal(T(6), TaskTimeline.Hours(w)[0]);
+        Assert.Equal(12, TaskTimeline.HourCount(w));
+    }
+
+    [Fact]
+    public void Window_NightShiftOvertimeAfterMidnight()
+    {
+        var ot = TaskTimeline.Span(Night, T(5), T(7));
+        Assert.Equal(new TimeSpanOnShift(29 * 60, 31 * 60), ot);
+        var w = TaskTimeline.Window(Night, [ot]);
+        Assert.Equal(T(6), TaskTimeline.Hours(w)[^1]);
+    }
+
+    [Fact]
+    public void Covered_CountsOvertimeJoinedToShift()
+    {
+        List<TimeSpanOnShift> allowed = [TaskTimeline.Span(Day, null, null), TaskTimeline.Span(Day, T(17, 30), T(20))];
+        Assert.True(TaskTimeline.Covered(TaskTimeline.Span(Day, T(17), T(19)), allowed));
+        Assert.False(TaskTimeline.Covered(TaskTimeline.Span(Day, T(19), T(21)), allowed));
+        Assert.False(TaskTimeline.Covered(TaskTimeline.Span(Day, T(17), T(19)), [TaskTimeline.Span(Day, null, null)]));
+    }
 }

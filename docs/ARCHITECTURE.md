@@ -267,7 +267,7 @@
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 舊網址：工作分配已合併到首頁，轉到 `/?date=2026-12-05`。`[AllowAnonymous]`（沒登入也直接轉）。 | 轉到[工作分配首頁](#c-today) |
 | `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
-| `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間 | 回時間軸；有錯就重新顯示表單 |
+| `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間（加班時間算在班內） | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Resize(int id, TimeOnly start, TimeOnly end)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：直接改開始、結束時間（5 分鐘為單位、開始≠結束，不對回 400）。派給好幾個人的工作所有人一起改。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
 | `Move(int id, string from, string to, TimeOnly? start)` POST | `/Tasks/Move` | 在分配表上按住色塊拖到任意一格時由 JavaScript 呼叫：有 `start` 時開始時間改成 start、長度不變（派給好幾個人時所有人一起改）；`to` 和 `from` 不同時把這筆從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。to 這天沒上班、from 原本沒派、時間不是 5 分鐘為單位回 400。存檔後用 `Report` 放提醒（「已移動」或「已轉派」） | 200（畫面自己重新載入） |
@@ -277,7 +277,7 @@
 
 - **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，5 分鐘為單位，開始≠結束。
 - **提醒（照樣存）**：`Report` 存檔後檢查每個被派的人：時間超出他的班、和他同時段的其他工作重疊，放進 `TempData["Warning"]`（黃色訊息）。
-- `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
+- `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）；組裡有人這天登記了加班（`Attendance.Overtimes`），時間範圍用 [TaskTimeline.Window](#s-tasktimeline) 往前、往後延長，延長出來的部分是 `Off`（灰底），加班的人那段是 `Overtimes`（淡綠），標題加註「加班從／到 HH:mm」。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班（[Covered](#s-tasktimeline)：班加上這個人的加班時段都算在內）；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
@@ -515,7 +515,7 @@
 - **每日備註**：登入時是文字框＋「儲存備註」（顯示最後修改時間，送到 `Tasks/SaveNote`）；沒登入時有寫才顯示（保留換行）。
 - **上班的人**：當天的工作分配表（[_TaskBoard](#v-taskboard)）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時可以點、拖曳（`Editable` = 有登入）；沒登入只能看。
 - **沒有顯示在上面的工作**（登入才顯示）：派的人這天已經沒上班的工作，點了可以修改或刪除。
-- **說明和圖例**：登入時是操作說明，沒登入是簡短說明；都有休息、請假、重疊、超出班的圖例。
+- **說明和圖例**：登入時是操作說明，沒登入是簡短說明；都有休息、請假、加班、不在班內、重疊、超出班的圖例。
 - **沒有上班**：輪休、國定假日、請假各一個區塊，列出姓名和所屬班組。
 - 登入時如果這天還沒分配工作，頁尾有連到工作分配的提示。
 
@@ -893,10 +893,10 @@ EF Core 和資料庫之間的橋樑。
 | `LeavePageModel` | 同上 | 請假頁 | 月份、人員篩選、表單內容、使用中假別、清單、時數、篩選用人員清單 |
 | `TaskInput` | [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs) | 新增、修改工作 | 日期、整個班、開始、結束、產線、機台、工作項目、說明、人員（多選） |
 | `TaskBar` | 同上 | 分配表 | 一塊工作：id、上緣與高度（%）、車道、是否重疊、是否超出班、顏色、時間文字、字、說明、滑過說明 |
-| `TimeMark` | 同上 | 分配表 | 休息或請假的底色區塊：上緣與高度（%）、顏色、說明 |
-| `TaskPersonColumn` | 同上 | 分配表 | 一個人一直行：工號、姓名、班組、工作色塊、車道數、請假區塊 |
+| `TimeMark` | 同上 | 分配表 | 休息、請假、加班、不在班內的底色區塊：上緣與高度（%）、顏色、說明 |
+| `TaskPersonColumn` | 同上 | 分配表 | 一個人一直行：工號、姓名、班組、工作色塊、車道數、請假區塊、加班區塊 |
 | `TaskBoardModel` | 同上 | [_TaskBoard](#v-taskboard) | 日期、分組、能不能點 |
-| `TaskShiftGroup` | 同上 | 分配表 | 一個班別時段一張表：標題、時段、每格開始時間、休息區塊、人員行；`Unassigned` 沒工作的人數 |
+| `TaskShiftGroup` | 同上 | 分配表 | 一個班別時段一張表：標題、時段、每格開始時間、休息區塊、延長出來不在班內的區塊（`Off`）、人員行；`Unassigned` 沒工作的人數 |
 | `TaskPerson`、`TaskPeopleGroup` | 同上 | 工作表單 | 可勾選的人（工號、姓名、是否上班、當天請假與已有工作）和分組 |
 | `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、從哪筆複製（`CopyFrom`）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
 | `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
@@ -1014,10 +1014,13 @@ EF Core 和資料庫之間的橋樑。
 
 | 方法 | 做什麼 |
 |---|---|
-| `HourCount(shift)` | 要畫幾列：到班到離班的小時數，不滿一小時也算一列 |
-| `Hours(shift)` | 每一列的開始時間，從到班時間起每小時一列（夜班會跨過 00:00） |
-| `Span(shift, start, end)` | 工作在時間軸上的位置；開始、結束空白 = 整個班 |
-| `Percent(shift, span)` | 換成畫面上的上緣、高度百分比（以所有列的總分鐘為 100%），超出的部分切掉 |
+| `Window(shift, extra)` | 一張表的時間範圍：到班～離班，有加班時往前、往後延長（往前以整小時對齊到班時間，列的時間不變） |
+| `HourCount(shift 或 window)` | 要畫幾列：範圍的小時數，不滿一小時也算一列 |
+| `Hours(shift 或 window)` | 每一列的開始時間，每小時一列（夜班會跨過 00:00） |
+| `At(minutes)` | 時間軸上的分鐘換回時鐘時間 |
+| `Span(shift, start, end)` | 工作、加班在時間軸上的位置：選離班最近的那一天（日班到班前的加班在前面、夜班凌晨的在後面）；開始、結束空白 = 整個班 |
+| `Percent(shift 或 window, span)` | 換成畫面上的上緣、高度百分比（以所有列的總分鐘為 100%），超出的部分切掉 |
+| `Covered(span, allowed)` | 這段是否完全落在這些時段（班、加班）裡，相連的時段算一段 |
 | `Lanes(items)` | 把一個人的工作排進車道（同一直行裡左右並排）：依開始時間排序，放進第一條空出來的，回傳每筆的車道和總條數 |
 | `Overlapping(items)` | 和其他工作時間重疊的那些（相接不算） |
 | `Within(shift, start, end)` | 工作時間是否在到班～離班之內 |
@@ -1066,7 +1069,7 @@ EF Core 和資料庫之間的橋樑。
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
 | 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing`、`.tv-bar.moving`、`.tv-ghost`、`.tv-menu`、`.tv-menu-list`、`.tv-tip`、`body.tv-copying` | 色塊上下緣的拖曳區（右上、右下角的小把手滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊、移動中原本那塊變淡、移動或複製時跟著滑鼠的半透明色塊、右上角「⋯」和它的選單、複製時上方的提示、複製時游標 |
 | 月班表 `.has-task`、`.sched-tip`、`.to-tasks` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框、登入時可以點兩下到工作分配的格子（手指游標） |
-| 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊；`.tl-key-*` 圖例 |
+| 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊、`.tv-ot` 加班（淡綠、左邊綠線）、`.tv-off` 不在班內（灰底）；`.tl-key-*` 圖例 |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 每日備註 `.today-note` | 每日備註（保留換行） |
 | 日期欄位 `.date-box`、`.date-text`、`.date-native`、`.date-pick` | 年/月/日文字框＋📅 按鈕；原本的日期欄位藏起來（仍在畫面上，月曆才開得出來） |
@@ -1123,4 +1126,8 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `TaskTimelineTests.Overlapping_FindsOnlyClashes_TouchingIsFine` | 只標出真的重疊的，相接不算 |
 | `TaskTimelineTests.Fits_ItemTypesAgainstEquipment` | 工作項目和機台類型的對應 |
 | `TaskTimelineTests.Within_ChecksShiftBounds` | 工作時間是否在班內（含跨夜） |
+| `TaskTimelineTests.Window_ExtendsForOvertimeAfterShift` | 下班後加班，表往後延長 |
+| `TaskTimelineTests.Window_ExtendsBeforeShift_AlignedToAttendStart` | 到班前加班，表往前延長、列的時間仍對齊 |
+| `TaskTimelineTests.Window_NightShiftOvertimeAfterMidnight` | 夜班下班後（隔天早上）加班 |
+| `TaskTimelineTests.Covered_CountsOvertimeJoinedToShift` | 班接著加班算在班內；沒加班就算超出 |
 | `TaskLabelTests.ItemOnly`、`ItemAndLine`、`ItemLineAndEquipment` | 色塊上的字：產線・機台・工作項目，有填的才寫 |

@@ -14,37 +14,77 @@ public record TimeSpanOnShift(int Start, int End)
 /// </summary>
 public static class TaskTimeline
 {
-    /// <summary>班別要畫幾列：到班到離班的小時數，不滿一小時也算一列。</summary>
-    public static int HourCount(ShiftType s)
+    /// <summary>
+    /// 一張分配表的時間範圍（分鐘，和 Span 同一條軸）：平常是到班～離班；有人加班時往前、往後延長，
+    /// 延長的部分以整小時對齊到班時間，列的時間才會和原本的一樣（例如 07:30、08:30…）。
+    /// </summary>
+    public static TimeSpanOnShift Window(ShiftType s, IEnumerable<TimeSpanOnShift>? extra = null)
     {
-        var (a, b) = LeaveCalculator.ShiftSpan(s);
-        return Math.Max(1, (int)Math.Ceiling((b - a) / 60.0));
+        var (ss, se) = LeaveCalculator.ShiftSpan(s);
+        int start = ss, end = se;
+        foreach (var x in extra ?? [])
+        {
+            if (x.Start < start) start = ss - (int)Math.Ceiling((ss - x.Start) / 60.0) * 60;
+            if (x.End > end) end = x.End;
+        }
+        return new TimeSpanOnShift(start, end);
     }
 
-    /// <summary>每一列的開始時間（從到班時間起，每列一小時）。</summary>
-    public static List<TimeOnly> Hours(ShiftType s)
-        => Enumerable.Range(0, HourCount(s)).Select(i => s.AttendStart.AddMinutes(i * 60)).ToList();
+    /// <summary>班別要畫幾列：到班到離班的小時數，不滿一小時也算一列。</summary>
+    public static int HourCount(ShiftType s) => HourCount(Window(s));
 
-    /// <summary>工作在這個班的時間軸上的位置；開始、結束都空白 = 整個班。</summary>
+    /// <summary>時間範圍要畫幾列，不滿一小時也算一列。</summary>
+    public static int HourCount(TimeSpanOnShift w) => Math.Max(1, (int)Math.Ceiling((w.End - w.Start) / 60.0));
+
+    /// <summary>每一列的開始時間（從到班時間起，每列一小時）。</summary>
+    public static List<TimeOnly> Hours(ShiftType s) => Hours(Window(s));
+
+    /// <summary>每一列的開始時間（從時間範圍的開頭起，每列一小時）。</summary>
+    public static List<TimeOnly> Hours(TimeSpanOnShift w)
+        => Enumerable.Range(0, HourCount(w)).Select(i => At(w.Start + i * 60)).ToList();
+
+    /// <summary>時間軸上的分鐘換回時鐘時間（超過 24 小時、負的都繞回來）。</summary>
+    public static TimeOnly At(int minutes) => TimeOnly.MinValue.AddMinutes((minutes % 1440 + 1440) % 1440);
+
+    /// <summary>
+    /// 一段時間（工作、加班）放到這個班的時間軸上：選離班最近的那一天，
+    /// 所以日班 06:30–07:30 的加班在到班前、夜班凌晨 01:00 在午夜後。開始、結束都空白 = 整個班。
+    /// </summary>
     public static TimeSpanOnShift Span(ShiftType s, TimeOnly? start, TimeOnly? end)
     {
-        if (start is not { } a || end is not { } b)
-        {
-            var (ss, se) = LeaveCalculator.ShiftSpan(s);
-            return new TimeSpanOnShift(ss, se);
-        }
-        var (x, y) = LeaveCalculator.LeaveSpan(s, a, b);
-        return new TimeSpanOnShift(x, y);
+        var (ss, se) = LeaveCalculator.ShiftSpan(s);
+        if (start is not { } a || end is not { } b) return new TimeSpanOnShift(ss, se);
+        var (x, y) = OvertimeCalculator.Span(a, b);
+        return new[] { -1440, 0, 1440 }
+            .Select(o => new TimeSpanOnShift(x + o, y + o))
+            .OrderBy(c => Math.Max(0, Math.Max(ss - c.End, c.Start - se)))   // 和班的距離，重疊就是 0
+            .ThenBy(c => Math.Abs(c.Start - ss))
+            .First();
     }
 
     /// <summary>某一段在整條時間軸（HourCount 列）上的起點、長度百分比（由上往下），超出的部分切掉。</summary>
-    public static (double Left, double Width) Percent(ShiftType s, TimeSpanOnShift span)
+    public static (double Left, double Width) Percent(ShiftType s, TimeSpanOnShift span) => Percent(Window(s), span);
+
+    /// <summary>某一段在時間範圍 w（HourCount(w) 列）上的起點、長度百分比，超出的部分切掉。</summary>
+    public static (double Left, double Width) Percent(TimeSpanOnShift w, TimeSpanOnShift span)
     {
-        var (ss, _) = LeaveCalculator.ShiftSpan(s);
-        double total = HourCount(s) * 60;
-        var from = Math.Clamp((span.Start - ss) / total * 100, 0, 100);
-        var to = Math.Clamp((span.End - ss) / total * 100, 0, 100);
+        double total = HourCount(w) * 60;
+        var from = Math.Clamp((span.Start - w.Start) / total * 100, 0, 100);
+        var to = Math.Clamp((span.End - w.Start) / total * 100, 0, 100);
         return (from, Math.Max(0, to - from));
+    }
+
+    /// <summary>這段時間是否完全落在這些時段（班、加班）裡；相連的時段算一段，例如 07:30–19:30 的班接 19:30–21:00 的加班。</summary>
+    public static bool Covered(TimeSpanOnShift span, IEnumerable<TimeSpanOnShift> allowed)
+    {
+        var start = span.Start;
+        foreach (var a in allowed.OrderBy(x => x.Start))
+        {
+            if (a.Start > start) break;
+            if (a.End > start) start = a.End;
+            if (start >= span.End) return true;
+        }
+        return start >= span.End;
     }
 
     /// <summary>

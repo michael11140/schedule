@@ -48,6 +48,14 @@
                                 <div class="tv-slot"></div>
                             }
                         }
+                        @foreach (var o in g.Off)
+                        {
+                            <div class="tv-off" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"></div>
+                        }
+                        @foreach (var o in p.Overtimes)
+                        {
+                            <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>加班</span></div>
+                        }
                         @foreach (var b in g.Breaks)
                         {
                             <div class="tv-break" style="top:@P(b.Top)%;height:@P(b.Height)%" title="@b.Title"></div>
