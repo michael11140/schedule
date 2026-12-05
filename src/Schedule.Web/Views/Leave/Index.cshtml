@@ -124,7 +124,7 @@
                         <td class="text-end text-nowrap">
                             <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
                             <form asp-action="Delete" asp-route-id="@r.Leave.Id" method="post" class="d-inline"
-                                  onsubmit="return confirm('確定刪除這筆請假？')">
+                                  data-confirm="確定刪除這筆請假？">
                                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
                             </form>
                         </td>

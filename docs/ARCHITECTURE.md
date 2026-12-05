@@ -107,7 +107,7 @@
 | [Services/DayLook.cs](#s-daylook) | 一天的出勤在畫面上顯示的字和顏色 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
-| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇（15 分鐘）的下拉同步 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇（15 分鐘）的下拉同步、刪除按鈕按兩下確認 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
@@ -914,7 +914,11 @@ EF Core 和資料庫之間的橋樑。
 <a id="w-js"></a>
 ### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)
 
-時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。`wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
+時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
+
+刪除確認：表單加上 `data-confirm="確定刪除…？"`，第一次按刪除時按鈕變紅、顯示「再按一次確定刪除」，3 秒內再按一次才送出，超過 3 秒恢復原狀。不用瀏覽器的 `confirm()` 跳窗，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示跳窗、直接當成取消，刪除就按不下去。用在加班、請假、班別、班組、假別、工作項目的刪除。
+
+`wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
 
 <a id="t-tests"></a>
 ### 測試：[tests/Schedule.Tests](../tests/Schedule.Tests/)

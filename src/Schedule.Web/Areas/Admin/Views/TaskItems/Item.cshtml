@@ -53,7 +53,7 @@
         @if (!Model.IsNew)
         {
             <form asp-action="DeleteItem" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
-                  onsubmit="return confirm('確定刪除這個項目？')">
+                  data-confirm="確定刪除這個項目？">
                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除項目</button>
                 <span class="small text-muted ms-2">還沒排過工作的項目才能刪除。</span>
             </form>

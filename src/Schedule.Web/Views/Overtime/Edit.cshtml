@@ -42,7 +42,7 @@
         </form>
 
         <form asp-action="Delete" asp-route-id="@ot.Id" method="post" class="mt-4 pt-3 border-top"
-              onsubmit="return confirm('確定刪除這筆加班？')">
+              data-confirm="確定刪除這筆加班？">
             <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆加班</button>
         </form>
     </div>

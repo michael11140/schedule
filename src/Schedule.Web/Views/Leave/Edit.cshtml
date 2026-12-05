@@ -63,7 +63,7 @@
         </form>
 
         <form asp-action="Delete" asp-route-id="@leave.Id" method="post" class="mt-4 pt-3 border-top"
-              onsubmit="return confirm('確定刪除這筆請假？')">
+              data-confirm="確定刪除這筆請假？">
             <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆請假</button>
         </form>
     </div>

@@ -23,3 +23,23 @@
     document.querySelectorAll('.qtime').forEach(box =>
         box.querySelectorAll('select').forEach(s => s.addEventListener('change', () => sync(box))));
 })();
+
+// 刪除前確認（<form data-confirm="確定刪除…？">）：不用 confirm() 跳視窗（有些瀏覽器會擋），
+// 改成第一次按下時按鈕變成「再按一次確定刪除」，3 秒內再按一次才送出。
+document.addEventListener('submit', e => {
+    const form = e.target;
+    if (!form.dataset || !form.dataset.confirm || form.dataset.armed === '1') return;
+    e.preventDefault();
+    const btn = form.querySelector('button[type=submit], button:not([type])');
+    if (!btn) return;
+    const old = btn.textContent;
+    form.dataset.armed = '1';
+    btn.textContent = '再按一次確定刪除';
+    btn.title = form.dataset.confirm;
+    btn.classList.replace('btn-outline-danger', 'btn-danger');
+    setTimeout(() => {
+        form.dataset.armed = '';
+        btn.textContent = old;
+        btn.classList.replace('btn-danger', 'btn-outline-danger');
+    }, 3000);
+});
