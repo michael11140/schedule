@@ -39,15 +39,23 @@ public class TaskInput
     public List<string> EmpNos { get; set; } = [];
 }
 
-/// <summary>時間軸上的一條工作。Left、Width 是百分比；Lane 是第幾條（重疊時往下排）。</summary>
-public record TaskBar(int Id, double Left, double Width, int Lane, bool Clash, bool OutOfShift, string Color, string Label, string Title);
-/// <summary>時間軸上的底色區塊（休息時間、請假）。</summary>
-public record TimeMark(double Left, double Width, string Color, string Title);
-public record TaskPersonRow(string EmpNo, string Name, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
-public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TaskPersonRow> Rows)
+/// <summary>
+/// 分配表上的一塊工作。Top、Height 是佔整條時間（由上到下）的百分比；
+/// 同一個人時間重疊的工作並排在他那一直行裡，Lane 是第幾個、Lanes 是一共幾個。
+/// </summary>
+public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, bool OutOfShift, string Color, string Time, string Label, string? Note, string Title);
+/// <summary>分配表上的底色區塊（休息時間、請假）。</summary>
+public record TimeMark(double Top, double Height, string Color, string Title);
+/// <summary>一個人一直行。</summary>
+public record TaskPersonColumn(string EmpNo, string Name, List<TaskBar> Bars, int Lanes, List<TimeMark> Leaves);
+/// <summary>一組（班組＋班別）一張表：每人一直行、每小時一橫列。</summary>
+public record TaskShiftGroup(string Title, string Time, List<TimeOnly> Hours, List<TimeMark> Breaks, List<TaskPersonColumn> People)
 {
-    public int Unassigned => Rows.Count(r => r.Bars.Count == 0);
+    public int Unassigned => People.Count(r => r.Bars.Count == 0);
 }
+
+/// <summary>畫分配表（_TaskBoard）用：分組、日期、能不能點格子新增和點工作修改。</summary>
+public record TaskBoardModel(DateOnly Date, List<TaskShiftGroup> Groups, bool Editable);
 
 public class TasksDayModel
 {
@@ -76,8 +84,8 @@ public class TaskFormModel
 }
 
 /// <summary>
-/// 工作分配：選一天，當天上班的人每人一行、每小時一格，工作畫成橫條。
-/// 點空白的格子新增（帶入那個人和那個小時），點橫條編輯。一筆工作可以派給好幾個人。
+/// 工作分配：選一天，當天上班的人每人一直行、每小時一橫列，工作畫成色塊。
+/// 點空白的格子新增（帶入那個人和那個小時），點色塊編輯。一筆工作可以派給好幾個人。
 /// 同一個人時間重疊只提醒、照樣存。
 /// </summary>
 [Authorize]
@@ -88,52 +96,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     public async Task<IActionResult> Index(DateOnly? date)
     {
         var day = date ?? Today;
-        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
-        var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
-        var working = await WorkingAttendances(day);
-        var tasks = await TasksOf(day);
+        var (groups, orphans) = await BuildBoard(db, day);
         var note = await db.DailyNotes.FindAsync(day);
-
-        var shown = new HashSet<int>();
-        var groups = working
-            .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))
-            .OrderBy(g => shifts[g.Key.Shift].AttendStart).ThenBy(g => g.Key.CrewCode)
-            .Select(g =>
-            {
-                var shift = shifts[g.Key.Shift];
-                var rows = g.Select(a =>
-                {
-                    var mine = tasks.Where(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo)).ToList();
-                    var spans = mine.Select(t => (t.Id, Span: TaskTimeline.Span(shift, t.StartTime, t.EndTime))).ToList();
-                    var (lane, lanes) = TaskTimeline.Lanes(spans);
-                    var clash = TaskTimeline.Overlapping(spans);
-                    var bars = mine.Select(t =>
-                    {
-                        shown.Add(t.Id);
-                        var (left, width) = TaskTimeline.Percent(shift, spans.First(s => s.Id == t.Id).Span);
-                        var others = t.Assignees.Where(x => x.EmpNo != a.EmpNo).Select(x => x.Employee?.Name ?? x.EmpNo).ToList();
-                        var outside = !TaskTimeline.Within(shift, t.StartTime, t.EndTime);
-                        var title = $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)}　{Label(t)}"
-                            + (string.IsNullOrEmpty(t.Description) ? "" : $"\n{t.Description}")
-                            + (others.Count > 0 ? $"\n一起：{string.Join("、", others)}" : "")
-                            + (clash.Contains(t.Id) ? "\n⚠ 和這個人的其他工作時間重疊" : "")
-                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}" : "");
-                        return new TaskBar(t.Id, left, width, lane[t.Id], clash.Contains(t.Id), outside,
-                            t.Item?.Category?.Color ?? "#CCCCCC", Label(t), title);
-                    }).ToList();
-                    var leaves = LeaveCalculator.Bands(shift, a.Leaves, leaveTypes)
-                        .Select(b => new TimeMark(b.From * Scale(shift), (b.To - b.From) * Scale(shift), b.Color, "請假"))
-                        .ToList();
-                    return new TaskPersonRow(a.EmpNo, a.Employee!.Name, bars, lanes, leaves);
-                }).ToList();
-                return new TaskShiftGroup($"{g.Key.CrewCode} 班　{shift.Name}", $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
-                    TaskTimeline.Hours(shift), BreakMarks(shift), rows);
-            })
-            .ToList();
-
-        var orphans = tasks.Where(t => !shown.Contains(t.Id))
-            .Select(t => (t, Label(t), string.Join("、", t.Assignees.Select(x => x.Employee?.Name ?? x.EmpNo))))
-            .ToList();
 
         return View(new TasksDayModel
         {
@@ -235,7 +199,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     // ---------- 內部 ----------
 
     /// <summary>這天上班的人：有班別、出勤狀態算上班（整天請假、休息不算）。</summary>
-    private async Task<List<Attendance>> WorkingAttendances(DateOnly day)
+    public static async Task<List<Attendance>> WorkingAttendances(AppDbContext db, DateOnly day)
     {
         var working = await db.AttendanceTypes.Where(t => t.IsWorking).Select(t => t.Code).ToListAsync();
         return await db.Attendances
@@ -245,7 +209,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             .ToListAsync();
     }
 
-    private Task<List<WorkTask>> TasksOf(DateOnly day) => db.Tasks
+    public static Task<List<WorkTask>> TasksOf(AppDbContext db, DateOnly day) => db.Tasks
         .Where(t => t.WorkDate == day)
         .Include(t => t.Item).ThenInclude(i => i!.Category)
         .Include(t => t.Line).Include(t => t.Equipment)
@@ -254,14 +218,69 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         .AsSplitQuery()
         .ToListAsync();
 
-    /// <summary>橫條上的字：工作項目＋機台（沒有機台就寫產線）。</summary>
+    /// <summary>
+    /// 一天的分配表：這天上班的人依「班組＋班別」分組，每組從到班時間起每小時一列；
+    /// 每個人的工作算出上下位置、重疊時並排、是否重疊或超出班；也標出休息和請假。
+    /// 另外回傳沒出現在表上的工作（派的人這天已經沒上班）。工作分配頁和今日頁共用。
+    /// </summary>
+    public static async Task<(List<TaskShiftGroup> Groups, List<(WorkTask Task, string Label, string People)> Orphans)> BuildBoard(AppDbContext db, DateOnly day)
+    {
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
+        var working = await WorkingAttendances(db, day);
+        var tasks = await TasksOf(db, day);
+
+        var shown = new HashSet<int>();
+        var groups = working
+            .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))
+            .OrderBy(g => shifts[g.Key.Shift].AttendStart).ThenBy(g => g.Key.CrewCode)
+            .Select(g =>
+            {
+                var shift = shifts[g.Key.Shift];
+                var people = g.Select(a =>
+                {
+                    var mine = tasks.Where(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo)).ToList();
+                    var spans = mine.Select(t => (t.Id, Span: TaskTimeline.Span(shift, t.StartTime, t.EndTime))).ToList();
+                    var (lane, lanes) = TaskTimeline.Lanes(spans);
+                    var clash = TaskTimeline.Overlapping(spans);
+                    var bars = mine.Select(t =>
+                    {
+                        shown.Add(t.Id);
+                        var (top, height) = TaskTimeline.Percent(shift, spans.First(s => s.Id == t.Id).Span);
+                        var others = t.Assignees.Where(x => x.EmpNo != a.EmpNo).Select(x => x.Employee?.Name ?? x.EmpNo).ToList();
+                        var outside = !TaskTimeline.Within(shift, t.StartTime, t.EndTime);
+                        var title = $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)}　{Label(t)}"
+                            + (string.IsNullOrEmpty(t.Description) ? "" : $"\n{t.Description}")
+                            + (others.Count > 0 ? $"\n一起：{string.Join("、", others)}" : "")
+                            + (clash.Contains(t.Id) ? "\n⚠ 和這個人的其他工作時間重疊" : "")
+                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}" : "");
+                        return new TaskBar(t.Id, top, height, lane[t.Id], clash.Contains(t.Id), outside,
+                            t.Item?.Category?.Color ?? "#CCCCCC", TaskTimeline.TimeText(t.StartTime, t.EndTime), Label(t), t.Description, title);
+                    }).ToList();
+                    var leaves = LeaveCalculator.Bands(shift, a.Leaves, leaveTypes)
+                        .Select(b => new TimeMark(b.From * Scale(shift), (b.To - b.From) * Scale(shift), b.Color, "請假"))
+                        .ToList();
+                    return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, bars, lanes, leaves);
+                }).ToList();
+                return new TaskShiftGroup($"{g.Key.CrewCode} 班　{shift.Name}", $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                    TaskTimeline.Hours(shift), BreakMarks(shift), people);
+            })
+            .ToList();
+
+        var orphans = tasks.Where(t => !shown.Contains(t.Id))
+            .Select(t => (t, Label(t), string.Join("、", t.Assignees.Select(x => x.Employee?.Name ?? x.EmpNo))))
+            .ToList();
+        return (groups, orphans);
+    }
+
+    /// <summary>色塊上的字：工作項目＋機台（沒有機台就寫產線）。</summary>
     public static string Label(WorkTask t)
     {
         var where = t.Equipment?.Name ?? t.Line?.Name;
         return where is null ? t.Item?.Name ?? t.ItemCode : $"{t.Item?.Name ?? t.ItemCode}・{where}";
     }
 
-    /// <summary>LeaveCalculator.Bands 是以「到班～離班」為 100%，時間軸是以整數小時格為 100%，換算比例。</summary>
+    /// <summary>LeaveCalculator.Bands 是以「到班～離班」為 100%，分配表是以整數小時的列為 100%，換算比例。</summary>
     private static double Scale(ShiftType s)
     {
         var (a, b) = LeaveCalculator.ShiftSpan(s);
@@ -274,8 +293,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         foreach (var (bs, be) in new[] { (s.Break1Start, s.Break1End), (s.Break2Start, s.Break2End) })
             if (bs is { } a && be is { } b)
             {
-                var (left, width) = TaskTimeline.Percent(s, TaskTimeline.Span(s, a, b));
-                list.Add(new TimeMark(left, width, "", $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
+                var (top, height) = TaskTimeline.Percent(s, TaskTimeline.Span(s, a, b));
+                list.Add(new TimeMark(top, height, "", $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
             }
         return list;
     }
@@ -315,7 +334,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
         else if (input.Date is { } day)
         {
-            var working = (await WorkingAttendances(day)).Select(a => a.EmpNo).ToHashSet();
+            var working = (await WorkingAttendances(db, day)).Select(a => a.EmpNo).ToHashSet();
             var off = input.EmpNos.Where(e => !working.Contains(e) && !kept.Contains(e)).ToList();
             if (off.Count > 0)
             {
@@ -346,7 +365,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     private async Task Report(DateOnly day, int id, string verb)
     {
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
-        var tasks = await TasksOf(day);
+        var tasks = await TasksOf(db, day);
         var task = tasks.First(t => t.Id == id);
         var att = await db.Attendances.Where(a => a.WorkDate == day).ToDictionaryAsync(a => a.EmpNo);
         var warn = new List<string>();
@@ -371,8 +390,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var day = input.Date ?? Today;
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
-        var working = await WorkingAttendances(day);
-        var otherTasks = (await TasksOf(day)).Where(t => t.Id != id).ToList();
+        var working = await WorkingAttendances(db, day);
+        var otherTasks = (await TasksOf(db, day)).Where(t => t.Id != id).ToList();
 
         var groups = working
             .GroupBy(a => (a.CrewCode, Shift: a.ShiftCode!))

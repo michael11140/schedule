@@ -87,24 +87,28 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .legend-row { display: flex; align-items: center; gap: .5rem; padding: 2px 0; white-space: nowrap; }
 .legend-row span { margin-right: 0; }
 
-/* 工作分配：每人一行、每小時一格的時間軸 */
-.tl-scroll { overflow-x: auto; }
-.tl { min-width: calc(150px + var(--cols) * 64px); }
-.tl-row { display: grid; grid-template-columns: 150px 1fr; border-top: 1px solid #e9ecef; }
-.tl-head { border-top: 0; background: #fafbfc; }
-.tl-name { padding: .3rem .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .9rem; align-self: center; }
-.tl-track { position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); min-height: calc(var(--lanes, 1) * 26px + 6px); }
-.tl-head .tl-track { min-height: 0; }
-.tl-hour { font-size: .75rem; color: #6c757d; padding: .3rem .3rem; border-left: 1px solid #e9ecef; }
-.tl-slot { border-left: 1px solid #f1f3f5; }
-.tl-slot:hover { background: rgba(13, 110, 253, .08); }
-.tl-break { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, #e9ecef 0 3px, transparent 3px 7px); pointer-events: none; }
-.tl-leave { position: absolute; top: 0; bottom: 0; background: var(--c); opacity: .5; pointer-events: none; }
-.tl-bar { position: absolute; z-index: 1; height: 22px; padding: 0 .35rem; font-size: .75rem; line-height: 20px; color: #212529; text-decoration: none;
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(0, 0, 0, .25); border-radius: .25rem; }
-.tl-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
-.tl-bar.clash { border: 2px solid #dc3545; line-height: 18px; }
-.tl-bar.outside { border-style: dashed; }
+/* 工作分配表：每人一直行、每小時一橫列（_TaskBoard） */
+.tv-scroll { overflow: auto; max-height: 75vh; }
+.tv { display: grid; grid-template-columns: 56px repeat(var(--people), minmax(120px, 1fr)); min-width: calc(56px + var(--people) * 120px); }
+.tv-corner, .tv-name { position: sticky; top: 0; z-index: 2; background: #fafbfc; border-bottom: 1px solid #dee2e6; padding: .35rem .5rem; font-size: .85rem; }
+.tv-corner { color: #6c757d; font-size: .75rem; }
+.tv-name { text-align: center; font-weight: 600; border-left: 1px solid #e9ecef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-hours { display: grid; grid-template-rows: repeat(var(--hours), 40px); }
+.tv-hour { font-size: .75rem; color: #6c757d; padding: .1rem .4rem; border-top: 1px solid #e9ecef; }
+.tv-col { position: relative; display: grid; grid-template-rows: repeat(var(--hours), 40px); border-left: 1px solid #e9ecef; }
+.tv-slot { border-top: 1px solid #f1f3f5; }
+a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
+.tv-break { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, #e9ecef 0 3px, transparent 3px 7px); pointer-events: none; }
+.tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
+.tv-bar { position: absolute; z-index: 1; padding: .15rem .3rem; font-size: .75rem; line-height: 1.25; color: #212529; text-decoration: none;
+          overflow: hidden; border: 1px solid rgba(0, 0, 0, .25); border-radius: .25rem; }
+a.tv-bar:hover { color: #212529; box-shadow: 0 0 0 2px rgba(13, 110, 253, .5); }
+.tv-bar.clash { border: 2px solid #dc3545; }
+.tv-bar.outside { border-style: dashed; }
+.tv-bar span { display: block; }
+.tv-time { font-size: .7rem; color: #495057; }
+.tv-label { font-weight: 600; }
+.tv-note { font-size: .7rem; color: #495057; }
 .tl-key { display: inline-block; width: 1.2em; height: .9em; vertical-align: -1px; margin-left: .6rem; border: 1px solid #ced4da; border-radius: 2px; }
 .tl-key-break { background: repeating-linear-gradient(45deg, #ced4da 0 3px, transparent 3px 7px); }
 .tl-key-leave { background: #F4B084; opacity: .6; }
@@ -113,7 +117,5 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .tk-people { border: 1px solid #dee2e6; border-radius: .375rem; padding: .5rem .75rem; max-height: 360px; overflow: auto; }
 .tk-group + .tk-group { margin-top: .6rem; padding-top: .5rem; border-top: 1px dashed #dee2e6; }
 .tk-group-title { color: #495057; margin-bottom: .25rem; }
-/* 今日：每個人今天的工作 */
-.today-group .person .tasks { display: block; font-size: .78rem; color: #495057; }
-.today-group .person .tasks span { display: block; }
+/* 今日：每日備註 */
 .today-note { white-space: pre-wrap; }

@@ -1,0 +1,68 @@
+@using Schedule.Web.Controllers
+@model TaskBoardModel
+@* 工作分配表：每組（班組＋班別）一張，每人一直行、每小時一橫列（從到班時間起）。工作分配頁和今日頁共用。
+   Editable 時空白格子可以點（新增那個人那個小時的工作），工作色塊可以點（修改）。 *@
+@{
+    var d = Model.Date.ToString("yyyy-MM-dd");
+    string P(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+}
+@foreach (var g in Model.Groups)
+{
+    <section class="today-group">
+        <h2>
+            @g.Title <span class="text-muted fw-normal ms-2">@g.Time</span>
+            <span class="badge text-bg-secondary ms-2">@g.People.Count 人</span>
+            @if (Model.Editable && g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">未分配 @g.Unassigned 人</span> }
+        </h2>
+        <div class="tv-scroll">
+            <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count">
+                <div class="tv-corner">時間</div>
+                @foreach (var p in g.People)
+                {
+                    <div class="tv-name" title="@p.Name @p.EmpNo">@p.Name <small class="text-muted fw-normal">@p.EmpNo</small></div>
+                }
+                <div class="tv-hours">
+                    @foreach (var h in g.Hours) { <div class="tv-hour">@h.ToString("HH:mm")</div> }
+                </div>
+                @foreach (var p in g.People)
+                {
+                    <div class="tv-col">
+                        @foreach (var h in g.Hours)
+                        {
+                            if (Model.Editable)
+                            {
+                                <a class="tv-slot" asp-controller="Tasks" asp-action="Create" asp-route-date="@d" asp-route-emp="@p.EmpNo" asp-route-start="@h.ToString("HH:mm")"
+                                   title="新增 @p.Name @h.ToString("HH:mm") 起的工作" aria-label="新增 @p.Name @h.ToString("HH:mm") 起的工作"></a>
+                            }
+                            else
+                            {
+                                <div class="tv-slot"></div>
+                            }
+                        }
+                        @foreach (var b in g.Breaks)
+                        {
+                            <div class="tv-break" style="top:@P(b.Top)%;height:@P(b.Height)%" title="@b.Title"></div>
+                        }
+                        @foreach (var l in p.Leaves)
+                        {
+                            <div class="tv-leave" style="top:@P(l.Top)%;height:@P(l.Height)%;--c:@l.Color" title="@l.Title"></div>
+                        }
+                        @foreach (var b in p.Bars)
+                        {
+                            var style = $"top:{P(b.Top)}%;height:{P(b.Height)}%;left:calc({b.Lane} * 100% / {p.Lanes} + 2px);width:calc(100% / {p.Lanes} - 4px);background:{b.Color}";
+                            var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
+                            if (Model.Editable)
+                            {
+                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title"><span class="tv-time">@(b.Clash ? "⚠ " : "")@b.Time</span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
+                            }
+                            else
+                            {
+                                <div class="@cls" style="@style" title="@b.Title"><span class="tv-time">@b.Time</span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}

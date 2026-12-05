@@ -15,12 +15,13 @@ public class TodayViewModel
     public List<TodayGroup> Working { get; init; } = [];
     public List<TodayGroup> NotWorking { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
-    /// <summary>每個人這天的工作（時間＋工作項目・機台），依開始時間排。</summary>
-    public Dictionary<string, List<string>> Tasks { get; init; } = [];
+    /// <summary>這天的工作分配表（和工作分配頁同一張：每人一直行、每小時一橫列）。</summary>
+    public List<TaskShiftGroup> Board { get; init; } = [];
+    public bool HasTasks { get; init; }
     public string? Note { get; init; }
 }
 
-/// <summary>今日：某一天誰上班、上什麼班、誰休息或請假。首頁。不用登入。</summary>
+/// <summary>今日：某一天的工作分配表（誰上班、做什麼）、誰休息或請假、每日備註。首頁。不用登入。</summary>
 public class TodayController(AppDbContext db, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index(DateOnly? date)
@@ -57,21 +58,12 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g => new TodayGroup(types.TryGetValue(g.Key, out var t) ? t.Name : g.Key, null, g.ToList()))
             .ToList();
 
-        var tasks = await db.Tasks.Where(t => t.WorkDate == day)
-            .Include(t => t.Item).Include(t => t.Line).Include(t => t.Equipment).Include(t => t.Assignees)
-            .AsSplitQuery().ToListAsync();
-        var byPerson = tasks
-            .SelectMany(t => t.Assignees.Select(x => (x.EmpNo, Task: t)))
-            .GroupBy(x => x.EmpNo)
-            .ToDictionary(g => g.Key, g => g
-                .OrderBy(x => x.Task.StartTime ?? TimeOnly.MinValue)
-                .Select(x => $"{TaskTimeline.TimeText(x.Task.StartTime, x.Task.EndTime)} {TasksController.Label(x.Task)}")
-                .ToList());
+        var (board, _) = await TasksController.BuildBoard(db, day);
         var note = await db.DailyNotes.FindAsync(day);
 
         return View(new TodayViewModel
         {
-            Date = day, Today = today, Working = working, NotWorking = notWorking, Tasks = byPerson, Note = note?.Content,
+            Date = day, Today = today, Working = working, NotWorking = notWorking, Board = board, HasTasks = board.Any(g => g.People.Any(p => p.Bars.Count > 0)), Note = note?.Content,
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

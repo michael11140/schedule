@@ -1,4 +1,5 @@
 @using Schedule.Web.Services
+@using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.TasksDayModel
 @{
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
@@ -46,53 +47,7 @@ else if (Model.Groups.Count == 0)
     <div class="alert alert-info">這一天沒有人上班。</div>
 }
 
-@foreach (var g in Model.Groups)
-{
-    <section class="today-group">
-        <h2>
-            @g.Title <span class="text-muted fw-normal ms-2">@g.Time</span>
-            <span class="badge text-bg-secondary ms-2">@g.Rows.Count 人</span>
-            @if (g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">未分配 @g.Unassigned 人</span> }
-        </h2>
-        <div class="tl-scroll">
-            <div class="tl" style="--cols:@g.Hours.Count">
-                <div class="tl-row tl-head">
-                    <div class="tl-name small text-muted">人員</div>
-                    <div class="tl-track">
-                        @foreach (var h in g.Hours) { <div class="tl-hour">@h.ToString("HH:mm")</div> }
-                    </div>
-                </div>
-                @foreach (var r in g.Rows)
-                {
-                    <div class="tl-row">
-                        <div class="tl-name" title="@r.Name @r.EmpNo">@r.Name <small class="text-muted">@r.EmpNo</small></div>
-                        <div class="tl-track" style="--lanes:@r.Lanes">
-                            @foreach (var h in g.Hours)
-                            {
-                                <a class="tl-slot" asp-action="Create" asp-route-date="@d" asp-route-emp="@r.EmpNo" asp-route-start="@h.ToString("HH:mm")"
-                                   title="新增 @r.Name @h.ToString("HH:mm") 起的工作" aria-label="新增 @r.Name @h.ToString("HH:mm") 起的工作"></a>
-                            }
-                            @foreach (var b in g.Breaks)
-                            {
-                                <div class="tl-break" style="left:@b.Left.ToString("0.###")%;width:@b.Width.ToString("0.###")%" title="@b.Title"></div>
-                            }
-                            @foreach (var l in r.Leaves)
-                            {
-                                <div class="tl-leave" style="left:@l.Left.ToString("0.###")%;width:@l.Width.ToString("0.###")%;--c:@l.Color" title="@l.Title"></div>
-                            }
-                            @foreach (var b in r.Bars)
-                            {
-                                <a asp-action="Edit" asp-route-id="@b.Id" class="tl-bar @(b.Clash ? "clash" : "") @(b.OutOfShift ? "outside" : "")"
-                                   style="left:@b.Left.ToString("0.###")%;width:@b.Width.ToString("0.###")%;top:calc(@b.Lane * 26px + 3px);background:@b.Color"
-                                   title="@b.Title">@(b.Clash ? "⚠ " : "")@b.Label</a>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </section>
-}
+<partial name="_TaskBoard" model="new TaskBoardModel(Model.Date, Model.Groups, true)" />
 
 @if (Model.Orphans.Count > 0)
 {
@@ -113,7 +68,7 @@ else if (Model.Groups.Count == 0)
 @if (Model.Groups.Count > 0)
 {
     <p class="small text-muted">
-        點空白的格子新增那個人、那個小時的工作；點工作條修改或刪除。
+        每個人一直行、每小時一橫列。點空白的格子新增那個人、那個小時的工作；點工作色塊修改或刪除。
         <span class="tl-key tl-key-break"></span> 休息時間
         <span class="tl-key tl-key-leave"></span> 請假
         <span class="tl-key tl-key-clash"></span> 時間重疊

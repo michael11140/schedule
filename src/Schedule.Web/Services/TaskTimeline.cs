@@ -10,18 +10,18 @@ public record TimeSpanOnShift(int Start, int End)
 
 /// <summary>
 /// 工作分配畫面的時間軸（不碰資料庫，方便測試）。
-/// 每個人一行，從班別的到班時間開始、每小時一格；工作畫成橫條，重疊的工作往下排成好幾條（車道）。
+/// 每個人一直行，從班別的到班時間開始、每小時一橫列；工作畫成色塊，同一個人時間重疊的工作左右並排（車道）。
 /// </summary>
 public static class TaskTimeline
 {
-    /// <summary>班別要畫幾格：到班到離班的小時數，不滿一小時也算一格。</summary>
+    /// <summary>班別要畫幾列：到班到離班的小時數，不滿一小時也算一列。</summary>
     public static int HourCount(ShiftType s)
     {
         var (a, b) = LeaveCalculator.ShiftSpan(s);
         return Math.Max(1, (int)Math.Ceiling((b - a) / 60.0));
     }
 
-    /// <summary>每一格的開始時間（從到班時間起，每格一小時）。</summary>
+    /// <summary>每一列的開始時間（從到班時間起，每列一小時）。</summary>
     public static List<TimeOnly> Hours(ShiftType s)
         => Enumerable.Range(0, HourCount(s)).Select(i => s.AttendStart.AddMinutes(i * 60)).ToList();
 
@@ -37,7 +37,7 @@ public static class TaskTimeline
         return new TimeSpanOnShift(x, y);
     }
 
-    /// <summary>某一段在整條時間軸（HourCount 格）上的左邊界、寬度百分比，超出的部分切掉。</summary>
+    /// <summary>某一段在整條時間軸（HourCount 列）上的起點、長度百分比（由上往下），超出的部分切掉。</summary>
     public static (double Left, double Width) Percent(ShiftType s, TimeSpanOnShift span)
     {
         var (ss, _) = LeaveCalculator.ShiftSpan(s);
