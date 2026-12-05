@@ -1,0 +1,246 @@
+@using Schedule.Web.Services
+@using Schedule.Web.Controllers
+@model Schedule.Web.Controllers.LeavePageModel
+@{
+    ViewData["Title"] = "新增請假";
+}
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a asp-action="Index" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month" class="btn btn-outline-secondary btn-sm">‹ 回請假列表</a>
+    <h1 class="h4 mb-0">新增請假</h1>
+</div>
+
+<div class="card mb-4" style="max-width: 980px">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <h3 class="ot-step">1. 誰要請假</h3>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="small text-muted" id="lv-count">可複選</span>
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
+                       placeholder="搜尋姓名或工號" id="lv-search" />
+            </div>
+            <div id="lv-people" class="ot-people"
+                 data-url="@Url.Action("DayInfo")"
+                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
+            <div class="form-text">右邊色塊是這個人在下面所選（第一天）日期的班別。</div>
+
+            <h3 class="ot-step mt-4">2. 假別</h3>
+            <div class="lv-types">
+                @if (Model.Types.Count == 0)
+                {
+                    <span class="text-muted small">還沒有使用中的假別，請到「設定 → 假別」新增。</span>
+                }
+                @foreach (var t in Model.Types)
+                {
+                    <label class="lv-type">
+                        <input type="radio" name="Input.LeaveCode" value="@t.Code" checked="@(t.Code == Model.Input.LeaveCode)" />
+                        <span style="background:@t.Color">@t.Name</span>
+                    </label>
+                }
+            </div>
+
+            <h3 class="ot-step mt-4">3. 什麼時候</h3>
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label asp-for="Input.From" class="form-label"></label>
+                    <input asp-for="Input.From" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-3">
+                    <label class="form-label">開始時間</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
+                </div>
+                <div class="col-sm-3">
+                    <label asp-for="Input.To" class="form-label"></label>
+                    <input asp-for="Input.To" type="date" class="form-control" />
+                </div>
+                <div class="col-sm-3">
+                    <label class="form-label">結束時間</label>
+                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
+                </div>
+            </div>
+            <div class="mt-2 small">
+                <span id="lv-quick"></span>
+                <span class="ms-2 fw-semibold" id="lv-hours"></span>
+            </div>
+            <div class="form-text">
+                例如 12/5 13:00 ～ 12/7 12:00，會依每天的班切成 12/5 下午、12/6 整天、12/7 上午三筆；
+                休息日、休息時間、班以外的時間不算。時間以 15 分鐘為單位。
+            </div>
+
+            <h3 class="ot-step mt-4">4. 備註（選填）</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="家裡有事" aria-label="備註" />
+            <div id="lv-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
+            <button type="submit" class="btn btn-primary mt-3">登記</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const from = document.getElementById('Input_From');
+    const to = document.getElementById('Input_To');
+    const start = document.getElementById('Input_Start');
+    const end = document.getElementById('Input_End');
+    const box = document.getElementById('lv-people');
+    const search = document.getElementById('lv-search');
+    const count = document.getElementById('lv-count');
+    const warn = document.getElementById('lv-warn');
+    const quick = document.getElementById('lv-quick');
+    const hoursEl = document.getElementById('lv-hours');
+    const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
+    let people = [];
+    let timesManual = !!start.value;
+    let baseDate = from.value;   // 人員清單（DayInfo）是哪一天的班
+    let lastFrom = from.value;
+
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const fmt = h => String(Math.round(h * 10) / 10);
+    const checkedPeople = () => people.filter(p => selected.has(p.empNo));
+    const dayDiff = () => (to.value && from.value) ? Math.round((new Date(to.value) - new Date(from.value)) / 86400000) : 0;
+    const addDays = (v, n) => { const d = new Date(v); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+    // 勾選的人都上同一個班別（到班、離班、休息都一樣）時，才能算時數、給快捷鍵
+    function commonShift() {
+        const ws = checkedPeople().filter(p => p.working);
+        if (!ws.length) return null;
+        const key = p => JSON.stringify([p.start, p.end, p.breaks]);
+        return ws.every(p => key(p) === key(ws[0])) ? ws[0] : null;
+    }
+    // 班別在開始日期那天的到班～離班（分鐘，從開始日期 0 點算；跨夜的離班超過 1440）
+    function shiftSpan(s) {
+        const a = minutes(s.start);
+        let b = minutes(s.end);
+        if (b <= a) b += 1440;
+        return [a, b];
+    }
+    // 在班別時間軸上的位置（早於到班算隔天）
+    const pos = (s, t) => { const m = minutes(t); return m < minutes(s.start) ? m + 1440 : m; };
+    const daysFromBase = v => Math.round((new Date(v) - new Date(baseDate)) / 86400000);
+    // 只看「人員清單那天」的班：請假時間和那個班重疊、扣掉休息的時數。超出那個班回傳 null（跨好幾天）
+    function leaveHours(s) {
+        const [ss, se] = shiftSpan(s);
+        const x = daysFromBase(from.value) * 1440 + minutes(start.value);
+        const y = daysFromBase(to.value) * 1440 + minutes(end.value);
+        if (y <= x) return 0;
+        if (y > se || x < se - 1440) return null;   // 也碰到前一天或後一天的班
+        const a = Math.max(ss, x), b = Math.min(se, y);
+        let m = b - a;
+        if (m <= 0) return 0;
+        for (const [bs, be] of s.breaks) {
+            const p = pos(s, bs); let q = pos(s, be); if (q <= p) q += 1440;
+            m -= Math.max(0, Math.min(b, q) - Math.max(a, p));
+        }
+        return Math.max(0, m) / 60;
+    }
+    // 快捷鍵：設定人員清單那天的某一段班，日期依時間是否落在隔天自動調整（夜班的後半段在隔天）
+    function setRange(s, a, b) {
+        from.value = pos(s, a) >= 1440 ? addDays(baseDate, 1) : baseDate;
+        to.value = pos(s, b) >= 1440 ? addDays(baseDate, 1) : baseDate;
+        lastFrom = from.value;
+        qtimeSet('Input_Start', a);
+        qtimeSet('Input_End', b);
+    }
+
+    function update() {
+        const checked = checkedPeople();
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
+        const msgs = [];
+        const single = dayDiff() === 0;
+        const none = checked.filter(p => !p.hasSchedule);
+        const off = checked.filter(p => p.hasSchedule && !p.working);
+        if (single && none.length) msgs.push('這天沒有班表，無法登記：' + none.map(p => p.name).join('、'));
+        if (single && off.length) msgs.push('這天不是上班日，不用請假：' + off.map(p => `${p.name}（${p.label}）`).join('、'));
+        const taken = checked.filter(p => p.taken.length);
+        if (taken.length) msgs.push('開始那天已經有請假：' + taken.map(p => `${p.name} ${p.taken.join('、')}`).join('；'));
+        if (from.value && to.value && start.value && end.value
+            && (to.value < from.value || (to.value === from.value && end.value <= start.value)))
+            msgs.push('結束要晚於開始。');
+        warn.hidden = msgs.length === 0;
+        warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
+
+        quick.replaceChildren();
+        hoursEl.textContent = '';
+        const s = commonShift();
+        if (!s) {
+            if (checked.filter(p => p.working).length > 1) quick.textContent = '勾選的人班別不同，請自己填時間。';
+            return;
+        }
+        if (!timesManual && !start.value) {
+            // 第一次勾人：帶入開始那天的整個班
+            timesManual = true;
+            setRange(s, s.start, s.end);
+            return;   // 帶入時間會觸發 input 事件再呼叫一次 update
+        }
+        const options = [];
+        if (s.breaks.length) {
+            options.push(['上半天', s.start, s.breaks[0][0]]);
+            options.push(['下半天', s.breaks[0][1], s.end]);
+        }
+        options.push(['整個班', s.start, s.end]);
+        for (const [label, a, b] of options) {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn btn-outline-secondary btn-sm me-1';
+            btn.textContent = `${label} ${a}–${b}`;
+            btn.addEventListener('click', () => { timesManual = true; setRange(s, a, b); });
+            quick.append(btn);
+        }
+        if (start.value && end.value) {
+            const h = leaveHours(s);
+            hoursEl.textContent = h === null ? '超過一個班：登記時依每天的班切開計算' : `= ${fmt(h)} 小時`;
+        }
+    }
+
+    function render() {
+        box.replaceChildren();
+        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
+        const q = search.value.trim().toLowerCase();
+        for (const p of people) {
+            const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
+            if (!hit && !selected.has(p.empNo)) continue;
+            const label = document.createElement('label');
+            label.className = 'ot-person' + (p.working ? '' : ' off');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.name = 'Input.EmpNos'; cb.value = p.empNo; cb.className = 'form-check-input mt-0';
+            cb.checked = selected.has(p.empNo);
+            cb.addEventListener('change', () => { cb.checked ? selected.add(p.empNo) : selected.delete(p.empNo); update(); });
+            const name = document.createElement('span');
+            name.textContent = p.name + ' ';
+            const no = document.createElement('small');
+            no.className = 'text-muted'; no.textContent = p.empNo;
+            name.append(no);
+            const pill = document.createElement('span');
+            pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
+            if (p.hasSchedule) pill.style.background = p.color;
+            pill.textContent = p.label;
+            if (p.taken.length) pill.title = '已請：' + p.taken.join('、');
+            label.append(cb, name, pill);
+            box.append(label);
+        }
+        update();
+    }
+
+    async function load() {
+        baseDate = from.value;
+        const res = await fetch(from.value ? `${box.dataset.url}?date=${from.value}` : box.dataset.url);
+        people = res.ok ? await res.json() : [];
+        render();
+    }
+
+    // 開始日期往後調時，結束日期跟著移動同樣天數
+    from.addEventListener('change', () => {
+        if (lastFrom && to.value && from.value) to.value = addDays(to.value, Math.round((new Date(from.value) - new Date(lastFrom)) / 86400000));
+        if (!to.value || to.value < from.value) to.value = from.value;
+        lastFrom = from.value;
+        load();
+    });
+    to.addEventListener('change', update);
+    document.querySelectorAll('.qtime select').forEach(s => s.addEventListener('change', () => { timesManual = true; }));
+    start.addEventListener('input', update);
+    end.addEventListener('input', update);
+    search.addEventListener('input', render);
+    load();
+})();
+</script>
+}

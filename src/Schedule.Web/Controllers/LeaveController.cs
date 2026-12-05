@@ -41,6 +41,8 @@ public record LeaveTotalRow(string EmpNo, string Name, Dictionary<string, decima
 public class LeavePageModel
 {
     public DateOnly First { get; init; }
+    /// <summary>「新增請假」預設的日期：看本月時是今天，看其他月份時是那個月 1 號。</summary>
+    public DateOnly NewDate { get; init; }
     public string? Emp { get; init; }
     public LeaveInput Input { get; init; } = new();
     public List<LeaveType> Types { get; init; } = [];
@@ -65,6 +67,13 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         var first = new DateOnly(year ?? Today.Year, month ?? Today.Month, 1);
         var date = first.Year == Today.Year && first.Month == Today.Month ? Today : first;
         return View(await BuildPage(first, emp, new LeaveInput { From = date, To = date }));
+    }
+
+    /// <summary>新增請假的表單頁；date 是預設的開始日期（從列表頁帶過來）。</summary>
+    public async Task<IActionResult> Create(DateOnly? date)
+    {
+        var d = date ?? Today;
+        return View(await BuildPage(new DateOnly(d.Year, d.Month, 1), null, new LeaveInput { From = d, To = d }));
     }
 
     /// <summary>表單用（JSON）：所有在職人員在這天的班別、到班離班與休息時間、已請的假。</summary>
@@ -134,7 +143,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             if (span <= TimeSpan.Zero) ModelState.AddModelError("Input.End", "結束要晚於開始");
             else if (span.TotalDays > MaxDays) ModelState.AddModelError("Input.To", $"一次最多登記 {MaxDays} 天");
         }
-        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+        if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
         var startAt = from.ToDateTime(input.Start!.Value);
         var endAt = to.ToDateTime(input.End!.Value);
@@ -173,7 +182,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
                     plan.Add((a, shift, start, end));
             }
         }
-        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+        if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
         var now = DateTime.UtcNow;
         var note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
@@ -355,7 +364,8 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
 
         return new LeavePageModel
         {
-            First = first, Emp = emp, Input = input, Rows = rows, Totals = totals,
+            First = first, NewDate = first.Year == Today.Year && first.Month == Today.Month ? Today : first,
+            Emp = emp, Input = input, Rows = rows, Totals = totals,
             Types = leaveTypes.Values.Where(t => t.IsActive).OrderBy(t => t.Code == Codes.Attendance.Leave).ThenBy(t => t.Code).ToList(),
             People = names.OrderBy(n => n.EmpNo).Select(n => (n.EmpNo, n.Name)).ToList()
         };

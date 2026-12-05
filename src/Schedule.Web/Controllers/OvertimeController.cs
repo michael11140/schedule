@@ -35,6 +35,8 @@ public record OvertimeTotalRow(string EmpNo, string Name, MonthOvertime Total);
 public class OvertimePageModel
 {
     public DateOnly First { get; init; }
+    /// <summary>「新增加班」預設的日期：看本月時是今天，看其他月份時是那個月 1 號。</summary>
+    public DateOnly NewDate { get; init; }
     public string? Emp { get; init; }
     public OvertimeInput Input { get; init; } = new();
     public List<OvertimeRow> Rows { get; init; } = [];
@@ -54,6 +56,13 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var first = new DateOnly(year ?? Today.Year, month ?? Today.Month, 1);
         var date = first.Year == Today.Year && first.Month == Today.Month ? Today : first;
         return View(await BuildPage(first, emp, new OvertimeInput { Date = date }));
+    }
+
+    /// <summary>新增加班的表單頁；date 是預設日期（從列表頁帶過來）。</summary>
+    public async Task<IActionResult> Create(DateOnly? date)
+    {
+        var d = date ?? Today;
+        return View(await BuildPage(new DateOnly(d.Year, d.Month, 1), null, new OvertimeInput { Date = d }));
     }
 
     /// <summary>
@@ -111,7 +120,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         var date = input.Date ?? Today;
         var first = new DateOnly(date.Year, date.Month, 1);
-        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+        if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
         var start = input.Start!.Value;
         var end = input.End!.Value;
@@ -131,7 +140,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             if (a.Overtimes.Any(o => OvertimeCalculator.Overlaps(o.StartTime, o.EndTime, start, end)))
                 ModelState.AddModelError("", $"{a.Employee!.Name} 在 {date:M/d} 已經有和這段重疊的加班。");
         }
-        if (!ModelState.IsValid) return View("Index", await BuildPage(first, null, input));
+        if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
         var now = DateTime.UtcNow;
         foreach (var a in attendances)
@@ -308,7 +317,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         return new OvertimePageModel
         {
-            First = first, Emp = emp, Input = input, Rows = rows, Totals = totals,
+            First = first, NewDate = first.Year == Today.Year && first.Month == Today.Month ? Today : first,
+            Emp = emp, Input = input, Rows = rows, Totals = totals,
             People = names.OrderBy(n => n.Key).Select(n => (n.Key, n.Value)).ToList()
         };
     }

@@ -58,9 +58,11 @@
 | [Views/Shared/_QuarterTime.cshtml](#v-quartertime) | 時間選擇：小時＋15 分鐘下拉 |
 | [Views/Today/Index.cshtml](#v-today) | 今日 |
 | [Views/Schedule/Index.cshtml](#v-schedule) | 月班表 |
-| [Views/Overtime/Index.cshtml](#v-overtime-index) | 加班：登記表單、當月清單、本月累計 |
+| [Views/Overtime/Index.cshtml](#v-overtime-index) | 加班列表：當月清單、本月累計、「＋ 新增加班」按鈕 |
+| [Views/Overtime/Create.cshtml](#v-overtime-create) | 新增加班（登記表單） |
 | [Views/Overtime/Edit.cshtml](#v-overtime-edit) | 編輯一筆加班 |
-| [Views/Leave/Index.cshtml](#v-leave-index) | 請假：登記表單、當月清單、本月請假時數 |
+| [Views/Leave/Index.cshtml](#v-leave-index) | 請假列表：當月清單、本月請假時數、「＋ 新增請假」按鈕 |
+| [Views/Leave/Create.cshtml](#v-leave-create) | 新增請假（登記表單） |
 | [Views/Leave/Edit.cshtml](#v-leave-edit) | 編輯一筆請假 |
 | [Views/Account/Login.cshtml](#v-login) | 管理登入 |
 | [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
@@ -107,7 +109,7 @@
 | [Services/DayLook.cs](#s-daylook) | 一天的出勤在畫面上顯示的字和顏色 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
-| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇（15 分鐘）的下拉同步、刪除按鈕按兩下確認 |
+| [wwwroot/js/site.js](#w-js) | 共用 JavaScript：時間選擇（15 分鐘）的下拉同步、刪除前的確認視窗 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
 | [tests/Schedule.Tests/OvertimeCalculatorTests.cs](#t-tests) | 加班時數與工時計算的測試 |
@@ -214,9 +216,10 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year, int? month, string? emp)` | `/Overtime?year=2026&month=12&emp=E001` | 上方登記表單（日期預設今天）；下方這個月的加班清單（可篩選人員）和每人本月累計 | [Overtime/Index.cshtml](#v-overtime-index) |
+| `Index(int? year, int? month, string? emp)` | `/Overtime?year=2026&month=12&emp=E001` | 這個月的加班清單（可篩選人員）和每人本月累計；上方「＋ 新增加班」 | [Overtime/Index.cshtml](#v-overtime-index) |
+| `Create(DateOnly? date)` GET | `/Overtime/Create?date=2026-12-05` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號） | [Overtime/Create.cshtml](#v-overtime-create) |
 | `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、當天下班時間、當天已有工時與每日上限、本月加班累計與每月上限。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
-| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、不能和同一天已有的加班重疊。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒 | 回清單；有錯就重新顯示表單 |
+| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、不能和同一天已有的加班重疊。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒 | 回清單；有錯就重新顯示新增頁 |
 | `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間和備註（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
 | `Delete(int id)` POST | `/Overtime/Delete/{id}` | 刪除一筆。如果是休息日加班的最後一筆，那天還原成輪休、取消手動標記，再用 `ScheduleGenerator` 重算這一天 | 回清單 |
 
@@ -233,9 +236,10 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year, int? month, string? emp)` | `/Leave?year=2026&month=12&emp=E001` | 上方登記表單（日期預設今天）；下方這個月的請假清單（可篩選人員）和每人每種假別的時數 | [Leave/Index.cshtml](#v-leave-index) |
+| `Index(int? year, int? month, string? emp)` | `/Leave?year=2026&month=12&emp=E001` | 這個月的請假清單（可篩選人員）和每人每種假別的時數；上方「＋ 新增請假」 | [Leave/Index.cshtml](#v-leave-index) |
+| `Create(DateOnly? date)` GET | `/Leave/Create?date=2026-12-05` | 新增請假的表單頁，開始和結束日期預設帶過來的 date | [Leave/Create.cshtml](#v-leave-create) |
 | `DayInfo(DateOnly date)` | `/Leave/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員在這天的班別（名稱、顏色）、能不能請假（上班日才能）、到班與離班時間、休息時間、這天已請的假。表單用來列人員、算時數、給「上半天／下半天／整個班」按鈕 | JSON |
-| `Create(LeaveInput)` POST | `/Leave/Create` | 一次登記多人。輸入是一段連續的時間「開始日期＋時間 ～ 結束日期＋時間」（15 分鐘為單位，最多 62 天）。每個人用 [LeaveCalculator.Split](#s-leave) 和他每個上班日的班取交集，切成每天一筆；休息日、整天已請假的日子、班以外的時間不算。從開始日期的前一天找起，因為前一天的夜班可能跨進來。檢查：要選假別、結束晚於開始、這段時間要碰到至少一個班、不能和同一天已有的請假重疊 | 回清單；有錯就重新顯示表單 |
+| `Create(LeaveInput)` POST | `/Leave/Create` | 一次登記多人。輸入是一段連續的時間「開始日期＋時間 ～ 結束日期＋時間」（15 分鐘為單位，最多 62 天）。每個人用 [LeaveCalculator.Split](#s-leave) 和他每個上班日的班取交集，切成每天一筆；休息日、整天已請假的日子、班以外的時間不算。從開始日期的前一天找起，因為前一天的夜班可能跨進來。檢查：要選假別、結束晚於開始、這段時間要碰到至少一個班、不能和同一天已有的請假重疊 | 回清單；有錯就重新顯示新增頁 |
 | `Edit(int id)` GET／POST | `/Leave/Edit/{id}` | 改假別、時間、備註（日期、人員不能改）。同樣檢查範圍和重疊 | [Leave/Edit.cshtml](#v-leave-edit) |
 | `Delete(int id)` POST | `/Leave/Delete/{id}` | 刪除一筆 | 回清單 |
 
@@ -480,7 +484,16 @@
 <a id="v-overtime-index"></a>
 ### [Views/Overtime/Index.cshtml](../src/Schedule.Web/Views/Overtime/Index.cshtml)
 
-加班頁。Model 是 `OvertimePageModel`。
+加班列表頁（點選單「加班」進來的第一個畫面）。Model 是 `OvertimePageModel`。
+
+- 標題旁「＋ 新增加班」按鈕：到 [新增加班](#v-overtime-create)，帶入預設日期 `NewDate`。
+- **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、當天班別（色塊）、時間、時數、備註、編輯、刪除（刪除前跳確認視窗，寫出是誰、哪天、幾點）。窄畫面時表格自己左右捲動。
+- **本月累計**：每人一條進度條（固定加班＋登記加班 / 每月上限），超過變紅；滑鼠停著顯示固定和登記各幾小時。
+
+<a id="v-overtime-create"></a>
+### [Views/Overtime/Create.cshtml](../src/Schedule.Web/Views/Overtime/Create.cshtml)
+
+新增加班頁。Model 是 `OvertimePageModel`（用到 `Input`）。左上「‹ 回加班列表」。
 
 - **登記加班**（表單），照「先選人、再選時間」的順序分三步：
   1. 誰要加班：JavaScript 呼叫 `DayInfo` 列出所有在職人員（照工號排），可複選、可用姓名或工號搜尋。每人右邊的色塊是他在所選日期的班別，換日期會跟著更新，已勾選的人保持勾選。那天沒有班表的顯示紅框「這天沒有班表」。
@@ -488,8 +501,7 @@
   3. 備註（選填）。
   - 勾選人員後，開始時間自動帶入他當天的下班時間（進位到 15 分鐘）。勾選的人下班時間不同時不自動填，改在開始欄下面列出「從下班 20:00 開始」按鈕；自己改過開始時間後就不再自動覆蓋。
   - 黃色提醒：勾選的人這天沒有班表（無法登記）；這次的時數加上去後，會超過每日工時上限或每月加班上限的人（仍可登記）。
-- **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、當天班別（色塊）、時間、時數、備註、編輯、刪除。
-- **本月累計**：每人一條進度條（固定加班＋登記加班 / 每月上限），超過變紅；滑鼠停著顯示固定和登記各幾小時。
+- 送出有錯時停在這頁並列出錯誤；成功回加班列表。
 
 <a id="v-overtime-edit"></a>
 ### [Views/Overtime/Edit.cshtml](../src/Schedule.Web/Views/Overtime/Edit.cshtml)
@@ -499,7 +511,16 @@
 <a id="v-leave-index"></a>
 ### [Views/Leave/Index.cshtml](../src/Schedule.Web/Views/Leave/Index.cshtml)
 
-請假頁。Model 是 `LeavePageModel`。
+請假列表頁（點選單「請假」進來的第一個畫面）。Model 是 `LeavePageModel`。
+
+- 標題旁「＋ 新增請假」按鈕：到 [新增請假](#v-leave-create)，帶入預設日期 `NewDate`。
+- **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、假別（色塊）、時間（整天會註明）與班別、時數、備註、編輯、刪除（刪除前跳確認視窗，寫出是誰、哪天、幾點、什麼假）。窄畫面時表格自己左右捲動。
+- **本月請假時數**：每人一列，每種假別一欄，最後是合計。
+
+<a id="v-leave-create"></a>
+### [Views/Leave/Create.cshtml](../src/Schedule.Web/Views/Leave/Create.cshtml)
+
+新增請假頁。Model 是 `LeavePageModel`（用到 `Input`、`Types`）。左上「‹ 回請假列表」。
 
 - **登記請假**（表單），分四步：
   1. 誰要請假：和加班頁一樣，JavaScript 呼叫 `DayInfo` 列出所有在職人員，可複選、可搜尋；右邊色塊是所選（第一天）日期的班別。
@@ -507,8 +528,7 @@
   3. 什麼時候：開始日期、開始時間、結束日期、結束時間（[_QuarterTime](#v-quartertime)）。第一次勾人時自動帶入他那天的整個班；勾選的人班別相同時，有「上半天（到班～第一段休息開始）」「下半天（第一段休息結束～離班）」「整個班」按鈕，夜班落在隔天的時間會自動把日期調成隔天。旁邊即時顯示扣掉休息後的時數；超過一個班時改成提示「登記時依每天的班切開計算」。改開始日期時，結束日期跟著移動同樣天數。
   4. 備註（選填）。
   - 黃色提醒：開始那天沒有班表、不是上班日、已經有請假；結束早於開始。
-- **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、假別（色塊）、時間（整天會註明）與班別、時數、備註、編輯、刪除。
-- **本月請假時數**：每人一列，每種假別一欄，最後是合計。
+- 送出有錯時停在這頁並列出錯誤；成功回請假列表。
 
 <a id="v-leave-edit"></a>
 ### [Views/Leave/Edit.cshtml](../src/Schedule.Web/Views/Leave/Edit.cshtml)
@@ -916,7 +936,7 @@ EF Core 和資料庫之間的橋樑。
 
 時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
 
-刪除確認：表單加上 `data-confirm="確定刪除…？"`，第一次按刪除時按鈕變紅、顯示「再按一次確定刪除」，3 秒內再按一次才送出，超過 3 秒恢復原狀。不用瀏覽器的 `confirm()` 跳窗，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示跳窗、直接當成取消，刪除就按不下去。用在加班、請假、班別、班組、假別、工作項目的刪除。
+刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、班別、班組、假別、工作項目的刪除。
 
 `wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
 

@@ -8,52 +8,9 @@
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
 }
 
-<h1 class="h4 mb-3">加班</h1>
-
-<div class="card mb-4" style="max-width: 980px">
-    <div class="card-body">
-        <h2 class="h6 mb-3">登記加班</h2>
-        <form asp-action="Create" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
-            <h3 class="ot-step">1. 誰要加班</h3>
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="small text-muted" id="ot-count">可複選</span>
-                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
-                       placeholder="搜尋姓名或工號" id="ot-search" />
-            </div>
-            <div id="ot-people" class="ot-people"
-                 data-url="@Url.Action("DayInfo")"
-                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
-            <div class="form-text">右邊色塊是這個人在下面所選日期的班別。</div>
-
-            <h3 class="ot-step mt-4">2. 哪一天、幾點到幾點</h3>
-            <div class="row g-3">
-                <div class="col-sm-3">
-                    <label asp-for="Input.Date" class="form-label"></label>
-                    <input asp-for="Input.Date" type="date" class="form-control" />
-                </div>
-                <div class="col-sm-3">
-                    <label class="form-label">開始</label>
-                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
-                    <div id="ot-suggest" class="small mt-1"></div>
-                </div>
-                <div class="col-sm-3">
-                    <label class="form-label">結束</label>
-                    <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
-                </div>
-                <div class="col-sm-3">
-                    <label class="form-label">時數</label>
-                    <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
-                </div>
-            </div>
-            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。開始時間會自動帶入勾選的人當天的下班時間。</div>
-
-            <h3 class="ot-step mt-4">3. 備註（選填）</h3>
-            <input asp-for="Input.Note" class="form-control" placeholder="趕貨" aria-label="備註" />
-            <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
-            <button type="submit" class="btn btn-primary mt-3">登記</button>
-        </form>
-    </div>
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h4 mb-0 me-2">加班</h1>
+    <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ 新增加班</a>
 </div>
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
@@ -75,7 +32,7 @@
 
 <div class="row g-4">
     <div class="col-xl-8">
-        <div class="card">
+        <div class="card table-responsive">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
                     <tr><th>日期</th><th>人員</th><th>當天</th><th>時間</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
@@ -97,7 +54,7 @@
                         <td class="text-end text-nowrap">
                             <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
                             <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
-                                  data-confirm="確定刪除這筆加班？">
+                                  data-confirm="確定刪除 @r.Name @r.Ot.WorkDate.ToString("M/d") @r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm") 的加班？">
                                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
                             </form>
                         </td>
@@ -133,118 +90,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-<script>
-(() => {
-    const date = document.getElementById('Input_Date');
-    const start = document.getElementById('Input_Start');
-    const end = document.getElementById('Input_End');
-    const hoursEl = document.getElementById('ot-hours');
-    const box = document.getElementById('ot-people');
-    const search = document.getElementById('ot-search');
-    const count = document.getElementById('ot-count');
-    const warn = document.getElementById('ot-warn');
-    const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
-    let people = [];
-
-    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
-    const fmt = h => String(Math.round(h * 10) / 10);
-    function hours() {
-        if (!start.value || !end.value) return null;
-        const a = minutes(start.value);
-        let b = minutes(end.value);
-        if (a === b) return 0;
-        if (b < a) b += 1440;
-        return (b - a) / 60;
-    }
-
-    function update() {
-        const h = hours();
-        hoursEl.textContent = h === null ? '—' : h === 0 ? '開始和結束相同' : fmt(h) + ' 小時';
-        const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
-        const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
-        const over = h ? checked.filter(p => p.total + h > p.cap) : [];
-        const msgs = [];
-        const noSchedule = checked.filter(p => !p.hasSchedule);
-        if (noSchedule.length) msgs.push('這天沒有班表，無法登記：' + noSchedule.map(p => p.name).join('、') + '（換一天，或先產生班表）');
-        if (dayOver.length) msgs.push('登記後會超過每日工時上限（仍可登記）：' + dayOver.map(p => `${p.name} 當天 ${fmt(p.dayHours + h)} / ${fmt(p.dayCap)} 小時`).join('、'));
-        if (over.length) msgs.push('登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、'));
-        warn.hidden = msgs.length === 0;
-        warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
-        suggest(checked);
-    }
-
-    // 依勾選人員當天的下班時間帶入開始時間；使用者自己改過開始時間就不再自動覆蓋，只顯示可點的建議
-    const suggestEl = document.getElementById('ot-suggest');
-    let startManual = !!start.value;
-    document.querySelectorAll('.qtime[data-target="Input_Start"] select')
-        .forEach(s => s.addEventListener('change', () => { startManual = true; }));
-    const quarter = hhmm => {
-        let [h, m] = hhmm.split(':').map(Number);
-        m = Math.ceil(m / 15) * 15;
-        if (m === 60) { m = 0; h = (h + 1) % 24; }
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    };
-    function suggest(checked) {
-        const ends = [...new Set(checked.filter(p => p.end).map(p => quarter(p.end)))].sort();
-        if (ends.length === 1 && !startManual && start.value !== ends[0]) {
-            qtimeSet('Input_Start', ends[0]);
-            return;
-        }
-        suggestEl.replaceChildren();
-        for (const t of ends) {
-            if (t === start.value) continue;
-            const b = document.createElement('button');
-            b.type = 'button'; b.className = 'btn btn-link btn-sm p-0 me-2';
-            b.textContent = `從下班 ${t} 開始`;
-            b.addEventListener('click', () => qtimeSet('Input_Start', t));
-            suggestEl.append(b);
-        }
-        if (ends.length === 1 && start.value === ends[0])
-            suggestEl.append(Object.assign(document.createElement('span'), { className: 'text-muted', textContent: '＝當天下班時間' }));
-    }
-
-    function render() {
-        box.replaceChildren();
-        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
-        const q = search.value.trim().toLowerCase();
-        for (const p of people) {
-            const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
-            if (!hit && !selected.has(p.empNo)) continue;
-            const label = document.createElement('label');
-            label.className = 'ot-person' + (p.working ? '' : ' off');
-            const cb = document.createElement('input');
-            cb.type = 'checkbox'; cb.name = 'Input.EmpNos'; cb.value = p.empNo; cb.className = 'form-check-input mt-0';
-            cb.checked = selected.has(p.empNo);
-            cb.addEventListener('change', () => { cb.checked ? selected.add(p.empNo) : selected.delete(p.empNo); update(); });
-            const name = document.createElement('span');
-            name.textContent = p.name + ' ';
-            const no = document.createElement('small');
-            no.className = 'text-muted'; no.textContent = p.empNo;
-            name.append(no);
-            const pill = document.createElement('span');
-            pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
-            if (p.hasSchedule) pill.style.background = p.color;
-            pill.textContent = p.label;
-            label.append(cb, name, pill);
-            box.append(label);
-        }
-        update();
-    }
-
-    async function load() {
-        const res = await fetch(date.value ? `${box.dataset.url}?date=${date.value}` : box.dataset.url);
-        people = res.ok ? await res.json() : [];
-        render();
-    }
-
-    date.addEventListener('change', load);
-    start.addEventListener('input', update);
-    end.addEventListener('input', update);
-    search.addEventListener('input', render);
-    load();
-})();
-</script>
-}
