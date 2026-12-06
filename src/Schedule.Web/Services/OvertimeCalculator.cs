@@ -2,10 +2,10 @@ using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
 
-/// <summary>某人某月的加班時數：班別固定加班＋登記的加班，和上限比較。</summary>
-public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap)
+/// <summary>某人某月的加班時數：班別固定加班＋登記的加班＋國定假日出勤（整班），和上限比較。</summary>
+public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap, decimal Holiday = 0)
 {
-    public decimal Total => Fixed + Registered;
+    public decimal Total => Fixed + Registered + Holiday;
     public bool IsOver => Total > Cap;
 }
 
@@ -44,12 +44,14 @@ public static class OvertimeCalculator
 
     /// <summary>
     /// 一個月內每個人的加班合計。attendances、overtimes 只放同一個月的資料。
-    /// 固定加班：每個上班日加上該班別的固定加班。上限：當月最後一個有班別的日子所屬班別的上限。
+    /// 固定加班：每個上班日加上該班別的固定加班。國定假日：那天有上班就整個班（扣休息）都算加班。
+    /// 上限：當月最後一個有班別的日子所屬班別的上限。
     /// </summary>
     public static Dictionary<string, MonthOvertime> MonthTotals(
         IEnumerable<Attendance> attendances,
         IEnumerable<Overtime> overtimes,
-        IReadOnlyDictionary<string, ShiftType> shifts)
+        IReadOnlyDictionary<string, ShiftType> shifts,
+        IReadOnlySet<DateOnly>? holidays = null)
     {
         var registered = overtimes
             .GroupBy(o => o.EmpNo)
@@ -58,15 +60,17 @@ public static class OvertimeCalculator
         var result = new Dictionary<string, MonthOvertime>();
         foreach (var g in attendances.GroupBy(a => a.EmpNo))
         {
-            decimal fixedHours = 0;
+            decimal fixedHours = 0, holidayHours = 0;
             var cap = DefaultCap;
             foreach (var a in g.OrderBy(a => a.WorkDate))
             {
                 if (a.ShiftCode is null || !shifts.TryGetValue(a.ShiftCode, out var shift)) continue;
                 cap = shift.MonthlyOtCap;
-                if (a.AttendanceCode == Codes.Attendance.Work) fixedHours += FixedHours(shift);
+                if (a.AttendanceCode != Codes.Attendance.Work) continue;
+                fixedHours += FixedHours(shift);
+                if (holidays?.Contains(a.WorkDate) == true) holidayHours += ShiftWorkHours(shift);
             }
-            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap);
+            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap, holidayHours);
         }
         // 有加班紀錄但當月沒有出勤資料的人（理論上不會發生，保險起見）
         foreach (var (emp, hours) in registered)

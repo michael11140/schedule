@@ -31,6 +31,24 @@ public class SchedulePlannerTests
     }
 
     [Fact]
+    public void Plan_HolidayFollowsShift_OffShiftGetsHoliday_OthersWork()
+    {
+        // 虛構班別 REG（國定假日放假）、DAY（國定假日照常上班）；同一個班組 A，D(1) 輪休、D(2)～D(5) 上班
+        var periods = new[]
+        {
+            new EmployeeCrew { EmpNo = "E1", StartDate = D(1), CrewCode = "A", ShiftCode = "REG" },
+            new EmployeeCrew { EmpNo = "E2", StartDate = D(1), CrewCode = "A", ShiftCode = "DAY" }
+        };
+        var holidays = new HashSet<DateOnly> { D(1), D(3) };
+
+        var plan = SchedulePlanner.Plan(periods, Crews, D(1), D(3), holidays, new HashSet<string> { "REG" });
+
+        Assert.Equal(["OFF", "WORK", "HOLIDAY"], plan.Where(p => p.EmpNo == "E1").Select(p => p.AttendanceCode)); // 輪休遇到國定假日照樣是休
+        Assert.Null(plan.Single(p => p.EmpNo == "E1" && p.Date == D(3)).ShiftCode);
+        Assert.Equal(["OFF", "WORK", "WORK"], plan.Where(p => p.EmpNo == "E2").Select(p => p.AttendanceCode));
+    }
+
+    [Fact]
     public void Plan_SkipsDaysWithoutPeriod()
     {
         var periods = new[] { new EmployeeCrew { EmpNo = "E1", StartDate = D(10), CrewCode = "A", ShiftCode = "DAY" } };

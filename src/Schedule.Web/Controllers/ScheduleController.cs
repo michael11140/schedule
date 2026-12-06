@@ -24,6 +24,8 @@ public class MonthViewModel
     /// <summary>每人每天的請假紀錄。</summary>
     public Dictionary<(string EmpNo, DateOnly Date), List<Leave>> Leaves { get; init; } = [];
     public Dictionary<string, LeaveType> LeaveTypes { get; init; } = [];
+    /// <summary>這個月的國定假日：日期 → 名稱。日期列變紅色。</summary>
+    public Dictionary<DateOnly, string> Holidays { get; init; } = [];
     /// <summary>每人每天分配到的工作（依開始時間排好），一筆一行「時間 工作項目・機台（說明）」，滑鼠移到格子上時顯示。</summary>
     public Dictionary<(string EmpNo, DateOnly Date), List<string>> Tasks { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
@@ -107,6 +109,8 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             Shifts = shifts, RestingCrews = resting, OtHours = otHours, Leaves = leaves,
             LeaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code),
             Tasks = tasks,
+            Holidays = await db.Holidays.Where(h => h.HolidayDate >= first && h.HolidayDate <= last)
+                .ToDictionaryAsync(h => h.HolidayDate, h => h.Name),
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

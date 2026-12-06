@@ -20,6 +20,8 @@ public class ShiftType
     public decimal MonthlyOtCap { get; set; } = 46;
     /// <summary>每天工時上限（上班時數扣休息＋加班），超過時登記加班會提醒。</summary>
     public decimal DailyHourCap { get; set; } = 12;
+    /// <summary>國定假日要不要出勤：false＝國定假日那天放假（例如常日班）；true＝照常上班，整班算加班。</summary>
+    public bool WorksOnHolidays { get; set; } = true;
     public string Color { get; set; } = "#CCCCCC";
     public bool IsActive { get; set; } = true;
 }
@@ -30,7 +32,6 @@ public class Crew
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string RuleType { get; set; } = Codes.RuleType.Cycle;
-    public bool FollowsHolidays { get; set; }
     /// <summary>循環的第 1 段第 1 天；WEEKLY 時為 null。</summary>
     public DateOnly? AnchorDate { get; set; }
     public bool IsActive { get; set; } = true;
@@ -49,12 +50,11 @@ public class CrewSegment
     public Crew? Crew { get; set; }
 }
 
-/// <summary>國定假日與補班日。</summary>
+/// <summary>國定假日。那天要不要上班由班別的 WorksOnHolidays 決定。</summary>
 public class Holiday
 {
     public DateOnly HolidayDate { get; set; }
     public string Name { get; set; } = "";
-    public string Kind { get; set; } = Codes.HolidayKind.Holiday;
 }
 
 public class Employee

@@ -10,6 +10,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Crew> Crews => Set<Crew>();
     public DbSet<CrewSegment> CrewSegments => Set<CrewSegment>();
     public DbSet<Holiday> Holidays => Set<Holiday>();
+
+    /// <summary>這段期間的國定假日日期（排班、加班合計、月班表共用）。</summary>
+    public async Task<HashSet<DateOnly>> HolidayDatesAsync(DateOnly from, DateOnly to) =>
+        (await Holidays.Where(h => h.HolidayDate >= from && h.HolidayDate <= to).Select(h => h.HolidayDate).ToListAsync()).ToHashSet();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmployeeCrew> EmployeeCrews => Set<EmployeeCrew>();
     public DbSet<AttendanceType> AttendanceTypes => Set<AttendanceType>();
@@ -48,6 +52,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.MonthlyOtCap).HasPrecision(5, 1).HasDefaultValue(46m);
             e.Property(x => x.DailyHourCap).HasPrecision(4, 1).HasDefaultValue(12m);
+            e.Property(x => x.WorksOnHolidays).HasDefaultValue(true);
             e.Property(x => x.Color).HasMaxLength(7);
             e.ToTable(t => t.HasCheckConstraint("ck_shift_color", "color ~ '^#[0-9A-Fa-f]{6}$'"));
         });
@@ -61,7 +66,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_rule_type",
-                    "rule_type IN ('WEEKLY','CYCLE') AND (rule_type = 'WEEKLY' OR follows_holidays = false)");
+                    "rule_type IN ('WEEKLY','CYCLE')");
                 t.HasCheckConstraint("ck_crew_anchor", "rule_type <> 'CYCLE' OR anchor_date IS NOT NULL");
             });
         });
@@ -79,8 +84,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasKey(x => x.HolidayDate);
             e.Property(x => x.Name).HasMaxLength(50);
-            e.Property(x => x.Kind).HasMaxLength(10);
-            e.ToTable(t => t.HasCheckConstraint("ck_holiday_kind", "kind IN ('HOLIDAY','MAKEUP')"));
         });
 
         b.Entity<Employee>(e =>

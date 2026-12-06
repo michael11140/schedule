@@ -32,9 +32,6 @@ public class CrewInput
     [Display(Name = "起算日")]
     public DateOnly? AnchorDate { get; set; }
 
-    [Display(Name = "國定假日放假、補班日上班")]
-    public bool FollowsHolidays { get; set; }
-
     [Display(Name = "使用中")]
     public bool IsActive { get; set; } = true;
 
@@ -100,7 +97,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         return View(new CrewInput
         {
             Code = c.Code, Name = c.Name, RuleType = c.RuleType, AnchorDate = c.AnchorDate,
-            FollowsHolidays = c.FollowsHolidays, IsActive = c.IsActive,
+            IsActive = c.IsActive,
             Segments = c.Segments.OrderBy(s => s.Seq).Select(s => new SegmentInput { Kind = s.Kind, Days = s.Days }).ToList()
         });
     }
@@ -172,7 +169,6 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         crew.Name = input.Name.Trim();
         crew.RuleType = input.RuleType;
         crew.AnchorDate = input.RuleType == Codes.RuleType.Cycle ? input.AnchorDate : null;
-        crew.FollowsHolidays = input.RuleType == Codes.RuleType.Weekly && input.FollowsHolidays;
         crew.IsActive = input.IsActive;
     }
 
@@ -181,7 +177,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
 
     /// <summary>排法的文字摘要，用來判斷規則有沒有變（名稱、使用中改了不用重算）。</summary>
     private static string RuleText(Crew c)
-        => $"{c.RuleType}|{c.AnchorDate}|{c.FollowsHolidays}|" + string.Join(",", c.Segments.OrderBy(s => s.Seq).Select(s => $"{s.Kind}{s.Days}"));
+        => $"{c.RuleType}|{c.AnchorDate}|" + string.Join(",", c.Segments.OrderBy(s => s.Seq).Select(s => $"{s.Kind}{s.Days}"));
 
     /// <summary>規則改了：已產生的班表從今天起重算（過去和手動改過的不動）。</summary>
     private async Task<string> RegenerateFuture()

@@ -70,35 +70,4 @@ public class RotationCalculatorTests
             RotationCalculator.Resolve(crew, D(i)) == DayKind.Work ? "上" : "休"));
         Assert.Equal("上上休休休上上休休上上休休休上上休休", pattern);
     }
-
-    [Fact]
-    public void Weekly_FollowsHolidaysAndMakeupDays()
-    {
-        var crew = new Crew
-        {
-            Code = "DAY", RuleType = Codes.RuleType.Weekly, FollowsHolidays = true,
-            Segments =
-            [
-                new CrewSegment { Seq = 1, Kind = "WORK", Days = 5 },
-                new CrewSegment { Seq = 2, Kind = "OFF", Days = 2 }
-            ]
-        };
-        var holidays = new Dictionary<DateOnly, string>
-        {
-            [new(2027, 1, 1)] = Codes.HolidayKind.Holiday, // 星期五
-            [new(2027, 1, 9)] = Codes.HolidayKind.Makeup   // 星期六
-        };
-
-        Assert.Equal(DayKind.Work, RotationCalculator.Resolve(crew, new(2026, 12, 28), holidays)); // 一
-        Assert.Equal(DayKind.Holiday, RotationCalculator.Resolve(crew, new(2027, 1, 1), holidays));
-        Assert.Equal(DayKind.Off, RotationCalculator.Resolve(crew, new(2027, 1, 2), holidays));     // 六
-        Assert.Equal(DayKind.Work, RotationCalculator.Resolve(crew, new(2027, 1, 9), holidays));    // 補班
-    }
-
-    [Fact]
-    public void Cycle_IgnoresHolidays()
-    {
-        var holidays = new Dictionary<DateOnly, string> { [D(2)] = Codes.HolidayKind.Holiday };
-        Assert.Equal(DayKind.Work, RotationCalculator.Resolve(A, D(2), holidays));
-    }
 }

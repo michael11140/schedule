@@ -163,10 +163,6 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("anchor_date");
 
-                    b.Property<bool>("FollowsHolidays")
-                        .HasColumnType("boolean")
-                        .HasColumnName("follows_holidays");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -190,7 +186,7 @@ namespace Schedule.Web.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_crew_anchor", "rule_type <> 'CYCLE' OR anchor_date IS NOT NULL");
 
-                            t.HasCheckConstraint("ck_rule_type", "rule_type IN ('WEEKLY','CYCLE') AND (rule_type = 'WEEKLY' OR follows_holidays = false)");
+                            t.HasCheckConstraint("ck_rule_type", "rule_type IN ('WEEKLY','CYCLE')");
                         });
                 });
 
@@ -387,12 +383,6 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("holiday_date");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("kind");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -402,10 +392,7 @@ namespace Schedule.Web.Data.Migrations
                     b.HasKey("HolidayDate")
                         .HasName("pk_holidays");
 
-                    b.ToTable("holidays", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_holiday_kind", "kind IN ('HOLIDAY','MAKEUP')");
-                        });
+                    b.ToTable("holidays", (string)null);
                 });
 
             modelBuilder.Entity("Schedule.Web.Data.Entities.Leave", b =>
@@ -707,6 +694,12 @@ namespace Schedule.Web.Data.Migrations
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)")
                         .HasColumnName("short_name");
+
+                    b.Property<bool>("WorksOnHolidays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("works_on_holidays");
 
                     b.HasKey("Code")
                         .HasName("pk_shift_types");

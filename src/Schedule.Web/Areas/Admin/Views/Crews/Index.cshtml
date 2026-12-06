@@ -29,7 +29,6 @@
                 <td>@(c.RuleType == Codes.RuleType.Cycle ? "週期輪班" : "照星期排")</td>
                 <td>
                     @string.Join(" ", c.Segments.OrderBy(s => s.Seq).Select(s => (s.Kind == Codes.SegmentKind.Work ? "上" : "休") + s.Days))
-                    @if (c.FollowsHolidays) { <span class="small text-muted">（跟國定假日）</span> }
                 </td>
                 <td>@(c.AnchorDate?.ToString("yyyy'/'MM'/'dd") ?? "—")</td>
                 <td>@members.GetValueOrDefault(c.Code)</td>

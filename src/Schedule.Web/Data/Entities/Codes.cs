@@ -15,12 +15,6 @@ public static class Codes
         public const string Off = "OFF";
     }
 
-    public static class HolidayKind
-    {
-        public const string Holiday = "HOLIDAY"; // 放假
-        public const string Makeup = "MAKEUP";   // 補班
-    }
-
     /// <summary>系統排班會用到的出勤狀態（attendance_types 的內建資料）。</summary>
     public static class Attendance
     {

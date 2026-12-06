@@ -10,6 +10,7 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .sched thead .name { z-index: 3; background: #f1f3f5; }
 .sched .group td { background: #e9eef6; text-align: left; font-weight: bold; padding: 4px 10px; position: sticky; left: 0; }
 .sched .weekend { color: #c00000; }
+.sched th.holiday { color: #fff; background: #d9363e; }
 .sched .today { outline: 2px solid #0d6efd; outline-offset: -2px; }
 .sched .rest-row th { font-weight: normal; color: #555; background: #fafafa; }
 .sched td.cell { height: 30px; min-width: 34px; }

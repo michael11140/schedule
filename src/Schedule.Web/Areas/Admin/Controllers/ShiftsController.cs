@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
@@ -38,6 +39,9 @@ public class ShiftInput
     [Range(1, 24, ErrorMessage = "每日工時上限要在 1～24 小時")] [Display(Name = "每日工時上限（小時）")]
     public decimal DailyHourCap { get; set; } = 12;
 
+    [Display(Name = "國定假日要出勤")]
+    public bool WorksOnHolidays { get; set; } = true;
+
     [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")]
     public string Color { get; set; } = "#CCCCCC";
 
@@ -47,7 +51,7 @@ public class ShiftInput
 
 /// <summary>設定 › 班別時段。</summary>
 [Area("Admin"), Authorize]
-public class ShiftsController(AppDbContext db) : Controller
+public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Controller
 {
     public async Task<IActionResult> Index()
         => View(await db.ShiftTypes.OrderBy(s => s.AttendStart).ThenBy(s => s.Code).ToListAsync());
@@ -84,7 +88,7 @@ public class ShiftsController(AppDbContext db) : Controller
             AttendStart = s.AttendStart, AttendEnd = s.AttendEnd, RegularStart = s.RegularStart, RegularEnd = s.RegularEnd,
             FixedOtStart = s.FixedOtStart, FixedOtEnd = s.FixedOtEnd,
             Break1Start = s.Break1Start, Break1End = s.Break1End, Break2Start = s.Break2Start, Break2End = s.Break2End,
-            MonthlyOtCap = s.MonthlyOtCap, DailyHourCap = s.DailyHourCap, Color = s.Color, IsActive = s.IsActive
+            MonthlyOtCap = s.MonthlyOtCap, DailyHourCap = s.DailyHourCap, WorksOnHolidays = s.WorksOnHolidays, Color = s.Color, IsActive = s.IsActive
         });
     }
 
@@ -98,9 +102,13 @@ public class ShiftsController(AppDbContext db) : Controller
         Validate(input);
         if (!ModelState.IsValid) return View(input);
 
+        var holidayRuleChanged = s.WorksOnHolidays != input.WorksOnHolidays;
         Apply(s, input);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存 {s.Name}";
+        var msg = $"已儲存 {s.Name}";
+        if (holidayRuleChanged)
+            msg += $"；國定假日出勤改了，已重算所有國定假日的班表（{await generator.RegenerateDaysAsync()} 人天有變動，手動改過的不動）";
+        TempData["Message"] = msg;
         return RedirectToAction(nameof(Index));
     }
 
@@ -157,6 +165,7 @@ public class ShiftsController(AppDbContext db) : Controller
         s.Break2End = i.Break2End;
         s.MonthlyOtCap = i.MonthlyOtCap;
         s.DailyHourCap = i.DailyHourCap;
+        s.WorksOnHolidays = i.WorksOnHolidays;
         s.Color = i.Color.ToUpperInvariant();
         s.IsActive = i.IsActive;
     }

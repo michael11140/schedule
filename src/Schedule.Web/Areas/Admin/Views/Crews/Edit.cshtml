@@ -71,17 +71,10 @@
                     <input asp-for="AnchorDate" type="date" class="form-control" id="anchor" />
                     <div class="form-text">這天是週期的第 1 天（第 1 段的第 1 天）</div>
                 </div>
-                <div class="col-sm-8 d-flex align-items-center" id="holidayBox">
-                    <div class="form-check">
-                        <input asp-for="FollowsHolidays" class="form-check-input" />
-                        <label asp-for="FollowsHolidays" class="form-check-label"></label>
-                    </div>
-                    <a asp-controller="Holidays" asp-action="Index" class="small ms-3">設定國定假日</a>
-                </div>
             </div>
 
             <h2 class="h6 mt-4 mb-1">預覽</h2>
-            <p class="small text-muted mb-2">從這週一起 4 週。改上面的設定，這裡會立刻跟著變<span id="pvHolidayNote">（不含國定假日）</span>。</p>
+            <p class="small text-muted mb-2">從這週一起 4 週。改上面的設定，這裡會立刻跟著變（不含國定假日；國定假日上不上班由班別決定）。</p>
             <div id="preview" class="crew-preview"></div>
 
             <div class="form-check mt-4">
@@ -136,8 +129,6 @@
     function draw() {
         const cycle = rule.value === CYCLE;
         document.getElementById('anchorBox').style.display = cycle ? '' : 'none';
-        document.getElementById('holidayBox').style.display = cycle ? 'none' : '';
-        document.getElementById('pvHolidayNote').style.display = cycle ? 'none' : '';
         document.getElementById('segHelp').textContent = cycle
             ? '依序輪流，最後一段結束後回到第 1 段。例如：上班 4、休息 2。'
             : '從星期一開始依序排，天數加起來要剛好 7。例如：上班 5、休息 2 = 週休二日。';

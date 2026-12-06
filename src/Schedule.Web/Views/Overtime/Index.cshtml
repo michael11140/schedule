@@ -76,7 +76,7 @@
                 @foreach (var t in Model.Totals)
                 {
                     var pct = t.Total.Cap > 0 ? Math.Min(100, (double)(t.Total.Total / t.Total.Cap) * 100) : 100;
-                    <div class="ot-total" title="固定 @OvertimeCalculator.Format(t.Total.Fixed) ＋ 登記 @OvertimeCalculator.Format(t.Total.Registered) 小時">
+                    <div class="ot-total" title="固定 @OvertimeCalculator.Format(t.Total.Fixed) ＋ 登記 @OvertimeCalculator.Format(t.Total.Registered)@(t.Total.Holiday > 0 ? $" ＋ 國定假日 {OvertimeCalculator.Format(t.Total.Holiday)}" : "") 小時">
                         <span class="text-truncate">@t.Name</span>
                         <div class="progress" role="progressbar" aria-label="@t.Name 加班時數">
                             <div class="progress-bar @(t.Total.IsOver ? "bg-danger" : "bg-success")" style="width:@pct.ToString("0")%"></div>

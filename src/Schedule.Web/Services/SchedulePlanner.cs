@@ -9,7 +9,7 @@ public record MergeResult(List<Attendance> Inserts, List<Attendance> Updates, Li
 
 /// <summary>
 /// 產生班表的純邏輯：
-/// 1. Plan：依人員班組期間＋班組排法＋國定假日，算出每人每天的班。
+/// 1. Plan：依人員班組期間＋班組排法，算出每人每天的班；國定假日那天，班別「國定假日不出勤」的上班日改成國定假日。
 /// 2. Merge：跟資料庫現有的出勤比對，決定新增、更新、刪除哪些。
 ///    規則：沒有資料的日子一律補上；已有資料的日子，只有「今天以後」而且「沒手動改過」才會被覆蓋。
 /// </summary>
@@ -19,7 +19,8 @@ public static class SchedulePlanner
         IEnumerable<EmployeeCrew> periods,
         IReadOnlyDictionary<string, Crew> crews,
         DateOnly from, DateOnly to,
-        IReadOnlyDictionary<DateOnly, string>? holidays = null)
+        IReadOnlySet<DateOnly>? holidays = null,
+        IReadOnlySet<string>? offOnHolidays = null)
     {
         var result = new List<PlannedDay>();
         foreach (var byEmp in periods.GroupBy(p => p.EmpNo))
@@ -29,13 +30,11 @@ public static class SchedulePlanner
                 var period = byEmp.FirstOrDefault(p => p.Covers(d));
                 if (period is null) continue; // 這天不屬於任何班組（還沒到職、已調離…）
 
-                var kind = RotationCalculator.Resolve(crews[period.CrewCode], d, holidays);
-                var (code, shift) = kind switch
-                {
-                    DayKind.Work => (Codes.Attendance.Work, period.ShiftCode),
-                    DayKind.Holiday => (Codes.Attendance.Holiday, (string?)null),
-                    _ => (Codes.Attendance.Off, (string?)null)
-                };
+                var kind = RotationCalculator.Resolve(crews[period.CrewCode], d);
+                var (code, shift) = kind == DayKind.Off ? (Codes.Attendance.Off, (string?)null)
+                    : holidays?.Contains(d) == true && offOnHolidays?.Contains(period.ShiftCode) == true
+                        ? (Codes.Attendance.Holiday, (string?)null)
+                        : (Codes.Attendance.Work, period.ShiftCode);
                 result.Add(new PlannedDay(period.EmpNo, d, period.CrewCode, shift, code));
             }
         }

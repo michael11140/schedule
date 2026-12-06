@@ -77,6 +77,13 @@
                     <input asp-for="DailyHourCap" type="number" step="0.5" min="1" max="24" class="form-control" />
                     <div class="form-text">上班時數（扣休息）＋加班，超過會提醒</div>
                 </div>
+                <div class="col-sm-8">
+                    <div class="form-check mt-2">
+                        <input asp-for="WorksOnHolidays" class="form-check-input" />
+                        <label asp-for="WorksOnHolidays" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text">勾＝國定假日照常上班，整個班算加班（計入每月加班上限）；不勾＝國定假日那天放假（例如常日班）。</div>
+                </div>
                 <div class="col-sm-4 d-flex align-items-end">
                     <div class="form-check">
                         <input asp-for="IsActive" class="form-check-input" />

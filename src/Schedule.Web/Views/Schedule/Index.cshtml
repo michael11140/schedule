@@ -96,7 +96,8 @@ else
                     @foreach (var d in Model.Dates)
                     {
                         var wk = (int)d.DayOfWeek;
-                        <th class="@(wk is 0 or 6 ? "weekend" : "") @(d == Model.Today ? "today" : "")">
+                        var holiday = Model.Holidays.GetValueOrDefault(d);
+                        <th class="@(wk is 0 or 6 ? "weekend" : "") @(holiday is null ? "" : "holiday") @(d == Model.Today ? "today" : "")" title="@holiday">
                             @d.Day<br /><small>@week[wk]</small>
                         </th>
                     }

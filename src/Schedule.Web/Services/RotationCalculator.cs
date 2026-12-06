@@ -2,13 +2,12 @@ using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
 
-public enum DayKind { Work, Off, Holiday }
+public enum DayKind { Work, Off }
 
-/// <summary>依班組的排法算出某一天上班、休息或國定假日。純計算，不碰資料庫。</summary>
+/// <summary>依班組的排法算出某一天上班或休息。國定假日不在這裡處理，由班別決定（見 SchedulePlanner）。純計算，不碰資料庫。</summary>
 public static class RotationCalculator
 {
-    /// <param name="holidays">日期 → HOLIDAY / MAKEUP；只有「跟隨星期＋依國定假日」的班組會用到。</param>
-    public static DayKind Resolve(Crew crew, DateOnly date, IReadOnlyDictionary<DateOnly, string>? holidays = null)
+    public static DayKind Resolve(Crew crew, DateOnly date)
     {
         var segments = crew.Segments.OrderBy(s => s.Seq).ToList();
         var cycle = segments.Sum(s => s.Days);
@@ -29,15 +28,7 @@ public static class RotationCalculator
             index = Mod(date.DayNumber - anchor.DayNumber, cycle);
         }
 
-        var kind = KindAt(segments, index);
-
-        if (crew.RuleType == Codes.RuleType.Weekly && crew.FollowsHolidays && holidays is not null
-            && holidays.TryGetValue(date, out var h))
-        {
-            if (h == Codes.HolidayKind.Holiday && kind == DayKind.Work) return DayKind.Holiday;
-            if (h == Codes.HolidayKind.Makeup && kind == DayKind.Off) return DayKind.Work;
-        }
-        return kind;
+        return KindAt(segments, index);
     }
 
     private static DayKind KindAt(List<CrewSegment> segments, int index)

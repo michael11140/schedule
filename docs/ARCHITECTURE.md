@@ -381,7 +381,7 @@
 | `Create()` GET | `/Admin/Crews/Create` | 空白表單，預設週期輪班、上 4 休 2、起算日今天 | [Crews/Edit.cshtml](#v-crews-edit) |
 | `Create(CrewInput)` POST | 同上 | 檢查代碼沒重複、規則正確，新增班組和各段 | 成功回清單／失敗回表單 |
 | `Edit(string id)` GET | `/Admin/Crews/Edit/{代碼}` | 讀出班組和各段 | [Crews/Edit.cshtml](#v-crews-edit) |
-| `Edit(string id, CrewInput)` POST | 同上 | 更新班組，各段整批換掉（同一個交易裡先刪再加）。**規則有變**（週期、起算日、跟國定假日）時，已產生的班表從今天起自動重算，過去和手動改過的不動 | 成功回清單／失敗回表單 |
+| `Edit(string id, CrewInput)` POST | 同上 | 更新班組，各段整批換掉（同一個交易裡先刪再加）。**規則有變**（週期、起算日）時，已產生的班表從今天起自動重算，過去和手動改過的不動 | 成功回清單／失敗回表單 |
 | `Delete(string id)` POST | `/Admin/Crews/Delete/{代碼}` | 沒有人員期間、也沒有班表用過才刪除 | 回清單／回編輯頁顯示錯誤 |
 
 規則檢查（`Validate`）：
@@ -389,7 +389,6 @@
 - 至少一段，而且至少一段是上班；每段 1～60 天。
 - 週期輪班一定要有起算日。
 - 照星期排：從星期一算起，各段加起來剛好 7 天。
-- 「跟國定假日」只對照星期排有效，週期輪班會自動設為否（資料庫也有檢查條件擋）。
 
 同一個檔案裡的資料類別：`CrewInput`、`SegmentInput`、`SettingsRules`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -407,7 +406,7 @@
 
 時間檢查：到班～離班、正常工時必填；固定加班、休息 1、休息 2 選填，但開始和結束要一起填；開始不能等於結束。結束比開始早表示跨午夜。要填休息 2 必須先有休息 1。
 
-其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」0～999 小時；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒。
+其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」0～999 小時；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。
 
 同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -428,16 +427,16 @@
 <a id="c-holidays"></a>
 ### [Areas/Admin/Controllers/HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs)
 
-設定 › 國定假日。要登入。資料在 `holidays`（日期是主鍵），排班時由 [RotationCalculator](#s-rotation) 套用，只影響「照星期排＋跟國定假日」的班組。
+設定 › 國定假日。要登入。資料在 `holidays`（日期是主鍵、名稱）。**國定假日是絕對的**：那天上不上班由班別的「國定假日要出勤」決定（[SchedulePlanner.Plan](#s-planner)），新增、刪除後那天已產生的班表馬上重算，今天以前也算（手動改過的不動、工作分配不動）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year)` | `/Admin/Holidays?year=2027` | 這一年的國定假日和補班日（照日期排）、新增表單、目前跟國定假日的班組名稱。沒給年份用今年 | [Holidays/Index.cshtml](#v-holidays) |
-| `Create(HolidayInput)` POST | `/Admin/Holidays/Create` | 檢查：要有日期和名稱、種類是 HOLIDAY 或 MAKEUP、這天還沒設定過。新增後呼叫 `Regenerate` | 回那一年的清單；有錯就重新顯示清單頁 |
+| `Index(int? year)` | `/Admin/Holidays?year=2027` | 這一年的國定假日（照日期排）、新增表單、國定假日放假的班別名稱（`OffShifts`）。沒給年份用今年 | [Holidays/Index.cshtml](#v-holidays) |
+| `Create(HolidayInput)` POST | `/Admin/Holidays/Create` | 檢查：要有日期和名稱、這天還沒設定過。新增後呼叫 `Regenerate` | 回那一年的清單；有錯就重新顯示清單頁 |
 | `Delete(DateOnly id)` POST | `/Admin/Holidays/Delete/2027-01-01` | 刪除一天，再呼叫 `Regenerate` | 回那一年的清單 |
-| `Regenerate(date)` | （內部用） | 那天是今天以後、而且已經產生過班表時，用 `ScheduleGenerator.GenerateAsync(date, date)` 重算那一天（手動改過的不動），訊息寫出幾人有變動；今天以前的不改 | — |
+| `Regenerate(date)` | （內部用） | 用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算那一天（今天以前也算，手動改過的不動），訊息寫出幾人有變動 | — |
 
-沒有修改功能：名稱或種類打錯時刪掉再新增。
+沒有修改功能：名稱打錯時刪掉再新增。
 
 同一個檔案裡的資料類別：`HolidayInput`、`HolidayPageModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -548,7 +547,7 @@
 - **顏色對照表**：平常收起來，右上角只有一個小按鈕「班別顏色對照」（前面是前四個顏色排成 2×2 的色點）。點一下展開下拉（Bootstrap dropdown），直式列出使用中的班別時段、輪休、國定假日、休息日加班、使用中的假別的顏色，最後是「+2 加班時數」「-4 請假時數」；再點一下或點旁邊就收起來。
 - **步驟引導／這個月沒有班表**：同工作分配首頁。
 - **班表**（表格）：
-  - 第一列：日期和星期，週末紅字，今天加藍框。
+  - 第一列：日期和星期，週末紅字，國定假日紅底白字（滑鼠移上去顯示名稱），今天加藍框。
   - 第二列「輪休班組」：每天輪休的是哪個班組，例如 A、B、C。
   - 依「班組＋班別」分組，每組一個標題列，例如「A 班 日班（1 人）」。
   - 每人一列，每天一格。字和底色由 [DayLook](#s-daylook) 決定：上班日用班別時段的「格子顯示字」（沒填就用名稱第一個字）和班別顏色；休／國／加（休息日加班）／假用出勤狀態的顏色。
@@ -702,7 +701,7 @@
 
 班組清單。Model 是 `List<Crew>`，`ViewBag.Members` 是各班組今天的在職人數。
 
-- 每列：代碼、名稱、規則（週期輪班／照星期排）、週期摘要（例如「上4 休2」，跟國定假日的會註明）、起算日、目前人數、狀態、編輯按鈕。
+- 每列：代碼、名稱、規則（週期輪班／照星期排）、週期摘要（例如「上4 休2」）、起算日、目前人數、狀態、編輯按鈕。
 - 停用的班組整列變灰。上方有「新增班組」。
 
 <a id="v-crews-edit"></a>
@@ -712,7 +711,7 @@
 
 - **基本**：代碼（新增時才能輸入）、名稱、規則下拉選單。
 - **週期**：每段一列（上班／休息、天數），可以「加一段」或「移除」；旁邊即時顯示一輪共幾天，照星期排不是 7 天時變紅字。
-- **起算日**（週期輪班才顯示）或 **跟國定假日**（照星期排才顯示，旁邊有「設定國定假日」連結）。
+- **起算日**（週期輪班才顯示）。國定假日上不上班改由班別決定，班組這裡不設定。
 - **預覽**：從這週一起 4 週的月曆，每格標示上或休，今天加藍框。改任何設定都會立刻重畫（頁面底部的 JavaScript，邏輯和 [RotationCalculator](#s-rotation) 相同；照星期排的預覽不含國定假日）。
 - **使用中**勾選、儲存。編輯時另有「刪除班組」（會先跳確認）。
 - 加段、刪段後，JavaScript 會把欄位名稱重新編號成 `Segments[0]`、`Segments[1]`…，送出時 ASP.NET 才對得上。
@@ -720,7 +719,7 @@
 <a id="v-shifts-index"></a>
 ### [Areas/Admin/Views/Shifts/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Index.cshtml)
 
-班別時段清單。Model 是 `List<ShiftType>`。每列：顏色方塊＋代碼、名稱＋月班表格子的樣子、到班～離班、正常工時、固定加班、休息（兩段分兩行）、月加班上限、每日工時上限、狀態、編輯按鈕。沒填的時段顯示「—」。
+班別時段清單。Model 是 `List<ShiftType>`。每列：顏色方塊＋代碼、名稱＋月班表格子的樣子、到班～離班、正常工時、固定加班、休息（兩段分兩行）、月加班上限、每日工時上限、國定假日（出勤／放假）、狀態、編輯按鈕。沒填的時段顯示「—」。
 
 <a id="v-shifts-edit"></a>
 ### [Areas/Admin/Views/Shifts/Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Edit.cshtml)
@@ -729,7 +728,7 @@
 
 - 代碼、名稱、格子顯示字（空白 = 名稱第一個字）、顏色（取色器）。
 - 時間表格：到班～離班、正常工時、固定加班、休息 1、休息 2，每列「開始」「結束」兩個時間欄，右邊寫必填或選填。
-- 每月加班上限（小時）、每日工時上限（小時）、使用中。編輯時另有「刪除班別」。
+- 每月加班上限（小時）、每日工時上限（小時）、國定假日要出勤（勾選框）、使用中。編輯時另有「刪除班別」。
 
 <a id="v-leavetypes"></a>
 ### [Areas/Admin/Views/LeaveTypes/Index.cshtml、Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/LeaveTypes/)
@@ -742,9 +741,9 @@
 國定假日。Model 是 `HolidayPageModel`。
 
 - 標題旁 ‹ 年份 › 切換年份。
-- 說明只影響哪些班組；列出目前跟國定假日的班組，沒有的話紅字提醒「這裡的設定不會影響班表」。
-- **新增表單**：日期、名稱、種類（放假／補班）、新增。
-- **清單**：日期、星期、名稱、種類（放假灰色、補班黃色標籤）、刪除（跳確認視窗）。
+- 說明國定假日的規則；列出國定假日放假的班別（連到班別時段），沒有的話紅字提醒「所有班別國定假日都照常上班」。
+- **新增表單**：日期、名稱、新增。
+- **清單**：日期、星期、名稱、刪除（跳確認視窗）。
 
 <a id="v-tasks-index"></a>
 ### [Areas/Admin/Views/TaskItems/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Index.cshtml)
@@ -802,10 +801,10 @@
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`DailyHourCap` 每日工時上限（預設 12）；`Color` 顏色；`IsActive` 啟用 |
-| `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`FollowsHolidays` 是否跟國定假日（只對 WEEKLY 有效）；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
+| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
+| `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
 | `CrewSegment` → `crew_segments` | 班組的一段：上班或休息幾天 | `CrewCode`、`Seq` 順序、`Kind`（WORK／OFF）、`Days` 天數。例如做四休二 = 「WORK 4 → OFF 2」 |
-| `Holiday` → `holidays` | 國定假日、補班日 | `HolidayDate`、`Name`、`Kind`（HOLIDAY 放假／MAKEUP 補班） |
+| `Holiday` → `holidays` | 國定假日 | `HolidayDate`、`Name`。那天上不上班看班別的 `WorksOnHolidays` |
 | `Employee` → `employees` | 人員 | `EmpNo` 工號（主鍵）、`Name`、`EmpType`（DL／IDL／A-TEAM）、`IsActive` 在職、`Note`、`CrewPeriods` 班組期間 |
 | `EmployeeCrew` → `employee_crews` | 人員班組期間：某人從哪天到哪天屬於哪個班組、上哪個班別 | `EmpNo`、`StartDate`、`EndDate`（空 = 至今）、`CrewCode`、`ShiftCode`、`Note`。方法 `Covers(date)` 判斷某天是否在這段期間內。同一人的期間不能重疊（資料庫強制） |
 
@@ -844,7 +843,6 @@
 |---|---|
 | `RuleType` | `CYCLE` 循環、`WEEKLY` 跟隨星期 |
 | `SegmentKind` | `WORK`、`OFF` |
-| `HolidayKind` | `HOLIDAY` 放假、`MAKEUP` 補班 |
 | `Attendance` | `WORK`、`OFF`、`HOLIDAY`、`OT`、`LEAVE` |
 | `EmpType` | `DL`、`IDL`、`A-TEAM` |
 
@@ -854,6 +852,7 @@
 EF Core 和資料庫之間的橋樑。
 
 - **DbSet**：每張表一個，例如 `db.Employees`、`db.Attendances`，Controller 和 Service 透過它們查詢、寫入。
+- `HolidayDatesAsync(from, to)`：這段期間的國定假日日期，排班、加班合計、月班表共用。
 - **OnModelCreating**：設定每張表的
   - 主鍵：例如 `attendances` 是（工號＋日期）
   - 外鍵：例如出勤的班組必須存在於 `crews`
@@ -891,6 +890,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_ShiftShortName.cs` | `shift_types` 加 `short_name`（格子顯示字） |
 | `*_ShiftDailyHourCap.cs` | `shift_types` 加 `daily_hour_cap`（每日工時上限，預設 12） |
 | `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
+| `*_HolidayByShift.cs` | `shift_types` 加 `works_on_holidays`；拿掉 `crews.follows_holidays`、`holidays.kind`（補班刪掉）。原本用在跟國定假日班組的班別自動設成國定假日放假 |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -911,7 +911,7 @@ EF Core 和資料庫之間的橋樑。
 | `TodayViewModel` | 同上 | 工作分配 | 日期、今天、上班的組、沒上班的組、第一次使用進度、這天的分配表 `Board`、有沒有工作 `HasTasks`、每日備註 `Note` 與修改時間 `NoteUpdatedAt`、沒顯示在表上的工作 `Orphans` |
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
-| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、第一次使用進度、日期清單 |
+| `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、國定假日 `Holidays`（日期 → 名稱）、第一次使用進度、日期清單 |
 | `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、備註 |
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
@@ -930,12 +930,12 @@ EF Core 和資料庫之間的橋樑。
 | `TaskPerson`、`TaskPeopleGroup` | 同上 | 工作表單 | 可勾選的人（工號、姓名、是否上班、當天請假與已有工作）和分組 |
 | `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、從哪筆複製（`CopyFrom`）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
 | `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
-| `HolidayInput`、`HolidayPageModel` | [HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs) | 國定假日 | 日期、名稱、種類（放假／補班）；頁面：年份、當年清單、表單內容、跟國定假日的班組名稱 |
+| `HolidayInput`、`HolidayPageModel` | [HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs) | 國定假日 | 日期、名稱；頁面：年份、當年清單、表單內容、國定假日放假的班別名稱 |
 | `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
 | `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
 | `CrewChangeInput` | 同上 | 調班組 | 工號、新班組、新班別、生效日、異動原因 |
-| `CrewInput`、`SegmentInput` | [CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs) | 新增、編輯班組 | 代碼、名稱、規則、起算日、跟國定假日、使用中、各段（上班／休息、天數）；`IsNew` 區分新增或編輯 |
+| `CrewInput`、`SegmentInput` | [CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs) | 新增、編輯班組 | 代碼、名稱、規則、起算日、使用中、各段（上班／休息、天數）；`IsNew` 區分新增或編輯 |
 | `SettingsRules` | 同上 | 各設定頁 | 代碼格式規則和錯誤訊息 |
 | `ShiftInput` | [ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs) | 新增、編輯班別 | 代碼、名稱、格子顯示字、5 組時段的開始結束、月加班上限、每日工時上限、顏色、使用中 |
 | `TaskCategoryInput` | [TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs) | 新增、編輯工作類別 | 代碼、名稱、顏色、使用中 |
@@ -959,14 +959,13 @@ EF Core 和資料庫之間的橋樑。
 
 | 方法 | 做什麼 |
 |---|---|
-| `Resolve(crew, date, holidays)` | 回傳某班組在某天是 `Work`、`Off` 還是 `Holiday` |
+| `Resolve(crew, date)` | 回傳某班組在某天是 `Work` 還是 `Off`（國定假日不在這裡處理） |
 | `KindAt(segments, index)` | 第 index 天落在哪一段 |
 | `Mod(a, n)` | 取餘數，負數也回正值，所以起算日之前的日期也算得出來 |
 
 計算方式：
 - **CYCLE**：第幾天 =（日期 − 起算日）除以循環天數的餘數。例如做四休二循環 6 天：第 0–3 天上班、第 4–5 天休。
 - **WEEKLY**：星期一是第 0 天，分段合計必須是 7 天。
-- **國定假日**：只有 WEEKLY 且 `FollowsHolidays` 的班組才套用。上班日遇到假日改成放假，休息日遇到補班改成上班。
 
 <a id="s-planner"></a>
 ### [Services/SchedulePlanner.cs](../src/Schedule.Web/Services/SchedulePlanner.cs)
@@ -975,7 +974,7 @@ EF Core 和資料庫之間的橋樑。
 
 | 方法 | 做什麼 |
 |---|---|
-| `Plan(periods, crews, from, to, holidays)` | 對每個人、每一天：找出這天有效的班組期間 → 用 `RotationCalculator` 算上班或休息 → 產生 `PlannedDay`（工號、日期、班組、班別、出勤狀態）。這天不屬於任何期間就跳過 |
+| `Plan(periods, crews, from, to, holidays, offOnHolidays)` | 對每個人、每一天：找出這天有效的班組期間 → 用 `RotationCalculator` 算上班或休息 → 上班日遇到國定假日、而且班別在 `offOnHolidays`（國定假日不出勤）時改成國定假日（班別空白），其他班別照常上班 → 產生 `PlannedDay`（工號、日期、班組、班別、出勤狀態）。這天不屬於任何期間就跳過 |
 | `Merge(planned, existing, empNos, from, to, today)` | 跟資料庫現有的出勤比對，分成三類：<br>• **新增**：這天還沒有資料<br>• **更新**：有資料、內容不同，而且「今天以後」且「沒手動改過」<br>• **刪除**：規則算不出來（例如已調離），而且「今天以後」且「沒手動改過」 |
 | `CanOverwrite(a, today)` | 可以覆蓋的條件：日期 ≥ 今天，而且不是手動改過的 |
 
@@ -989,7 +988,8 @@ EF Core 和資料庫之間的橋樑。
 | 方法 | 做什麼 |
 |---|---|
 | `GenerateMonthsAsync(startMonth, months = 2, onlyEmpNo)` | 從某月 1 號起，產生 N 個月 |
-| `GenerateAsync(from, to, onlyEmpNo)` | 1. 讀班組和分段、這段期間的國定假日、在職人員的班組期間、現有出勤<br>2. `SchedulePlanner.Plan` 計算<br>3. `SchedulePlanner.Merge` 比對<br>4. 寫回資料庫<br>`onlyEmpNo` 有值時只處理這個人（調班組時用）。<br>有加班或請假紀錄的日子不會被刪除，免得紀錄跟著消失 |
+| `RegenerateDaysAsync(days)` | 國定假日是絕對的：重算這些日子（沒給就是所有國定假日）已經產生的班表，一天一天用 `GenerateAsync(d, d, includePast: true)`；回傳有變動的人天數。新增、刪除國定假日，或改了班別的「國定假日要出勤」時用 |
+| `GenerateAsync(from, to, onlyEmpNo, includePast)` | `includePast` 為 true 時今天以前的日子也重算（手動改過的仍然不動）。<br>1. 讀班組和分段、這段期間的國定假日、國定假日不出勤的班別、在職人員的班組期間、現有出勤<br>2. `SchedulePlanner.Plan` 計算<br>3. `SchedulePlanner.Merge` 比對<br>4. 寫回資料庫<br>`onlyEmpNo` 有值時只處理這個人（調班組時用）。<br>有加班或請假紀錄的日子不會被刪除，免得紀錄跟著消失 |
 
 回傳 `GenerateSummary`：起訖日、新增、更新、刪除的天數。
 
@@ -1010,10 +1010,10 @@ EF Core 和資料庫之間的橋樑。
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
-| `MonthTotals(attendances, overtimes, shifts)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班；上限用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`，沒有就用 46 |
+| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班＋國定假日上班的整個班（`ShiftWorkHours`）；上限用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`，沒有就用 46 |
 | `Format(hours)` | 顯示用：2 → 「2」、1.5 → 「1.5」 |
 
-資料類別：`MonthOvertime`（工號、固定、登記、上限；`Total` 合計、`IsOver` 是否超過）。
+資料類別：`MonthOvertime`（工號、固定、登記、上限、國定假日 `Holiday`；`Total` 合計、`IsOver` 是否超過）。
 
 <a id="s-leave"></a>
 ### [Services/LeaveCalculator.cs](../src/Schedule.Web/Services/LeaveCalculator.cs)
@@ -1090,7 +1090,7 @@ EF Core 和資料庫之間的橋樑。
 | 區塊 | 內容 |
 |---|---|
 | 全站 | 字型（微軟正黑體）、背景色 |
-| 月班表 `.sched` | 表格框線、固定的姓名欄和日期列、週末紅字、今天藍框、分組標題、沒資料的斜線底、圖例 |
+| 月班表 `.sched` | 表格框線、固定的姓名欄和日期列、週末紅字、國定假日 `th.holiday` 紅底白字、今天藍框、分組標題、沒資料的斜線底、圖例 |
 | 功能列 `.main-nav`、`.sub-nav` | 選單反白、滑過效果、子選單底線、🔒 大小；功能列捲動時固定在上方 |
 | 步驟引導 `.steps` | 圓形編號、完成打勾、下一步藍色 |
 | 工作分配首頁 `.today-group` | 分組區塊、人員小卡 |
@@ -1136,15 +1136,15 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `RotationCalculatorTests.ThreeCrewsFourTwo_ExactlyOneCrewRestsEachDay` | 三組錯開兩天的做四休二（虛構班組 A/B/C），每天剛好一組輪休，順序正確 |
 | `RotationCalculatorTests.Cycle_WorksBeforeAnchorDate` | 起算日之前的日期也算得對 |
 | `RotationCalculatorTests.Cycle_MultipleSegments` | 多段的循環（做二休三做二休二，一輪 9 天） |
-| `RotationCalculatorTests.Weekly_FollowsHolidaysAndMakeupDays` | 週休型班組遇國定假日放假、遇補班上班 |
-| `RotationCalculatorTests.Cycle_IgnoresHolidays` | 循環型班組不受國定假日影響 |
 | `SchedulePlannerTests.Plan_UsesPeriodShiftAndSwitchesCrewOnStartDate` | 用期間的班別；調班組時從生效日切換 |
+| `SchedulePlannerTests.Plan_HolidayFollowsShift_OffShiftGetsHoliday_OthersWork` | 國定假日：不出勤的班別改成國定假日，其他班別照常上班，輪休照樣休（虛構班別 REG/DAY） |
 | `SchedulePlannerTests.Plan_SkipsDaysWithoutPeriod` | 不屬於任何期間的日子不產生 |
 | `SchedulePlannerTests.Merge_KeepsPastAndManualDays_UpdatesFutureAutoDays` | 過去和手動改過的不動，未來的自動資料會更新 |
 | `OvertimeCalculatorTests.Hours_HandlesOvernight` | 一般、跨夜、半小時的時數 |
 | `OvertimeCalculatorTests.Overlaps_TouchingIsNotOverlap` | 重疊判斷，相接不算、跨夜也算得對 |
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |
+| `OvertimeCalculatorTests.MonthTotals_HolidayWorkCountsWholeShift` | 國定假日上班整個班（扣休息）算加班、計入上限；國定假日放假的不算 |
 | `LeaveCalculatorTests.Hours_SubtractsBreaks` | 上半天、下半天、整個班、跨過休息的請假時數 |
 | `LeaveCalculatorTests.Hours_NightShiftAcrossMidnight` | 跨夜班別的請假時數（扣掉午夜的休息） |
 | `LeaveCalculatorTests.Within_ChecksShiftSpan` | 請假超出到班～離班會被擋 |

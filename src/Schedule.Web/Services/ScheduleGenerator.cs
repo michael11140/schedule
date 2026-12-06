@@ -16,13 +16,31 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
         return await GenerateAsync(from, to, onlyEmpNo);
     }
 
-    public async Task<GenerateSummary> GenerateAsync(DateOnly from, DateOnly to, string? onlyEmpNo = null)
+    /// <summary>
+    /// 國定假日是絕對的：重算這些日子（沒給就是所有國定假日）已經產生的班表，今天以前也算；手動改過的不動。
+    /// 回傳有變動的人天數。新增、刪除國定假日，或改了班別的「國定假日要出勤」時用。
+    /// </summary>
+    public async Task<int> RegenerateDaysAsync(IEnumerable<DateOnly>? days = null)
     {
-        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var dates = days?.ToList() ?? await db.Holidays.Select(h => h.HolidayDate).ToListAsync();
+        var scheduled = await db.Attendances.Where(a => dates.Contains(a.WorkDate)).Select(a => a.WorkDate).Distinct().ToListAsync();
+        var changed = 0;
+        foreach (var d in scheduled.Order())
+        {
+            var s = await GenerateAsync(d, d, includePast: true);
+            changed += s.Inserted + s.Updated + s.Deleted;
+        }
+        return changed;
+    }
+
+    /// <param name="includePast">true 時今天以前的日子也重算（國定假日是絕對的，新增、刪除國定假日時用）；手動改過的仍然不動。</param>
+    public async Task<GenerateSummary> GenerateAsync(DateOnly from, DateOnly to, string? onlyEmpNo = null, bool includePast = false)
+    {
+        var today = includePast ? DateOnly.MinValue : DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
         var crews = await db.Crews.Include(c => c.Segments).ToDictionaryAsync(c => c.Code);
-        var holidays = await db.Holidays.Where(h => h.HolidayDate >= from && h.HolidayDate <= to)
-            .ToDictionaryAsync(h => h.HolidayDate, h => h.Kind);
+        var holidays = await db.HolidayDatesAsync(from, to);
+        var offOnHolidays = (await db.ShiftTypes.Where(s => !s.WorksOnHolidays).Select(s => s.Code).ToListAsync()).ToHashSet();
 
         var periodQuery = db.EmployeeCrews
             .Where(p => p.Employee!.IsActive && p.StartDate <= to && (p.EndDate == null || p.EndDate >= from));
@@ -37,7 +55,7 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
         if (onlyEmpNo is not null) existingQuery = existingQuery.Where(a => a.EmpNo == onlyEmpNo);
         var existing = await existingQuery.ToListAsync();
 
-        var planned = SchedulePlanner.Plan(periods, crews, from, to, holidays);
+        var planned = SchedulePlanner.Plan(periods, crews, from, to, holidays, offOnHolidays);
         var merge = SchedulePlanner.Merge(planned, existing, empNos, from, to, today);
 
         // 有加班或請假紀錄的日子不刪，免得紀錄跟著消失（資料庫也會擋）

@@ -313,7 +313,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var emps = attendances.Select(a => a.EmpNo).ToList();
         var monthAtt = await db.Attendances.AsNoTracking().Where(a => a.WorkDate >= first && a.WorkDate <= last && emps.Contains(a.EmpNo)).ToListAsync();
         var monthOt = await db.Overtimes.AsNoTracking().Where(o => o.WorkDate >= first && o.WorkDate <= last && emps.Contains(o.EmpNo)).ToListAsync();
-        var totals = OvertimeCalculator.MonthTotals(monthAtt, monthOt, shifts);
+        var totals = OvertimeCalculator.MonthTotals(monthAtt, monthOt, shifts, await db.HolidayDatesAsync(first, last));
         return attendances.ToDictionary(a => a.EmpNo, a =>
         {
             var (hours, cap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves);

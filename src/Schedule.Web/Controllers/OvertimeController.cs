@@ -283,7 +283,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var last = first.AddMonths(1).AddDays(-1);
         var attendances = await db.Attendances.Where(a => a.WorkDate >= first && a.WorkDate <= last).ToListAsync();
         var overtimes = await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync();
-        return OvertimeCalculator.MonthTotals(attendances, overtimes, shifts);
+        return OvertimeCalculator.MonthTotals(attendances, overtimes, shifts, await db.HolidayDatesAsync(first, last));
     }
 
     private async Task<OvertimePageModel> BuildPage(DateOnly first, string? emp, OvertimeInput input)
@@ -310,7 +310,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 OvertimeCalculator.Hours(o.StartTime, o.EndTime)))
             .ToList();
 
-        var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts).Values
+        var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts, await db.HolidayDatesAsync(first, last)).Values
             .Where(t => t.Total > 0 && (string.IsNullOrEmpty(emp) || t.EmpNo == emp))
             .OrderByDescending(t => t.Total)
             .Select(t => new OvertimeTotalRow(t.EmpNo, names.GetValueOrDefault(t.EmpNo, t.EmpNo), t))
