@@ -52,6 +52,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
+    /// <summary>清單不用登入（只看不改）；新增、修改、刪除才要登入。</summary>
+    [AllowAnonymous]
     public async Task<IActionResult> Index(int? year, int? month, string? emp)
     {
         var first = new DateOnly(year ?? Today.Year, month ?? Today.Month, 1);

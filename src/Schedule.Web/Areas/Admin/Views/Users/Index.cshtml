@@ -68,7 +68,7 @@
                 <tr class="collapse" id="@key">
                     <td colspan="5" class="bg-light">
                         <form asp-action="ResetPassword" asp-route-id="@u.Username" method="post" class="row g-2 align-items-end"
-                              data-confirm="確定重設 @u.Username 的密碼？他原本的密碼就不能用了。">
+                              data-confirm="確定重設 @u.Username 的密碼？他原本的密碼就不能用了。" data-confirm-ok="確定重設">
                             <div class="col-sm-5">
                                 <label class="form-label small mb-0">新密碼（至少 8 個字）</label>
                                 <input type="password" name="newPassword" class="form-control form-control-sm" minlength="8" required autocomplete="new-password" />

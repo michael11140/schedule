@@ -62,6 +62,8 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
     /// <summary>一次最多登記幾天，避免手誤選到一整年。</summary>
     private const int MaxDays = 62;
 
+    /// <summary>清單不用登入（只看不改）；新增、修改、刪除才要登入。</summary>
+    [AllowAnonymous]
     public async Task<IActionResult> Index(int? year, int? month, string? emp)
     {
         var first = new DateOnly(year ?? Today.Year, month ?? Today.Month, 1);

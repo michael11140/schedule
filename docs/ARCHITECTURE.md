@@ -226,7 +226,7 @@
 <a id="c-overtime"></a>
 ### [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs)
 
-加班請假 › 加班。要登入。
+加班請假 › 加班。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要登入。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -246,7 +246,7 @@
 <a id="c-leave"></a>
 ### [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs)
 
-加班請假 › 請假。要登入。
+加班請假 › 請假。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要登入。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -1132,7 +1132,7 @@ EF Core 和資料庫之間的橋樑。
 |---|---|
 | 班表 | 月班表、產生班表 🔒 |
 | 工作分配 | 工作分配（首頁，原本的「今日」） |
-| 加班請假 | 加班 🔒、請假 🔒 |
+| 加班請假 | 加班、請假（看清單不用登入，新增、修改、刪除要登入） |
 | 統計 | 統計 |
 | 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼、帳號管理（全部 🔒）。改密碼在 AccountController，帳號管理在 Admin 的 UsersController（只有超級管理者能新增、重設） |
 
@@ -1166,7 +1166,7 @@ EF Core 和資料庫之間的橋樑。
 
 時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
 
-工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
+工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入；失敗時伺服器回的訊息先放進 `sessionStorage.flashError`，重新載入後在頁面上方顯示紅色訊息（和 `TempData["Error"]` 同樣式），不用 `alert()`（有些瀏覽器不顯示它）。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
 
 拖到班外問要不要報加班：每個直行有 `data-allowed`（這個人能上班的時段：班＋已登記的加班，`起-迄` 分鐘，和 `.tv` 的 `data-start` 同一條軸）、`data-room-day`、`data-room-month`（還能加班幾分鐘）。新增（拖一段）、移動、複製、拉色塊上下緣放開時先呼叫 `decide(col, a, b, mode)`：都在 `data-allowed` 裡就照舊；超出時算出要報的加班（和後端一樣 15 分鐘往外取整），跳出視窗（Bootstrap modal），內容只有「某某 加班上限到 HH:mm（每日工時上限／每月加班上限）」，按鈕「加班到 HH:mm」（到班前是「HH:mm 開始加班」）／「不加班」／取消。上限只提醒：超過時訊息多一句「這次會超過上限，仍可以登記」，「加班到」照樣報到底；另外多一個「加到上限」按鈕（`data-pick="cap"`）：剩下的額度（取 min(每日, 每月) 往下取整到 15 分鐘）接在超出的那一邊（下班後優先、不然到班前），工作照同樣規則夾進延長後的時段，送出時帶 `overtime=true`，後端報的加班剛好在額度內；額度不到 15 分鐘就沒有這個按鈕。選加班 → 送出時多帶 `overtime=true`（拖一段新增是帶到新增頁網址）；選不加班 → 時間夾回和這段重疊最多的那段能上班的時段（`move` 長度不變往內挪，`resize` 切掉超出的部分）；取消 → 不動（拉上下緣的色塊還原）。
 
@@ -1176,7 +1176,7 @@ EF Core 和資料庫之間的橋樑。
 
 日期欄位一律「年/月/日」：瀏覽器內建的 `input[type=date]`、`input[type=month]` 會依電腦語系顯示（例如 12/07/2026），所以頁面載入時把每個這種欄位包成 `.input-group.date-box`：前面一個文字框 `.date-text`（id 是原 id 加 `_text`，原本指向它的 `<label>` 改指向文字框；顯示 `2026/12/07`，月份 `2026/12`），後面 📅 按鈕呼叫原欄位的 `showPicker()`。原欄位加上 `.date-native` 藏起來，送出的仍是它的 ISO 值（`2026-12-07`），後端不用改。文字框接受 `/`、`-`、`.` 分隔或 8 碼數字，離開或按 Enter 時寫回原欄位並觸發 `input`、`change`（頁面原本的 onchange 照常運作，例如工作分配換日期、加班重抓班別）；格式不對加 `is-invalid` 紅框、不改原值。頁面程式設定原欄位 `.value`（例如請假自動帶結束日期）時，也會同步到文字框（覆寫該欄位的 `value` setter）。原欄位 `disabled` 時文字框和按鈕也停用。
 
-刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。
+刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。不是刪除的（修改班組期間、重設密碼）另外加 `data-confirm-ok="確定修改"`：標題改成「確認」、按鈕寫那個字並改成藍色。
 
 `wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
 

@@ -6,11 +6,12 @@
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
     string[] week = ["日", "一", "二", "三", "四", "五", "六"];
+    var canEdit = User.Identity?.IsAuthenticated == true;   // 沒登入只能看清單，不能新增、修改、刪除
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
     <h1 class="h4 mb-0 me-2">加班</h1>
-    <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ 新增加班</a>
+    @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ 新增加班</a> }
 </div>
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
@@ -52,11 +53,14 @@
                         <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
                         <td class="small">@r.Ot.Note</td>
                         <td class="text-end text-nowrap">
-                            <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
-                            <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
-                                  data-confirm="確定刪除 @r.Name @r.Ot.WorkDate.ToString("M/d") @r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm") 的加班？">
-                                <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
-                            </form>
+                            @if (canEdit)
+                            {
+                                <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
+                                <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
+                                      data-confirm="確定刪除 @r.Name @r.Ot.WorkDate.ToString("M/d") @r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm") 的加班？">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                                </form>
+                            }
                         </td>
                     </tr>
                 }

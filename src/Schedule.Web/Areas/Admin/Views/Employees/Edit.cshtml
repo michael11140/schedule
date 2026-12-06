@@ -102,7 +102,7 @@
                     <tr class="collapse" id="@key">
                         <td colspan="6" class="bg-light">
                             <form asp-action="UpdatePeriod" asp-route-id="@Model.EmpNo" method="post" class="row g-2 align-items-end"
-                                  data-confirm="確定修改 @label？已產生的班表會重算（今天以前也算）。">
+                                  data-confirm="確定修改 @label？已產生的班表會重算（今天以前也算）。" data-confirm-ok="確定修改">
                                 <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
                                 <div class="col-sm-3">
                                     <label class="form-label small mb-0">開始日</label>

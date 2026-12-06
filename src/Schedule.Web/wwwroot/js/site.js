@@ -26,7 +26,8 @@
 })();
 
 // 刪除前確認（<form data-confirm="確定刪除這筆…？">）：按刪除時在頁面上跳出確認視窗（Bootstrap modal），
-// 按「確定刪除」才送出。不用瀏覽器的 confirm()，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消。
+// 按「確定刪除」才送出。不是刪除的（修改、重設密碼）加 data-confirm-ok="確定修改"，按鈕和標題改成那個字、按鈕變藍色。
+// 不用瀏覽器的 confirm()，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消。
 (() => {
     let modal, pending;
     function dialog() {
@@ -39,7 +40,7 @@
             <div class="modal-dialog modal-dialog-centered modal-sm">
                 <div class="modal-content">
                     <div class="modal-header py-2">
-                        <h5 class="modal-title h6">確認刪除</h5>
+                        <h5 class="modal-title h6" data-title>確認刪除</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
                     </div>
                     <div class="modal-body" data-msg></div>
@@ -68,6 +69,11 @@
         e.preventDefault();
         const m = dialog();
         m.el.querySelector('[data-msg]').textContent = form.dataset.confirm;
+        const ok = form.dataset.confirmOk;
+        const btn = m.el.querySelector('[data-ok]');
+        btn.textContent = ok || '確定刪除';
+        btn.className = 'btn btn-sm ' + (ok ? 'btn-primary' : 'btn-danger');
+        m.el.querySelector('[data-title]').textContent = ok ? '確認' : '確認刪除';
         pending = form;
         m.show();
     });
@@ -303,7 +309,8 @@
 
     async function post(url, data) {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ __RequestVerificationToken: token(), ...data }) });
-        if (!res.ok) alert(await res.text() || '儲存失敗');
+        // 失敗時把訊息記下來，重新載入後顯示在頁面上方（不用 alert()，有些瀏覽器不顯示它）
+        if (!res.ok) sessionStorage.setItem('flashError', (await res.text()) || '儲存失敗');
         location.reload();
     }
 
@@ -706,4 +713,24 @@
     }
 
     document.querySelectorAll('input[type="date"], input[type="month"]').forEach(setup);
+})();
+
+// 拖曳存檔失敗時（post() 記在 sessionStorage）：重新載入後在頁面上方顯示紅色訊息，和伺服器的 TempData["Error"] 一樣的樣子
+(() => {
+    const msg = sessionStorage.getItem('flashError');
+    if (!msg) return;
+    sessionStorage.removeItem('flashError');
+    const main = document.querySelector('main');
+    if (!main) return;
+    const box = document.createElement('div');
+    box.className = 'alert alert-danger alert-dismissible fade show';
+    box.setAttribute('role', 'alert');
+    box.textContent = msg;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn-close';
+    close.dataset.bsDismiss = 'alert';
+    close.setAttribute('aria-label', '關閉');
+    box.append(close);
+    main.prepend(box);
 })();
