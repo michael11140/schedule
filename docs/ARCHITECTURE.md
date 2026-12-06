@@ -37,7 +37,7 @@
 | [TasksController.cs](#c-tasks) | `/Tasks` | 工作分配：每人一直行、每小時一橫列的分配表，新增修改刪除工作、每日備註 |
 | [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員 |
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
-| [PlannedControllers.cs](#c-planned) | `/Stats` | 統計（開發中） |
+| [StatsController.cs](#c-stats) | `/Stats` | 統計：每月加班表、匯出 CSV |
 | [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
 | [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
@@ -191,7 +191,7 @@
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | EF Core 連 PostgreSQL |
 | `EFCore.NamingConventions` | 欄位名稱自動轉成 snake_case |
 | `Microsoft.EntityFrameworkCore.Design` | `dotnet ef` 指令（migration）需要 |
-| `ClosedXML` | 讀寫 Excel，之後匯出統計用 |
+| `ClosedXML` | 讀寫 Excel（統計匯出目前用 CSV，沒用到它） |
 
 ---
 
@@ -311,14 +311,18 @@
 | `Index()` | `/Home` | 轉到首頁（工作分配）（相容舊網址） | — |
 | `Error()` | `/Home/Error` | 正式環境發生錯誤時顯示，帶上請求編號方便查記錄 | [Error.cshtml](#v-error) |
 
-<a id="c-planned"></a>
-### [PlannedControllers.cs](../src/Schedule.Web/Controllers/PlannedControllers.cs)
+<a id="c-stats"></a>
+### [StatsController.cs](../src/Schedule.Web/Controllers/StatsController.cs)
 
-之後才會做的功能。現在先佔住選單位置，點進去會說明之後要做什麼。
+統計。只看不改，**不用登入**。數字用 [OvertimeCalculator.MonthTotals](#s-overtime) 算，和加班頁的「本月累計」一樣。
 
-| 類別 | 方法 | 網址 | 需要登入 | 顯示的 View |
-|---|---|---|---|---|
-| `StatsController` | `Index()` | `/Stats` | 不用 | [ComingSoon.cshtml](#v-comingsoon)（統計） |
+| 方法 | 網址 | 做什麼 | 回傳 |
+|---|---|---|---|
+| `Index(int? year, int? month)` | `/Stats?year=2026&month=12` | 這個月有班表的每個人一列（含 0 小時），照工號排。沒給年月用這個月 | [Stats/Index.cshtml](#v-stats-index) |
+| `Csv(int? year, int? month)` | `/Stats/Csv?year=2026&month=12` | 同樣的資料匯出成 CSV，UTF-8 加 BOM（Excel 直接開不會亂碼），檔名 `加班統計_2026-12.csv` | 檔案 |
+| `ToCsv(rows)`（static） | — | CSV 內容：表頭「工號,姓名,固定加班,登記加班,國定假日,合計,上限,超過上限」，時數最多兩位小數（不受語系影響），有逗號、引號的欄位加引號，換行用 CRLF | 字串 |
+
+資料類別：`StatsRow`（工號、姓名、`MonthOvertime`）、`StatsPageModel`（月份第一天、各列）。
 
 <a id="c-employees"></a>
 ### [Areas/Admin/Controllers/EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs)
@@ -566,6 +570,15 @@
 - 標題旁「＋ 新增加班」按鈕：到 [新增加班](#v-overtime-create)，帶入預設日期 `NewDate`。
 - **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、當天班別（色塊）、時間、時數、備註、編輯、刪除（刪除前跳確認視窗，寫出是誰、哪天、幾點）。窄畫面時表格自己左右捲動。
 - **本月累計**：每人一條進度條（固定加班＋登記加班 / 每月上限），超過變紅；滑鼠停著顯示固定和登記各幾小時。
+
+<a id="v-stats-index"></a>
+### [Views/Stats/Index.cshtml](../src/Schedule.Web/Views/Stats/Index.cshtml)
+
+統計頁。Model 是 `StatsPageModel`。
+
+- ‹ › 切換月份；右邊「匯出 CSV」（這個月沒資料時按不了）。
+- 說明合計怎麼算；有人超過上限時紅字寫「有 N 人超過上限」。
+- **表格**：人員（姓名＋工號）、固定加班、登記加班、國定假日、合計、上限。超過上限的列紅底（`table-danger`），合計紅字並寫「超過 X」。
 
 <a id="v-overtime-create"></a>
 ### [Views/Overtime/Create.cshtml](../src/Schedule.Web/Views/Overtime/Create.cshtml)
@@ -1145,6 +1158,7 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |
 | `OvertimeCalculatorTests.MonthTotals_HolidayWorkCountsWholeShift` | 國定假日上班整個班（扣休息）算加班、計入上限；國定假日放假的不算 |
+| `StatsCsvTests.ToCsv_HeaderRowsTwoDecimalsAndOverFlag` | 統計 CSV：表頭、兩位小數、超過上限寫「是」、姓名有逗號和引號時加引號（虛構人員小明、小華） |
 | `LeaveCalculatorTests.Hours_SubtractsBreaks` | 上半天、下半天、整個班、跨過休息的請假時數 |
 | `LeaveCalculatorTests.Hours_NightShiftAcrossMidnight` | 跨夜班別的請假時數（扣掉午夜的休息） |
 | `LeaveCalculatorTests.Within_ChecksShiftSpan` | 請假超出到班～離班會被擋 |

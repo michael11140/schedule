@@ -1,0 +1,60 @@
+@using Schedule.Web.Services
+@model Schedule.Web.Controllers.StatsPageModel
+@{
+    ViewData["Title"] = "統計";
+    var prev = Model.First.AddMonths(-1);
+    var next = Model.First.AddMonths(1);
+    string F(decimal v) => OvertimeCalculator.Format(v);
+    var over = Model.Rows.Count(r => r.Ot.IsOver);
+}
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h4 mb-0 me-2">統計</h1>
+</div>
+
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
+    <h2 class="h5 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")加班</h2>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <a asp-action="Csv" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month"
+       class="btn btn-outline-primary btn-sm ms-auto @(Model.Rows.Count == 0 ? "disabled" : "")">匯出 CSV</a>
+</div>
+
+<p class="small text-muted">
+    合計＝班別固定加班＋登記的加班＋國定假日上班的整個班（扣休息）。上限在「班別時段」設定，月中換班別時用月底的班別。
+    @if (over > 0) { <span class="text-danger fw-semibold">有 @over 人超過上限。</span> }
+</p>
+
+<div class="card table-responsive" style="max-width: 56rem">
+    <table class="table table-hover mb-0 align-middle stats">
+        <thead class="table-light">
+            <tr>
+                <th>人員</th>
+                <th class="text-end">固定加班</th>
+                <th class="text-end">登記加班</th>
+                <th class="text-end">國定假日</th>
+                <th class="text-end">合計</th>
+                <th class="text-end">上限</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Rows.Count == 0)
+        {
+            <tr><td colspan="6" class="text-center text-muted py-4">這個月還沒有班表。</td></tr>
+        }
+        @foreach (var r in Model.Rows)
+        {
+            <tr class="@(r.Ot.IsOver ? "table-danger" : "")">
+                <td class="text-nowrap">@r.Name <span class="text-muted small">@r.EmpNo</span></td>
+                <td class="text-end">@F(r.Ot.Fixed)</td>
+                <td class="text-end">@F(r.Ot.Registered)</td>
+                <td class="text-end">@F(r.Ot.Holiday)</td>
+                <td class="text-end fw-semibold @(r.Ot.IsOver ? "text-danger" : "")">
+                    @F(r.Ot.Total)@if (r.Ot.IsOver) { <span class="small"> 超過 @F(r.Ot.Total - r.Ot.Cap)</span> }
+                </td>
+                <td class="text-end text-muted">@F(r.Ot.Cap)</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
