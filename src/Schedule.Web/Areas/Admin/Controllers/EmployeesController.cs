@@ -167,12 +167,96 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         return RedirectToAction(nameof(Edit), new { id = input.EmpNo });
     }
 
-    /// <summary>已經產生過班表的日子，從 from 起替這個人重算（手動改過的不動）。</summary>
-    private async Task<string> RegenerateIfScheduled(string empNo, DateOnly from)
+    /// <summary>
+    /// 修改一段歷史期間（改錯時用）：開始日、班組、班別時段、備註。start 是原本的開始日。
+    /// 改開始日時上一段的結束日跟著移，前後保持接在一起；不能跨過上一段或下一段的開始日。
+    /// 改完從受影響的第一天起重算這個人已產生的班表，今天以前也算（手動改過的不動）。
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePeriod(string id, DateOnly start, DateOnly? newStart, string? crewCode, string? shiftCode, string? note)
+    {
+        var periods = await db.EmployeeCrews.Where(p => p.EmpNo == id).ToListAsync();
+        var target = periods.FirstOrDefault(p => p.StartDate == start);
+        if (target is null) return NotFound();
+
+        string? error = newStart is null ? "請輸入開始日"
+            : !await db.Crews.AnyAsync(c => c.Code == crewCode) ? "請選班組"
+            : !await db.ShiftTypes.AnyAsync(s => s.Code == shiftCode) ? "請選班別時段"
+            : note?.Length > 200 ? "備註最多 200 個字"
+            : CrewPeriodChain.CheckNewStart(periods, target, newStart.Value);
+        if (error is not null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var ns = newStart!.Value;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (ns == start)
+        {
+            target.CrewCode = crewCode!;
+            target.ShiftCode = shiftCode!;
+            target.Note = note;
+        }
+        else
+        {
+            // 開始日是主鍵的一部分：刪掉舊的再新增
+            CrewPeriodChain.MoveStart(periods, target, ns);
+            db.EmployeeCrews.Remove(target);
+            await db.SaveChangesAsync();
+            db.EmployeeCrews.Add(new EmployeeCrew
+            {
+                EmpNo = id, StartDate = ns, EndDate = target.EndDate, CrewCode = crewCode!, ShiftCode = shiftCode!,
+                Note = note, CreatedAt = target.CreatedAt
+            });
+        }
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        var from = ns < start ? ns : start;
+        var regenerated = await RegenerateIfScheduled(id, from, includePast: true);
+        TempData["Message"] = $"已修改 {D(ns)} 起的期間：{crewCode} 班／{shiftCode}" + regenerated;
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    /// <summary>
+    /// 刪除一段歷史期間（調班調錯時用）：上一段原本接在它前面的話，延長到它的結束日（等於復原這次調班）。
+    /// 至少要留一段。刪完從這段的開始日起重算這個人已產生的班表，今天以前也算（手動改過的不動）。
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePeriod(string id, DateOnly start)
+    {
+        var periods = await db.EmployeeCrews.Where(p => p.EmpNo == id).ToListAsync();
+        var target = periods.FirstOrDefault(p => p.StartDate == start);
+        if (target is null) return NotFound();
+        if (periods.Count == 1)
+        {
+            TempData["Error"] = "至少要留一段班組期間；要改內容請按「修改」";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var prev = CrewPeriodChain.ExtendPreviousOver(periods, target);
+        db.EmployeeCrews.Remove(target);
+        await db.SaveChangesAsync();
+
+        var regenerated = await RegenerateIfScheduled(id, start, includePast: true);
+        TempData["Message"] = $"已刪除 {D(start)} 起的期間"
+            + (prev is not null ? $"，{D(prev.StartDate)} 起的 {prev.CrewCode} 班延長到{(prev.EndDate is { } e ? " " + D(e) : "現在")}" : "")
+            + regenerated;
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    private static string D(DateOnly d) => d.ToString("yyyy'/'MM'/'dd");
+
+    /// <summary>已經產生過班表的日子，從 from 起替這個人重算（手動改過的不動）。includePast：改錯歷史時今天以前也重算。</summary>
+    private async Task<string> RegenerateIfScheduled(string empNo, DateOnly from, bool includePast = false)
     {
         var lastDate = await db.Attendances.MaxAsync(a => (DateOnly?)a.WorkDate);
         if (lastDate is null || lastDate < from) return "";
-        var s = await generator.GenerateAsync(from, lastDate.Value, empNo);
+        // 只重算已經產生過的範圍，不替很久以前沒產生過的日子補班表
+        var firstDate = await db.Attendances.MinAsync(a => a.WorkDate);
+        if (from < firstDate) from = firstDate;
+        var s = await generator.GenerateAsync(from, lastDate.Value, empNo, includePast);
         return $"；已重算班表（新增 {s.Inserted}、更新 {s.Updated}、刪除 {s.Deleted} 天）";
     }
 

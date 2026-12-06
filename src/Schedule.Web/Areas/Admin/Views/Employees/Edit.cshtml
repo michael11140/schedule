@@ -70,17 +70,59 @@
 
         <div class="card">
             <div class="card-header">班組期間歷史</div>
-            <table class="table table-sm mb-0">
-                <thead class="table-light"><tr><th>開始日</th><th>結束日</th><th>班組</th><th>班別時段</th><th>備註</th></tr></thead>
+            <p class="small text-muted px-3 pt-2 mb-1">
+                改錯時按「修改」或「刪除」：改開始日時上一段的結束日會跟著移；刪除一段時上一段會延長補上（等於復原那次調班）。
+                改完會重算這個人已產生的班表，<b>今天以前的也會重算</b>，手動改過的日子不動。
+            </p>
+            <table class="table table-sm mb-0 align-middle">
+                <thead class="table-light"><tr><th>開始日</th><th>結束日</th><th>班組</th><th>班別時段</th><th>備註</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var p in periods)
                 {
+                    var key = "p" + p.StartDate.ToString("yyyyMMdd");
+                    var label = p.StartDate.ToString("yyyy'/'MM'/'dd") + " 起的 " + p.CrewCode + " 班／" + p.ShiftCode;
                     <tr>
                         <td>@p.StartDate.ToString("yyyy'/'MM'/'dd")</td>
                         <td>@(p.EndDate?.ToString("yyyy'/'MM'/'dd") ?? "至今")</td>
                         <td>@p.CrewCode</td>
                         <td>@p.ShiftCode</td>
                         <td>@p.Note</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">修改</button>
+                            @if (periods.Count > 1)
+                            {
+                                <form asp-action="DeletePeriod" asp-route-id="@Model.EmpNo" method="post" class="d-inline"
+                                      data-confirm="確定刪除 @label？上一段會延長補上，已產生的班表會重算（今天以前也算）。">
+                                    <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="collapse" id="@key">
+                        <td colspan="6" class="bg-light">
+                            <form asp-action="UpdatePeriod" asp-route-id="@Model.EmpNo" method="post" class="row g-2 align-items-end"
+                                  data-confirm="確定修改 @label？已產生的班表會重算（今天以前也算）。">
+                                <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
+                                <div class="col-sm-3">
+                                    <label class="form-label small mb-0">開始日</label>
+                                    <input type="date" name="newStart" class="form-control form-control-sm" value="@p.StartDate.ToString("yyyy-MM-dd")" required />
+                                </div>
+                                <div class="col-sm-2">
+                                    <label class="form-label small mb-0">班組</label>
+                                    <select name="crewCode" class="form-select form-select-sm" asp-items="@(new SelectList(((SelectList)ViewBag.Crews).Items, "Code", "Name", p.CrewCode))"></select>
+                                </div>
+                                <div class="col-sm-3">
+                                    <label class="form-label small mb-0">班別時段</label>
+                                    <select name="shiftCode" class="form-select form-select-sm" asp-items="@(new SelectList(((SelectList)ViewBag.Shifts).Items, "Code", "Label", p.ShiftCode))"></select>
+                                </div>
+                                <div class="col-sm-2">
+                                    <label class="form-label small mb-0">備註</label>
+                                    <input name="note" class="form-control form-control-sm" value="@p.Note" maxlength="200" />
+                                </div>
+                                <div class="col-sm-2"><button type="submit" class="btn btn-primary btn-sm w-100">儲存</button></div>
+                            </form>
+                        </td>
                     </tr>
                 }
                 </tbody>

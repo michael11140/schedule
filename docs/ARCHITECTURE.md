@@ -39,7 +39,7 @@
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
 | [StatsController.cs](#c-stats) | `/Stats` | 統計：每月加班表、匯出 CSV |
 | [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
-| [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組 |
+| [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組、修改／刪除班組期間歷史 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
 | [Areas/Admin/Controllers/CrewsController.cs](#c-crews) | `/Admin/Crews` | 設定：班組與輪班 |
 | [Areas/Admin/Controllers/ShiftsController.cs](#c-shifts) | `/Admin/Shifts` | 設定：班別時段 |
@@ -116,6 +116,7 @@
 | [Services/OvertimeCalculator.cs](#s-overtime) | 加班時數、當天工時、每月累計與上限 |
 | [Services/LeaveCalculator.cs](#s-leave) | 請假時數（扣休息）、是否整天、月班表格子的請假色塊 |
 | [Services/DayLook.cs](#s-daylook) | 一天的出勤在畫面上顯示的字和顏色 |
+| [Services/CrewPeriodChain.cs](#s-crewperiodchain) | 修改、刪除班組期間歷史時，前後期間怎麼接 |
 | [Services/TaskTimeline.cs](#s-tasktimeline) | 工作分配表的計算：每小時的列、色塊的上下位置、重疊的並排與提醒 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
@@ -337,7 +338,9 @@
 | `Edit(string id)` GET | `/Admin/Employees/Edit/{工號}` | 顯示基本資料、調班組表單、班組期間歷史 | [Employees/Edit.cshtml](#v-emp-edit) |
 | `Edit(string id, EmployeeInput)` POST | 同上 | 儲存姓名、人員類別、在職、備註。工號不能改 | 轉回編輯頁 |
 | `ChangeCrew(CrewChangeInput)` POST | `/Admin/Employees/ChangeCrew` | 調班組／換班別：<br>• 生效日之後已有其他期間 → 拒絕<br>• 生效日剛好是目前期間的開始日 → 直接改這一段<br>• 否則目前期間結束在生效日前一天，從生效日起新增一段<br>之後從生效日起重算這個人的班表 | 轉回編輯頁 |
-| `RegenerateIfScheduled(empNo, from)` | （內部用） | 如果班表已經產生到 `from` 之後，就呼叫 `ScheduleGenerator` 替這個人從 `from` 重算到最後一天；手動改過的日子不動 | — |
+| `UpdatePeriod(id, start, newStart, crewCode, shiftCode, note)` POST | `/Admin/Employees/UpdatePeriod/{工號}` | 修改一段歷史期間（改錯時用），`start` 是原本的開始日。檢查班組、班別存在、備註 200 字內、新開始日在上一段和下一段的開始日之間（[CrewPeriodChain.CheckNewStart](#s-crewperiodchain)）。開始日沒變就直接改；有變時上一段的結束日跟著移（`MoveStart`），開始日是主鍵所以刪掉再新增（同一個交易）。之後從新舊開始日較早的那天起重算這個人的班表，**今天以前也算** | 轉回編輯頁，錯誤放 `TempData["Error"]` |
+| `DeletePeriod(id, start)` POST | `/Admin/Employees/DeletePeriod/{工號}` | 刪除一段歷史期間（調班調錯時用）。只剩一段時拒絕。上一段原本接在它前面的話延長到它的結束日（`ExtendPreviousOver`，等於復原那次調班）。之後從這段的開始日起重算這個人的班表，今天以前也算 | 轉回編輯頁 |
+| `RegenerateIfScheduled(empNo, from, includePast)` | （內部用） | 如果班表已經產生到 `from` 之後，就呼叫 `ScheduleGenerator` 替這個人從 `from`（早於第一天已產生的班表時從那天開始，不補很久以前的日子）重算到最後一天；手動改過的日子不動。`includePast` 為 true 時今天以前也重算（修改、刪除歷史期間時） | — |
 | `CurrentPeriod(Employee)` | （內部用） | 找出今天有效的班組期間；沒有就取最新的一段 | — |
 | `FillOptions()` | （內部用） | 準備下拉選單：班組、班別時段、人員類別 | — |
 
@@ -698,7 +701,9 @@
 
 - **基本資料**（左）：姓名、人員類別、備註、在職勾選，儲存。
 - **調班組／換班別**（右上）：新班組、新班別時段、生效日、異動原因，套用。說明舊期間會自動結束、班表會從生效日重算。
-- **班組期間歷史**（右下）：每段的開始日、結束日、班組、班別時段、備註，新的在上面。
+- **班組期間歷史**（右下）：每段的開始日、結束日、班組、班別時段、備註，新的在上面。上方說明改錯怎麼處理。每列有：
+  - 「修改」：展開下一列的表單（Bootstrap collapse）：開始日、班組、班別時段、備註、儲存，送出前跳確認視窗。送到 `UpdatePeriod`。
+  - 「刪除」（只剩一段時不顯示）：跳確認視窗，說明上一段會延長補上、班表會重算。送到 `DeletePeriod`。
 
 <a id="v-generate"></a>
 ### [Areas/Admin/Views/Generate/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Generate/Index.cshtml)
@@ -1051,6 +1056,18 @@ EF Core 和資料庫之間的橋樑。
 
 `DayLook.Of(attendance, shifts, types)` 決定一天在畫面上的樣子：`Short` 格子裡的字、`Name` 完整名稱、`Color` 底色。上班日跟著班別時段（格子顯示字或名稱第一個字、班別顏色）；其他狀態用出勤狀態的顏色，字固定為休、國、加、假。月班表、加班清單、加班表單的人員清單都用它，顏色規則只寫一次。
 
+<a id="s-crewperiodchain"></a>
+### [Services/CrewPeriodChain.cs](../src/Schedule.Web/Services/CrewPeriodChain.cs)
+
+一個人的班組期間是一串接在一起的區間（上一段結束在下一段開始的前一天）。修改、刪除歷史期間時用這裡的規則，保持前後接得起來、不重疊。只改記憶體裡的物件，不存檔。
+
+| 方法 | 做什麼 |
+|---|---|
+| `Previous(periods, target)`、`Next(periods, target)` | 上一段、下一段（照開始日） |
+| `CheckNewStart(periods, target, newStart)` | 新開始日要在上一段的開始日之後、下一段的開始日之前、不晚於這段的結束日；不行時回傳錯誤訊息 |
+| `MoveStart(periods, target, newStart)` | 上一段原本結束在 target 前一天時，改成結束在新開始日前一天；回傳被改的那段 |
+| `ExtendPreviousOver(periods, target)` | 刪除 target 前：上一段原本接在它前面時延長到它的結束日（target 是最後一段就變成至今）；回傳被延長的那段 |
+
 <a id="s-tasktimeline"></a>
 ### [Services/TaskTimeline.cs](../src/Schedule.Web/Services/TaskTimeline.cs)
 
@@ -1181,4 +1198,7 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `TaskTimelineTests.Window_NightShiftOvertimeAfterMidnight` | 夜班下班後（隔天早上）加班 |
 | `TaskTimelineTests.Uncovered_GivesOvertimeToReport_RoundedTo15` | 超出班的部分、扣掉已登記的加班、到班前，都往外取整到 15 分鐘 |
 | `TaskTimelineTests.Covered_CountsOvertimeJoinedToShift` | 班接著加班算在班內；沒加班就算超出 |
+| `CrewPeriodChainTests.CheckNewStart_MustStayBetweenNeighbours` | 修改歷史期間：開始日不能撞到上一段、下一段的開始日（虛構班組 A、B、C） |
+| `CrewPeriodChainTests.MoveStart_PreviousEndFollows` | 改開始日時上一段的結束日跟著移；第一段沒有上一段 |
+| `CrewPeriodChainTests.ExtendPreviousOver_UndoesCrewChange` | 刪除期間時上一段延長補上（刪最後一段變至今、刪中間接到它的結束日、刪第一段不延長） |
 | `TaskLabelTests.ItemOnly`、`ItemAndLine`、`ItemLineAndEquipment` | 色塊上的字：產線・機台・工作項目，有填的才寫 |
