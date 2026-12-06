@@ -46,7 +46,7 @@ public class ChangePasswordInput
 
 public class AccountController(AppDbContext db) : Controller
 {
-    private static readonly PasswordHasher<User> Hasher = new();
+    internal static readonly PasswordHasher<User> Hasher = new();
 
     [HttpGet]
     public async Task<IActionResult> Login(string? returnUrl)
@@ -101,6 +101,7 @@ public class AccountController(AppDbContext db) : Controller
         {
             Username = input.Username.Trim(),
             DisplayName = input.DisplayName.Trim(),
+            IsSuperAdmin = true,   // 第一組管理員是超級管理者
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = Hasher.HashPassword(user, input.Password);

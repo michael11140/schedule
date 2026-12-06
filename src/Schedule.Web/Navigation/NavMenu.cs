@@ -46,6 +46,7 @@ public static class NavMenu
             new("產線與機台", "Admin", "Lines", NeedsLogin: true),
             new("工作項目", "Admin", "TaskItems", NeedsLogin: true),
             new("改密碼", "", "Account", "ChangePassword", NeedsLogin: true),
+            new("帳號管理", "Admin", "Users", NeedsLogin: true),
         ]),
     ];
 

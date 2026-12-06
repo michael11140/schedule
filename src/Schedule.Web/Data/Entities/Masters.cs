@@ -6,6 +6,8 @@ public class User
     public string PasswordHash { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>超級管理者：可以新增帳號、重設別人的密碼。第一組管理員是超級管理者，之後新增的都是次級管理者。</summary>
+    public bool IsSuperAdmin { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
 }

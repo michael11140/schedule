@@ -41,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Username).HasMaxLength(30);
             e.Property(x => x.PasswordHash).HasMaxLength(200);
             e.Property(x => x.DisplayName).HasMaxLength(50);
+            e.Property(x => x.IsSuperAdmin).HasDefaultValue(false);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
 

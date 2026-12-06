@@ -47,6 +47,7 @@
 | [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
 | [Areas/Admin/Controllers/LinesController.cs](#c-lines) | `/Admin/Lines` | 設定：產線與機台 |
 | [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 舊網址轉址 |
+| [Areas/Admin/Controllers/UsersController.cs](#c-users) | `/Admin/Users` | 帳號管理：新增次級管理者、重設密碼（只有超級管理者） |
 
 ### Views（畫面）
 
@@ -81,6 +82,7 @@
 | [Areas/Admin/Views/LeaveTypes/Index.cshtml](#v-leavetypes) | 假別清單 |
 | [Areas/Admin/Views/LeaveTypes/Edit.cshtml](#v-leavetypes) | 新增、編輯假別 |
 | [Areas/Admin/Views/Holidays/Index.cshtml](#v-holidays) | 國定假日清單＋新增 |
+| [Areas/Admin/Views/Users/Index.cshtml](#v-users) | 帳號管理 |
 | [Areas/Admin/Views/TaskItems/Index.cshtml](#v-tasks-index) | 工作類別與項目 |
 | [Areas/Admin/Views/TaskItems/Category.cshtml](#v-tasks-category) | 新增、編輯工作類別 |
 | [Areas/Admin/Views/TaskItems/Item.cshtml](#v-tasks-item) | 新增、編輯工作項目 |
@@ -298,9 +300,8 @@
 | `Login(LoginInput)` POST | `/Account/Login` | 檢查帳號是否存在、啟用、密碼正確。成功：記錄最後登入時間、發登入 Cookie，回到 `returnUrl`（沒有就回工作分配首頁）。失敗：表單顯示「帳號或密碼錯誤」。 | 成功轉址／失敗回 [Login.cshtml](#v-login) |
 | `Logout()` POST | `/Account/Logout` | 清除登入 Cookie | 轉到首頁（工作分配） |
 | `Setup()` GET | `/Account/Setup` | 已經有帳號 → 轉到 `Login`；否則顯示建立管理員表單 | [Setup.cshtml](#v-setup) |
-| `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號並直接登入 | 轉到人員清單 |
+| `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號（**超級管理者**）並直接登入 | 轉到人員清單 |
 | `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號和顯示名稱 | — |
-
 | `ChangePassword()` GET | `/Account/ChangePassword` | 要登入。改自己的密碼的表單 | [ChangePassword.cshtml](#v-changepw) |
 | `ChangePassword(ChangePasswordInput)` POST | 同上 | 要登入。檢查目前的密碼對、新密碼至少 8 字、兩次相同、不能和目前的一樣，通過就換成新的雜湊（`PasswordHasher`）。已登入的其他瀏覽器不會被登出 | 成功轉回同一頁並顯示「密碼已更新」；失敗回表單（密碼欄清空） |
 
@@ -358,16 +359,29 @@
 | `Index()` | `/Admin/Generate` | 顯示月份選擇，以及目前狀態：在職人數、班表已產生到哪一天、有幾位人員沒有班組期間 | [Generate/Index.cshtml](#v-generate) |
 | `Run(string month)` POST | `/Admin/Generate/Run` | 從選的月份 1 號起產生兩個月（呼叫 `ScheduleGenerator.GenerateMonthsAsync`），顯示新增、更新、刪除幾天 | 轉到該月的月班表 |
 
+<a id="c-users"></a>
+### [Areas/Admin/Controllers/UsersController.cs](../src/Schedule.Web/Areas/Admin/Controllers/UsersController.cs)
+
+帳號管理。要登入；新增、重設密碼只有**超級管理者**（`User.IsSuperAdmin`）能做，每次從資料庫查（`IsSuperAsync`），不靠登入 Cookie，所以權限改了馬上生效。次級管理者除了這裡以外什麼都能做。
+
+| 方法 | 網址 | 做什麼 | 回傳 |
+|---|---|---|---|
+| `Index()` | `/Admin/Users` | 超級管理者：所有帳號（超級管理者排最前）＋新增表單；次級管理者：只顯示「只有超級管理者能管理帳號」 | [Users/Index.cshtml](#v-users) |
+| `Create(NewUserInput)` POST | `/Admin/Users/Create` | 新增次級管理者：帳號不能重複（不分大小寫）、密碼至少 8 字、兩次相同 | 回帳號管理並提醒把初始密碼告訴對方；失敗回表單 |
+| `ResetPassword(id, newPassword)` POST | `/Admin/Users/ResetPassword/{帳號}` | 幫次級管理者設新密碼（至少 8 字）。不能重設超級管理者的（自己的用改密碼） | 回帳號管理 |
+
+非超級管理者送 POST 回 403。密碼雜湊共用 `AccountController.Hasher`。資料類別：`NewUserInput`（帳號、顯示名稱、初始密碼、再輸入一次）、`UsersPageModel`（是否超級管理者、帳號清單、表單）。
+
 <a id="c-settings"></a>
 ### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
 
-舊網址轉址。要登入。設定的各項目各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台；改密碼在 [AccountController](#c-account)）。
+舊網址轉址。要登入。設定的各項目各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台；改密碼在 [AccountController](#c-account)、帳號管理在 [UsersController](#c-users)）。
 
 | 方法 | 網址 | 顯示的 View |
 |---|---|---|
 | `Index()` | `/Admin/Settings` | 轉到人員（設定的第一項） |
 | `Holidays()` | `/Admin/Settings/Holidays` | 舊網址，轉到 [國定假日](#c-holidays) |
-| `Users()` | `/Admin/Settings/Users` | 舊網址（原本的「管理員帳號」開發中頁面），轉到[改密碼](#v-changepw) |
+| `Users()` | `/Admin/Settings/Users` | 舊網址（原本的「管理員帳號」開發中頁面），轉到[帳號管理](#c-users) |
 
 ### 設定頁的共同規則
 
@@ -674,6 +688,14 @@
 
 改密碼：顯示目前帳號，欄位是目前的密碼、新密碼、再輸入一次新密碼（瀏覽器的密碼管理員會認得 `current-password`、`new-password`），更新密碼按鈕。錯誤顯示在欄位下方。
 
+<a id="v-users"></a>
+### [Areas/Admin/Views/Users/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Users/Index.cshtml)
+
+帳號管理。Model 是 `UsersPageModel`。次級管理者只看到說明和改密碼連結。超級管理者看到：
+
+- **新增次級管理者**：帳號、顯示名稱、初始密碼、再輸入一次、新增帳號。
+- **帳號清單**：帳號、顯示名稱、權限（超級／次級管理者）、最後登入。次級管理者那列有「重設密碼」，展開新密碼欄位（Bootstrap collapse），送出前跳確認視窗。
+
 <a id="v-emp-index"></a>
 ### [Areas/Admin/Views/Employees/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Index.cshtml)
 
@@ -844,7 +866,7 @@
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`IsActive` |
+| `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`IsSuperAdmin` 是否超級管理者（第一組管理員是）、`IsActive` |
 | `AttendanceType` → `attendance_types` | 出勤狀態（上班、輪休、國定假日、休息日加班、請假，可再新增） | `Code`、`Name`、`IsWorking` 算不算上班、`Color` 月班表底色 |
 | `LeaveType` → `leave_types` | 假別（特休、事假、病假、公假、其他假，可在「設定 → 假別」維護） | `Code`、`Name`、`ShortName` 整天請假時格子顯示的字、`Color`、`IsActive` |
 | `TaskCategory` → `task_categories` | 工作類別（教育訓練、清機、保養、支援） | `Code`、`Name`、`Color`、`Items` |
@@ -910,6 +932,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_ShiftDailyHourCap.cs` | `shift_types` 加 `daily_hour_cap`（每日工時上限，預設 12） |
 | `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `*_HolidayByShift.cs` | `shift_types` 加 `works_on_holidays`；拿掉 `crews.follows_holidays`、`holidays.kind`（補班刪掉）。原本用在跟國定假日班組的班別自動設成國定假日放假 |
+| `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者 |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -1111,7 +1134,7 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配 | 工作分配（首頁，原本的「今日」） |
 | 加班請假 | 加班 🔒、請假 🔒 |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼（全部 🔒）。改密碼在 AccountController |
+| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼、帳號管理（全部 🔒）。改密碼在 AccountController，帳號管理在 Admin 的 UsersController（只有超級管理者能新增、重設） |
 
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。工作的新增、修改頁（TasksController）算在「工作分配」。
 

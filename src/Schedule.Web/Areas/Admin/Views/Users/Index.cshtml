@@ -1,0 +1,84 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@model UsersPageModel
+@{
+    ViewData["Title"] = "帳號管理";
+    var input = Model.Input;
+}
+
+<h1 class="h4 mb-3">帳號管理</h1>
+
+@if (!Model.IsSuper)
+{
+    <div class="alert alert-secondary" style="max-width: 40rem">
+        只有超級管理者能新增帳號、重設別人的密碼。要改自己的密碼請到
+        <a asp-area="" asp-controller="Account" asp-action="ChangePassword">改密碼</a>。
+    </div>
+    return;
+}
+
+<p class="small text-muted">
+    超級管理者可以新增次級管理者、重設他們的密碼。次級管理者除了帳號管理以外什麼都能做。
+    自己的密碼請到 <a asp-area="" asp-controller="Account" asp-action="ChangePassword">改密碼</a>。
+</p>
+
+<div class="card mb-4" style="max-width: 56rem">
+    <div class="card-header">新增次級管理者</div>
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div class="row g-2 align-items-start">
+                @foreach (var (f, label, type) in new[] { ("Username", "帳號", "text"), ("DisplayName", "顯示名稱", "text"),
+                                                          ("Password", "初始密碼", "password"), ("ConfirmPassword", "再輸入一次", "password") })
+                {
+                    <div class="col-sm-3">
+                        <label for="@f" class="form-label">@label</label>
+                        <input id="@f" name="@f" type="@type" class="form-control" autocomplete="@(type == "password" ? "new-password" : "off")"
+                               value="@(type == "text" ? (f == "Username" ? input.Username : input.DisplayName) : "")" />
+                        @Html.ValidationMessage(f, null, new { @class = "text-danger small" })
+                    </div>
+                }
+            </div>
+            <button type="submit" class="btn btn-primary mt-3">新增帳號</button>
+        </form>
+    </div>
+</div>
+
+<div class="card table-responsive" style="max-width: 56rem">
+    <table class="table table-sm mb-0 align-middle">
+        <thead class="table-light">
+            <tr><th>帳號</th><th>顯示名稱</th><th>權限</th><th>最後登入</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var u in Model.Users)
+        {
+            var key = "u" + Model.Users.IndexOf(u);
+            <tr>
+                <td>@u.Username</td>
+                <td>@u.DisplayName</td>
+                <td>@(u.IsSuperAdmin ? "超級管理者" : "次級管理者")@(u.IsActive ? "" : "（停用）")</td>
+                <td class="small text-muted">@(u.LastLoginAt?.ToLocalTime().ToString("yyyy'/'MM'/'dd HH:mm") ?? "還沒登入過")</td>
+                <td class="text-end">
+                    @if (!u.IsSuperAdmin)
+                    {
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">重設密碼</button>
+                    }
+                </td>
+            </tr>
+            @if (!u.IsSuperAdmin)
+            {
+                <tr class="collapse" id="@key">
+                    <td colspan="5" class="bg-light">
+                        <form asp-action="ResetPassword" asp-route-id="@u.Username" method="post" class="row g-2 align-items-end"
+                              data-confirm="確定重設 @u.Username 的密碼？他原本的密碼就不能用了。">
+                            <div class="col-sm-5">
+                                <label class="form-label small mb-0">新密碼（至少 8 個字）</label>
+                                <input type="password" name="newPassword" class="form-control form-control-sm" minlength="8" required autocomplete="new-password" />
+                            </div>
+                            <div class="col-sm-3"><button type="submit" class="btn btn-primary btn-sm w-100">重設</button></div>
+                        </form>
+                    </td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
