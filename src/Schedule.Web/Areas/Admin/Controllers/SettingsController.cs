@@ -6,15 +6,16 @@ namespace Schedule.Web.Areas.Admin.Controllers;
 
 /// <summary>
 /// 設定裡還沒做好的項目。已完成的各有自己的 Controller：
-/// 人員 EmployeesController、班組 CrewsController、班別 ShiftsController、工作項目 TaskItemsController、產線與機台 LinesController。
+/// 人員 EmployeesController、班組 CrewsController、班別 ShiftsController、假別 LeaveTypesController、
+/// 國定假日 HolidaysController、工作項目 TaskItemsController、產線與機台 LinesController。
 /// </summary>
 [Area("Admin"), Authorize]
 public class SettingsController : Controller
 {
     public IActionResult Index() => RedirectToAction("Index", "Employees");
 
-    public IActionResult Holidays() => Soon("國定假日",
-        "維護國定假日與補班日，只影響照星期排的班組。");
+    /// <summary>舊網址：國定假日已經有自己的頁面。</summary>
+    public IActionResult Holidays() => RedirectToAction("Index", "Holidays");
 
     public IActionResult Users() => Soon("管理員帳號",
         "新增、停用管理員帳號，以及修改密碼。");

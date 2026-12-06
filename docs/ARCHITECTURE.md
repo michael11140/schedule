@@ -44,6 +44,7 @@
 | [Areas/Admin/Controllers/CrewsController.cs](#c-crews) | `/Admin/Crews` | 設定：班組與輪班 |
 | [Areas/Admin/Controllers/ShiftsController.cs](#c-shifts) | `/Admin/Shifts` | 設定：班別時段 |
 | [Areas/Admin/Controllers/LeaveTypesController.cs](#c-leavetypes) | `/Admin/LeaveTypes` | 設定：假別 |
+| [Areas/Admin/Controllers/HolidaysController.cs](#c-holidays) | `/Admin/Holidays` | 設定：國定假日 |
 | [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
 | [Areas/Admin/Controllers/LinesController.cs](#c-lines) | `/Admin/Lines` | 設定：產線與機台 |
 | [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定裡還沒做的項目（開發中） |
@@ -80,6 +81,7 @@
 | [Areas/Admin/Views/Shifts/Edit.cshtml](#v-shifts-edit) | 新增、編輯班別時段 |
 | [Areas/Admin/Views/LeaveTypes/Index.cshtml](#v-leavetypes) | 假別清單 |
 | [Areas/Admin/Views/LeaveTypes/Edit.cshtml](#v-leavetypes) | 新增、編輯假別 |
+| [Areas/Admin/Views/Holidays/Index.cshtml](#v-holidays) | 國定假日清單＋新增 |
 | [Areas/Admin/Views/TaskItems/Index.cshtml](#v-tasks-index) | 工作類別與項目 |
 | [Areas/Admin/Views/TaskItems/Category.cshtml](#v-tasks-category) | 新增、編輯工作類別 |
 | [Areas/Admin/Views/TaskItems/Item.cshtml](#v-tasks-item) | 新增、編輯工作項目 |
@@ -350,12 +352,12 @@
 <a id="c-settings"></a>
 ### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
 
-設定裡還沒做好的項目。要登入。已完成的設定各有自己的 Controller（人員、班組、班別、假別、工作項目、產線與機台）。
+設定裡還沒做好的項目。要登入。已完成的設定各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台）。
 
 | 方法 | 網址 | 顯示的 View |
 |---|---|---|
 | `Index()` | `/Admin/Settings` | 轉到人員（設定的第一項） |
-| `Holidays()` | `/Admin/Settings/Holidays` | [ComingSoon.cshtml](#v-comingsoon)：國定假日 |
+| `Holidays()` | `/Admin/Settings/Holidays` | 舊網址，轉到 [國定假日](#c-holidays) |
 | `Users()` | `/Admin/Settings/Users` | [ComingSoon.cshtml](#v-comingsoon)：管理員帳號 |
 | `Soon(...)` | （內部用） | 組出「開發中」頁面的內容 |
 
@@ -422,6 +424,22 @@
 | `Delete(string id)` POST | `/Admin/LeaveTypes/Delete/{代碼}` | 沒有請假紀錄才刪除；有的話請改成停用 | 回清單／回編輯頁顯示錯誤 |
 
 同一個檔案裡的資料類別：`LeaveTypeInput`，見[畫面用的 Model](#m-viewmodels)。
+
+<a id="c-holidays"></a>
+### [Areas/Admin/Controllers/HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs)
+
+設定 › 國定假日。要登入。資料在 `holidays`（日期是主鍵），排班時由 [RotationCalculator](#s-rotation) 套用，只影響「照星期排＋跟國定假日」的班組。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(int? year)` | `/Admin/Holidays?year=2027` | 這一年的國定假日和補班日（照日期排）、新增表單、目前跟國定假日的班組名稱。沒給年份用今年 | [Holidays/Index.cshtml](#v-holidays) |
+| `Create(HolidayInput)` POST | `/Admin/Holidays/Create` | 檢查：要有日期和名稱、種類是 HOLIDAY 或 MAKEUP、這天還沒設定過。新增後呼叫 `Regenerate` | 回那一年的清單；有錯就重新顯示清單頁 |
+| `Delete(DateOnly id)` POST | `/Admin/Holidays/Delete/2027-01-01` | 刪除一天，再呼叫 `Regenerate` | 回那一年的清單 |
+| `Regenerate(date)` | （內部用） | 那天是今天以後、而且已經產生過班表時，用 `ScheduleGenerator.GenerateAsync(date, date)` 重算那一天（手動改過的不動），訊息寫出幾人有變動；今天以前的不改 | — |
+
+沒有修改功能：名稱或種類打錯時刪掉再新增。
+
+同一個檔案裡的資料類別：`HolidayInput`、`HolidayPageModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-taskitems"></a>
 ### [Areas/Admin/Controllers/TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs)
@@ -694,7 +712,7 @@
 
 - **基本**：代碼（新增時才能輸入）、名稱、規則下拉選單。
 - **週期**：每段一列（上班／休息、天數），可以「加一段」或「移除」；旁邊即時顯示一輪共幾天，照星期排不是 7 天時變紅字。
-- **起算日**（週期輪班才顯示）或 **跟國定假日**（照星期排才顯示）。
+- **起算日**（週期輪班才顯示）或 **跟國定假日**（照星期排才顯示，旁邊有「設定國定假日」連結）。
 - **預覽**：從這週一起 4 週的月曆，每格標示上或休，今天加藍框。改任何設定都會立刻重畫（頁面底部的 JavaScript，邏輯和 [RotationCalculator](#s-rotation) 相同；照星期排的預覽不含國定假日）。
 - **使用中**勾選、儲存。編輯時另有「刪除班組」（會先跳確認）。
 - 加段、刪段後，JavaScript 會把欄位名稱重新編號成 `Segments[0]`、`Segments[1]`…，送出時 ASP.NET 才對得上。
@@ -717,6 +735,16 @@
 ### [Areas/Admin/Views/LeaveTypes/Index.cshtml、Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/LeaveTypes/)
 
 假別清單（Model 是 `List<LeaveType>`）：顏色方塊＋代碼、名稱、整天請假時格子的樣子、請假紀錄筆數、狀態、編輯按鈕。編輯頁（Model 是 `LeaveTypeInput`）：代碼（新增後不能改）、名稱、格子顯示字（空白 = 名稱第一個字）、顏色、使用中，另有「刪除假別」。
+
+<a id="v-holidays"></a>
+### [Areas/Admin/Views/Holidays/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Holidays/Index.cshtml)
+
+國定假日。Model 是 `HolidayPageModel`。
+
+- 標題旁 ‹ 年份 › 切換年份。
+- 說明只影響哪些班組；列出目前跟國定假日的班組，沒有的話紅字提醒「這裡的設定不會影響班表」。
+- **新增表單**：日期、名稱、種類（放假／補班）、新增。
+- **清單**：日期、星期、名稱、種類（放假灰色、補班黃色標籤）、刪除（跳確認視窗）。
 
 <a id="v-tasks-index"></a>
 ### [Areas/Admin/Views/TaskItems/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Index.cshtml)
@@ -902,6 +930,7 @@ EF Core 和資料庫之間的橋樑。
 | `TaskPerson`、`TaskPeopleGroup` | 同上 | 工作表單 | 可勾選的人（工號、姓名、是否上班、當天請假與已有工作）和分組 |
 | `TaskFormModel` | 同上 | 工作表單 | 工作 id（空 = 新增）、從哪筆複製（`CopyFrom`）、表單內容、人員分組、產線、機台與工作項目（給 JavaScript） |
 | `LeaveTypeInput` | [LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs) | 新增、編輯假別 | 代碼、名稱、格子顯示字、顏色、使用中 |
+| `HolidayInput`、`HolidayPageModel` | [HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs) | 國定假日 | 日期、名稱、種類（放假／補班）；頁面：年份、當年清單、表單內容、跟國定假日的班組名稱 |
 | `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
 | `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
@@ -1051,7 +1080,7 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配 | 工作分配（首頁，原本的「今日」） |
 | 加班請假 | 加班 🔒、請假 🔒 |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。國定假日、管理員帳號還在 SettingsController（開發中） |
+| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。管理員帳號還在 SettingsController（開發中） |
 
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。工作的新增、修改頁（TasksController）算在「工作分配」。
 

@@ -1,0 +1,90 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@using Schedule.Web.Data.Entities
+@model HolidayPageModel
+@{
+    ViewData["Title"] = "國定假日";
+    var input = Model.Input;
+}
+
+<div class="d-flex align-items-center mb-3 gap-3 flex-wrap">
+    <h1 class="h4 mb-0">國定假日</h1>
+    <div class="btn-group btn-group-sm">
+        <a asp-action="Index" asp-route-year="@(Model.Year - 1)" class="btn btn-outline-secondary">‹</a>
+        <span class="btn btn-outline-secondary disabled text-body">@Model.Year 年</span>
+        <a asp-action="Index" asp-route-year="@(Model.Year + 1)" class="btn btn-outline-secondary">›</a>
+    </div>
+</div>
+
+<p class="text-muted small mb-1">
+    只影響「照星期排」而且勾了「跟國定假日」的班組：上班日遇到放假改成國定假日，休息日遇到補班改成上班。週期輪班的班組不受影響。
+    新增或刪除今天以後的日子時，那天已產生的班表會自動重算（手動改過的不動）。
+</p>
+<p class="small mb-3">
+    @if (Model.FollowingCrews.Count == 0)
+    {
+        <span class="text-danger">目前沒有班組跟國定假日，這裡的設定不會影響班表。</span>
+    }
+    else
+    {
+        <span>目前跟國定假日的班組：@string.Join("、", Model.FollowingCrews)</span>
+    }
+</p>
+
+<div class="card mb-3" style="max-width: 760px">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div class="row g-2 align-items-end">
+                <div class="col-sm-4">
+                    <label for="Date" class="form-label">日期</label>
+                    <input type="date" id="Date" name="Date" class="form-control" value="@input.Date?.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="col-sm-4">
+                    <label for="Name" class="form-label">名稱</label>
+                    <input id="Name" name="Name" class="form-control" value="@input.Name" maxlength="50" placeholder="元旦" required />
+                </div>
+                <div class="col-sm-2">
+                    <label for="Kind" class="form-label">種類</label>
+                    <select id="Kind" name="Kind" class="form-select">
+                        <option value="@Codes.HolidayKind.Holiday" selected="@(input.Kind == Codes.HolidayKind.Holiday)">放假</option>
+                        <option value="@Codes.HolidayKind.Makeup" selected="@(input.Kind == Codes.HolidayKind.Makeup)">補班</option>
+                    </select>
+                </div>
+                <div class="col-sm-2">
+                    <button type="submit" class="btn btn-primary w-100">新增</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card" style="max-width: 760px">
+    <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+            <tr><th>日期</th><th>星期</th><th>名稱</th><th>種類</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var h in Model.Holidays)
+        {
+            var isHoliday = h.Kind == Codes.HolidayKind.Holiday;
+            <tr>
+                <td>@h.HolidayDate.ToString("yyyy'/'MM'/'dd")</td>
+                <td>@h.HolidayDate.ToString("ddd")</td>
+                <td>@h.Name</td>
+                <td><span class="badge @(isHoliday ? "text-bg-secondary" : "text-bg-warning")">@(isHoliday ? "放假" : "補班")</span></td>
+                <td class="text-end">
+                    <form asp-action="Delete" asp-route-id="@h.HolidayDate.ToString("yyyy-MM-dd")" method="post"
+                          data-confirm="確定刪除 @h.HolidayDate.ToString("yyyy'/'MM'/'dd") @h.Name？">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Holidays.Count == 0)
+        {
+            <tr><td colspan="5" class="text-muted text-center py-3">@Model.Year 年還沒有設定任何國定假日。</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="small text-muted mt-2">名稱或種類打錯時，刪掉再新增一次。</p>

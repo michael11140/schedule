@@ -42,7 +42,7 @@ public static class NavMenu
             new("班組與輪班", "Admin", "Crews", NeedsLogin: true),
             new("班別時段", "Admin", "Shifts", NeedsLogin: true),
             new("假別", "Admin", "LeaveTypes", NeedsLogin: true),
-            new("國定假日", "Admin", "Settings", "Holidays", NeedsLogin: true),
+            new("國定假日", "Admin", "Holidays", NeedsLogin: true),
             new("產線與機台", "Admin", "Lines", NeedsLogin: true),
             new("工作項目", "Admin", "TaskItems", NeedsLogin: true),
             new("管理員帳號", "Admin", "Settings", "Users", NeedsLogin: true),
