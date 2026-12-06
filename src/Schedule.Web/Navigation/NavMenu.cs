@@ -45,7 +45,7 @@ public static class NavMenu
             new("國定假日", "Admin", "Holidays", NeedsLogin: true),
             new("產線與機台", "Admin", "Lines", NeedsLogin: true),
             new("工作項目", "Admin", "TaskItems", NeedsLogin: true),
-            new("管理員帳號", "Admin", "Settings", "Users", NeedsLogin: true),
+            new("改密碼", "", "Account", "ChangePassword", NeedsLogin: true),
         ]),
     ];
 

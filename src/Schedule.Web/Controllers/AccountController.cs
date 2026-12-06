@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,17 @@ public class SetupInput
     [DataType(DataType.Password)] [Display(Name = "密碼")]
     public string Password { get; set; } = "";
     [Compare(nameof(Password), ErrorMessage = "兩次密碼不一致")] [DataType(DataType.Password)] [Display(Name = "再輸入一次")]
+    public string ConfirmPassword { get; set; } = "";
+}
+
+public class ChangePasswordInput
+{
+    [Required(ErrorMessage = "請輸入目前的密碼")] [DataType(DataType.Password)] [Display(Name = "目前的密碼")]
+    public string CurrentPassword { get; set; } = "";
+    [Required(ErrorMessage = "請輸入新密碼")] [MinLength(8, ErrorMessage = "密碼至少 8 個字")]
+    [DataType(DataType.Password)] [Display(Name = "新密碼")]
+    public string NewPassword { get; set; } = "";
+    [Compare(nameof(NewPassword), ErrorMessage = "兩次密碼不一致")] [DataType(DataType.Password)] [Display(Name = "再輸入一次新密碼")]
     public string ConfirmPassword { get; set; } = "";
 }
 
@@ -98,6 +110,30 @@ public class AccountController(AppDbContext db) : Controller
 
         TempData["Message"] = "管理員帳號已建立";
         return RedirectToAction("Index", "Employees", new { area = "Admin" });
+    }
+
+    /// <summary>改自己的密碼：要先輸入目前的密碼，新密碼至少 8 個字、不能和目前的一樣。</summary>
+    [HttpGet, Authorize]
+    public IActionResult ChangePassword() => View(new ChangePasswordInput());
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize]
+    public async Task<IActionResult> ChangePassword(ChangePasswordInput input)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Username == User.Identity!.Name && u.IsActive);
+        if (user is null) return RedirectToAction(nameof(Login));
+        if (ModelState.IsValid)
+        {
+            if (Hasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+                ModelState.AddModelError(nameof(input.CurrentPassword), "目前的密碼不對");
+            else if (input.NewPassword == input.CurrentPassword)
+                ModelState.AddModelError(nameof(input.NewPassword), "新密碼不能和目前的一樣");
+        }
+        if (!ModelState.IsValid) return View(new ChangePasswordInput());
+
+        user.PasswordHash = Hasher.HashPassword(user, input.NewPassword);
+        await db.SaveChangesAsync();
+        TempData["Message"] = "密碼已更新，下次登入請用新密碼";
+        return RedirectToAction(nameof(ChangePassword));
     }
 
     private Task SignInAsync(User user)

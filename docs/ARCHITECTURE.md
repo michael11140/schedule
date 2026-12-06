@@ -35,10 +35,9 @@
 | [OvertimeController.cs](#c-overtime) | `/Overtime` | 加班：登記、清單、本月累計、上限提醒 |
 | [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記一段時間（依每天的班切開）、清單、本月請假時數 |
 | [TasksController.cs](#c-tasks) | `/Tasks` | 工作分配：每人一直行、每小時一橫列的分配表，新增修改刪除工作、每日備註 |
-| [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員 |
+| [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員、改密碼 |
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
 | [StatsController.cs](#c-stats) | `/Stats` | 統計：每月加班表、匯出 CSV |
-| [ComingSoonModel.cs](#m-comingsoon) | — | 「開發中」頁面的資料 |
 | [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組、修改／刪除班組期間歷史 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
 | [Areas/Admin/Controllers/CrewsController.cs](#c-crews) | `/Admin/Crews` | 設定：班組與輪班 |
@@ -47,7 +46,7 @@
 | [Areas/Admin/Controllers/HolidaysController.cs](#c-holidays) | `/Admin/Holidays` | 設定：國定假日 |
 | [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
 | [Areas/Admin/Controllers/LinesController.cs](#c-lines) | `/Admin/Lines` | 設定：產線與機台 |
-| [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 設定裡還沒做的項目（開發中） |
+| [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 舊網址轉址 |
 
 ### Views（畫面）
 
@@ -55,7 +54,6 @@
 |---|---|
 | [Views/Shared/_Layout.cshtml](#v-layout) | 每一頁共用的外框：上方功能列、訊息 |
 | [Views/Shared/_GettingStarted.cshtml](#v-gettingstarted) | 第一次使用的步驟引導 |
-| [Views/Shared/ComingSoon.cshtml](#v-comingsoon) | 「開發中」頁面 |
 | [Views/Shared/Error.cshtml](#v-error) | 錯誤頁 |
 | [Views/Shared/_ValidationScriptsPartial.cshtml](#v-validation) | 表單即時檢查的 JavaScript |
 | [Views/Shared/_QuarterTime.cshtml](#v-quartertime) | 時間選擇：小時＋分鐘下拉（加班請假 15 分鐘、工作分配 5 分鐘為單位） |
@@ -71,6 +69,7 @@
 | [Views/Tasks/Form.cshtml](#v-worktasks-form) | 新增、修改一筆工作 |
 | [Views/Account/Login.cshtml](#v-login) | 管理登入 |
 | [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
+| [Views/Account/ChangePassword.cshtml](#v-changepw) | 改密碼 |
 | [Areas/Admin/Views/Employees/Index.cshtml](#v-emp-index) | 人員清單 |
 | [Areas/Admin/Views/Employees/Create.cshtml](#v-emp-create) | 新增人員 |
 | [Areas/Admin/Views/Employees/Edit.cshtml](#v-emp-edit) | 編輯人員、調班組 |
@@ -302,7 +301,10 @@
 | `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號並直接登入 | 轉到人員清單 |
 | `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號和顯示名稱 | — |
 
-同一個檔案裡的資料類別：`LoginInput`、`SetupInput`，見[畫面用的 Model](#m-viewmodels)。
+| `ChangePassword()` GET | `/Account/ChangePassword` | 要登入。改自己的密碼的表單 | [ChangePassword.cshtml](#v-changepw) |
+| `ChangePassword(ChangePasswordInput)` POST | 同上 | 要登入。檢查目前的密碼對、新密碼至少 8 字、兩次相同、不能和目前的一樣，通過就換成新的雜湊（`PasswordHasher`）。已登入的其他瀏覽器不會被登出 | 成功轉回同一頁並顯示「密碼已更新」；失敗回表單（密碼欄清空） |
+
+同一個檔案裡的資料類別：`LoginInput`、`SetupInput`、`ChangePasswordInput`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-home"></a>
 ### [HomeController.cs](../src/Schedule.Web/Controllers/HomeController.cs)
@@ -359,14 +361,13 @@
 <a id="c-settings"></a>
 ### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
 
-設定裡還沒做好的項目。要登入。已完成的設定各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台）。
+舊網址轉址。要登入。設定的各項目各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台；改密碼在 [AccountController](#c-account)）。
 
 | 方法 | 網址 | 顯示的 View |
 |---|---|---|
 | `Index()` | `/Admin/Settings` | 轉到人員（設定的第一項） |
 | `Holidays()` | `/Admin/Settings/Holidays` | 舊網址，轉到 [國定假日](#c-holidays) |
-| `Users()` | `/Admin/Settings/Users` | [ComingSoon.cshtml](#v-comingsoon)：管理員帳號 |
-| `Soon(...)` | （內部用） | 組出「開發中」頁面的內容 |
+| `Users()` | `/Admin/Settings/Users` | 舊網址（原本的「管理員帳號」開發中頁面），轉到[改密碼](#v-changepw) |
 
 ### 設定頁的共同規則
 
@@ -513,11 +514,6 @@
 - 五個步驟：① 建立管理員帳號 ② 設定班別時段 ③ 設定班組與輪班 ④ 新增人員 ⑤ 產生班表
 - 已完成的打勾並標示「已完成」；下一步反藍，並有按鈕直接前往該功能
 - 全部完成後就不再顯示
-
-<a id="v-comingsoon"></a>
-### [Views/Shared/ComingSoon.cshtml](../src/Schedule.Web/Views/Shared/ComingSoon.cshtml)
-
-「開發中」頁面。Model 是 [ComingSoonModel](#m-comingsoon)。顯示功能名稱、「開發中」標籤、一句說明，以及預計會做的項目清單。
 
 <a id="v-error"></a>
 ### [Views/Shared/Error.cshtml](../src/Schedule.Web/Views/Shared/Error.cshtml)
@@ -672,6 +668,11 @@
 ### [Views/Account/Setup.cshtml](../src/Schedule.Web/Views/Account/Setup.cshtml)
 
 建立第一組管理員：帳號、顯示名稱、密碼、再輸入一次密碼。只有系統裡還沒有任何帳號時才會出現。
+
+<a id="v-changepw"></a>
+### [Views/Account/ChangePassword.cshtml](../src/Schedule.Web/Views/Account/ChangePassword.cshtml)
+
+改密碼：顯示目前帳號，欄位是目前的密碼、新密碼、再輸入一次新密碼（瀏覽器的密碼管理員會認得 `current-password`、`new-password`），更新密碼按鈕。錯誤顯示在欄位下方。
 
 <a id="v-emp-index"></a>
 ### [Areas/Admin/Views/Employees/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Index.cshtml)
@@ -951,6 +952,7 @@ EF Core 和資料庫之間的橋樑。
 | `HolidayInput`、`HolidayPageModel` | [HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs) | 國定假日 | 日期、名稱；頁面：年份、當年清單、表單內容、國定假日放假的班別名稱 |
 | `LoginInput` | [AccountController.cs](../src/Schedule.Web/Controllers/AccountController.cs) | 登入表單 | 帳號、密碼、登入後回哪頁 |
 | `SetupInput` | 同上 | 建立管理員表單 | 帳號、顯示名稱、密碼（至少 8 字）、再輸入一次 |
+| `ChangePasswordInput` | 同上 | 改密碼表單 | 目前的密碼、新密碼（至少 8 字）、再輸入一次新密碼 |
 | `EmployeeInput` | [EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs) | 新增、編輯人員 | 工號、姓名、人員類別、在職、備註；新增時另有班組、班別、開始日 |
 | `CrewChangeInput` | 同上 | 調班組 | 工號、新班組、新班別、生效日、異動原因 |
 | `CrewInput`、`SegmentInput` | [CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs) | 新增、編輯班組 | 代碼、名稱、規則、起算日、使用中、各段（上班／休息、天數）；`IsNew` 區分新增或編輯 |
@@ -960,7 +962,6 @@ EF Core 和資料庫之間的橋樑。
 | `TaskItemInput` | 同上 | 新增、編輯工作項目 | 代碼、類別、名稱、適用機台類型（逗號分開的文字）、使用中 |
 | `LineInput` | [LinesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LinesController.cs) | 新增、編輯產線 | 代碼、名稱、區域、使用中 |
 | `EquipmentInput` | 同上 | 新增、編輯機台 | 代碼、產線、名稱、機台類型、使用中 |
-| <a id="m-comingsoon"></a>`ComingSoonModel` | [ComingSoonModel.cs](../src/Schedule.Web/Controllers/ComingSoonModel.cs) | 開發中頁面 | 標題、說明、預計項目 |
 
 欄位上的 `[Required]`、`[StringLength]`、`[Display(Name = "...")]` 等標記，決定了必填檢查、長度限制和畫面上顯示的欄位名稱。
 
@@ -1110,7 +1111,7 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配 | 工作分配（首頁，原本的「今日」） |
 | 加班請假 | 加班 🔒、請假 🔒 |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、管理員帳號（全部 🔒）。管理員帳號還在 SettingsController（開發中） |
+| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼（全部 🔒）。改密碼在 AccountController |
 
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。工作的新增、修改頁（TasksController）算在「工作分配」。
 

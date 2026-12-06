@@ -1,13 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Schedule.Web.Controllers;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
 /// <summary>
-/// 設定裡還沒做好的項目。已完成的各有自己的 Controller：
+/// 舊網址轉址。設定的各項目各有自己的 Controller：
 /// 人員 EmployeesController、班組 CrewsController、班別 ShiftsController、假別 LeaveTypesController、
-/// 國定假日 HolidaysController、工作項目 TaskItemsController、產線與機台 LinesController。
+/// 國定假日 HolidaysController、工作項目 TaskItemsController、產線與機台 LinesController；改密碼在 AccountController。
 /// </summary>
 [Area("Admin"), Authorize]
 public class SettingsController : Controller
@@ -17,9 +16,6 @@ public class SettingsController : Controller
     /// <summary>舊網址：國定假日已經有自己的頁面。</summary>
     public IActionResult Holidays() => RedirectToAction("Index", "Holidays");
 
-    public IActionResult Users() => Soon("管理員帳號",
-        "新增、停用管理員帳號，以及修改密碼。");
-
-    private ViewResult Soon(string title, string desc, params string[] points)
-        => View("~/Views/Shared/ComingSoon.cshtml", new ComingSoonModel(title, desc, points));
+    /// <summary>舊網址：原本的「管理員帳號」（開發中）改成改密碼頁。</summary>
+    public IActionResult Users() => RedirectToAction("ChangePassword", "Account", new { area = "" });
 }
