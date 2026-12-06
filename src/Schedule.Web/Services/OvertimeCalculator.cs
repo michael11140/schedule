@@ -103,6 +103,6 @@ public static class OvertimeCalculator
         return (work + ot, shift?.DailyHourCap ?? DefaultDailyCap);
     }
 
-    /// <summary>畫面顯示用：2 → "2"、1.5 → "1.5"、0.25 → "0.3"。</summary>
-    public static string Format(decimal hours) => hours.ToString("0.#");
+    /// <summary>畫面顯示用：2 → "2"、1.5 → "1.5"、0.25 → "0.25"（5 分鐘的倍數最多兩位小數，不會四捨五入出誤差）。</summary>
+    public static string Format(decimal hours) => hours.ToString("0.##");
 }

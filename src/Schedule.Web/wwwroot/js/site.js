@@ -205,7 +205,7 @@
     }
     // 工作要放在 col 這個人的 a～b：都在班內（含已登記的加班）就照放；超出時問
     // 「報加班」→ 照放並把超出的部分登記成加班；
-    // 超過每日、每月上限時改成「加到上限」→ 只報到上限，工作夾進「能上班的時段＋上限」；
+    // 超過每日、每月上限時只提醒，另外多一個「加到上限」→ 只報到上限，工作夾進「能上班的時段＋上限」；
     // 「不用」→ 夾回能上班的時段（move 長度不變、resize 只切掉超出的）；取消 → null
     async function decide(col, a, b, mode) {
         const segs = allowedOf(col);
@@ -226,7 +226,7 @@
             return [x, y];
         };
         const [na, nb] = clamp(s, e);
-        // 每日工時上限、每月加班上限：還能加多少分鐘（後端存檔時會再檢查一次）
+        // 每日工時上限、每月加班上限：還能加多少分鐘（超過只提醒，後端存檔後也會再提醒一次）
         const need = gaps.reduce((t, [x, y]) => t + y - x, 0);
         const day = Number(col.dataset.roomDay ?? Infinity), month = Number(col.dataset.roomMonth ?? Infinity);
         const room = Math.floor(Math.max(0, Math.min(day, month)) / 15) * 15;
@@ -244,9 +244,11 @@
             if (uncovered(segs, ca, cb).length) cap = { a: ca, b: cb, label: otLabel(ca, cb) };
         }
         const which = day <= month ? '每日工時上限' : '每月加班上限';
+        // 上限只提醒：超過時照樣可以「加班到」，另外給「加到上限」的選擇
         const pick = await ask(
-            `${col.dataset.name || ''} 加班上限${after ? '到' : '從'} ${fmt(limit)}（${which}）。`,
-            { yes: need > room ? null : otLabel(a, b), cap: cap?.label, no: '不加班' });
+            `${col.dataset.name || ''} 加班上限${after ? '到' : '從'} ${fmt(limit)}（${which}）。`
+                + (need > room ? '這次會超過上限，仍可以登記。' : ''),
+            { yes: otLabel(a, b), cap: cap?.label, no: '不加班' });
         if (pick === 'yes') return { a, b, overtime: true };
         if (pick === 'cap' && cap) return { a: cap.a, b: cap.b, overtime: true };
         if (pick === 'no') return { a: na, b: nb, overtime: false };
