@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -140,8 +141,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 ModelState.AddModelError("", $"{empNo} 在 {date:M/d} 還沒有班表，請先產生班表。");
                 continue;
             }
-            if (a.Overtimes.Any(o => OvertimeCalculator.Overlaps(o.StartTime, o.EndTime, start, end)))
-                ModelState.AddModelError("", $"{a.Employee!.Name} 在 {date:M/d} 已經有和這段重疊的加班。");
+            if (await OverlapChecker.FindOvertime(db, empNo, date, start, end) is { } hit)
+                ModelState.AddModelError("Input.Start", OverlapChecker.Message(L, a.Employee!.Name, date, hit));
         }
         if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
@@ -162,7 +163,14 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 a.UpdatedAt = now;
             }
         }
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException ex) when (OverlapChecker.IsOverlapViolation(ex))
+        {
+            // 併發：檢查之後、存檔之前別人剛登記了重疊的時段
+            db.ChangeTracker.Clear();
+            ModelState.AddModelError("Input.Start", await ConcurrentMessage(input.EmpNos, date, start, end));
+            return View("Create", await BuildPage(first, null, input));
+        }
 
         TempData["Message"] = $"已登記 {date:M/d} {start:HH\\:mm}–{end:HH\\:mm} 加班，共 {attendances.Count} 人。";
         await WarnOverCap(date, input.EmpNos);
@@ -192,10 +200,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             if (s0 == e0) ModelState.AddModelError(nameof(input.End), "開始和結束不能相同");
             else
             {
-                var sameDay = await db.Overtimes
-                    .Where(o => o.EmpNo == ot.EmpNo && o.WorkDate == ot.WorkDate && o.Id != id).ToListAsync();
-                if (sameDay.Any(o => OvertimeCalculator.Overlaps(o.StartTime, o.EndTime, s0, e0)))
-                    ModelState.AddModelError("", "和同一天的其他加班時間重疊。");
+                if (await OverlapChecker.FindOvertime(db, ot.EmpNo, ot.WorkDate, s0, e0, id) is { } hit)
+                    ModelState.AddModelError(nameof(input.Start), OverlapChecker.Message(L, ot.Attendance!.Employee!.Name, ot.WorkDate, hit));
             }
         }
         if (!ModelState.IsValid)
@@ -208,7 +214,15 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         ot.EndTime = input.End!.Value;
         ot.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
         ot.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException ex) when (OverlapChecker.IsOverlapViolation(ex))
+        {
+            db.ChangeTracker.Clear();
+            ot = (await db.Overtimes.Include(o => o.Attendance).ThenInclude(a => a!.Employee).FirstOrDefaultAsync(o => o.Id == id))!;
+            ModelState.AddModelError(nameof(input.Start), await ConcurrentMessage([ot.EmpNo], ot.WorkDate, input.Start!.Value, input.End!.Value, id));
+            ViewBag.Ot = ot;
+            return View(input);
+        }
 
         TempData["Message"] = $"已修改 {ot.Attendance!.Employee!.Name} {ot.WorkDate:M/d} 的加班。";
         await WarnOverCap(ot.WorkDate, [ot.EmpNo]);
@@ -238,6 +252,20 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         TempData["Message"] = $"已刪除 {a.Employee!.Name} {ot.WorkDate:M/d} {ot.StartTime:HH\\:mm}–{ot.EndTime:HH\\:mm} 的加班。";
         return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
+    }
+
+    private IStringLocalizer<SharedResource> L => HttpContext.RequestServices.GetRequiredService<IStringLocalizer<SharedResource>>();
+
+    /// <summary>資料庫排除條件擋下來時的訊息：能找出撞到哪一筆就說清楚，找不到就用通用訊息。</summary>
+    private async Task<string> ConcurrentMessage(IEnumerable<string> empNos, DateOnly date, TimeOnly start, TimeOnly end, int? editingId = null)
+    {
+        foreach (var empNo in empNos)
+            if (await OverlapChecker.FindOvertime(db, empNo, date, start, end, editingId) is { } hit)
+            {
+                var name = await db.Employees.Where(e => e.EmpNo == empNo).Select(e => e.Name).FirstOrDefaultAsync() ?? empNo;
+                return OverlapChecker.Message(L, name, date, hit);
+            }
+        return L["時段和已登記的加班重疊，請重新整理後再試"].Value;
     }
 
     /// <summary>加班以 15 分鐘為單位：分鐘只能是 00、15、30、45。</summary>

@@ -11,4 +11,9 @@
   <data name="確認" xml:space="preserve"><value>Confirm</value></data>
   <data name="取消" xml:space="preserve"><value>Cancel</value></data>
   <data name="儲存失敗" xml:space="preserve"><value>Save failed</value></data>
+  <data name="加班" xml:space="preserve"><value>overtime</value></data>
+  <data name="請假" xml:space="preserve"><value>leave</value></data>
+  <data name="跟{0}已登記的{1} {2} 重疊" xml:space="preserve"><value>Overlaps {0}'s existing {1} {2}</value></data>
+  <data name="時段和已登記的加班重疊，請重新整理後再試" xml:space="preserve"><value>This time range overlaps an existing overtime entry. Please refresh and try again.</value></data>
+  <data name="時段和已登記的請假重疊，請重新整理後再試" xml:space="preserve"><value>This time range overlaps an existing leave entry. Please refresh and try again.</value></data>
 </root>
