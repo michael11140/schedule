@@ -35,8 +35,9 @@
 | [OvertimeController.cs](#c-overtime) | `/Overtime` | 加班：登記、清單、本月累計、上限提醒 |
 | [LeaveController.cs](#c-leave) | `/Leave` | 請假：登記一段時間（依每天的班切開）、清單、本月請假時數 |
 | [TasksController.cs](#c-tasks) | `/Tasks` | 工作分配：每人一直行、每小時一橫列的分配表，新增修改刪除工作、每日備註 |
-| [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員、改密碼 |
+| [AccountController.cs](#c-account) | `/Account/...` | 登入、登出、建立第一組管理員、改密碼、沒有權限頁 |
 | [HomeController.cs](#c-home) | `/Home/...` | 舊網址轉址、錯誤頁 |
+| [BreaksController.cs](#c-breaks) | `/Breaks/...` | 每日休息：新增、改時間、刪除、恢復預排（工作分配表上的休息塊用） |
 | [StatsController.cs](#c-stats) | `/Stats` | 統計：每月加班表、匯出 CSV |
 | [Areas/Admin/Controllers/EmployeesController.cs](#c-employees) | `/Admin/Employees` | 人員管理、調班組、修改／刪除班組期間歷史 |
 | [Areas/Admin/Controllers/GenerateController.cs](#c-generate) | `/Admin/Generate` | 產生班表 |
@@ -47,7 +48,8 @@
 | [Areas/Admin/Controllers/TaskItemsController.cs](#c-taskitems) | `/Admin/TaskItems` | 設定：工作類別與工作項目 |
 | [Areas/Admin/Controllers/LinesController.cs](#c-lines) | `/Admin/Lines` | 設定：產線與機台 |
 | [Areas/Admin/Controllers/SettingsController.cs](#c-settings) | `/Admin/Settings/...` | 舊網址轉址 |
-| [Areas/Admin/Controllers/UsersController.cs](#c-users) | `/Admin/Users` | 帳號管理：新增次級管理者、重設密碼（只有超級管理者） |
+| [Areas/Admin/Controllers/AuditController.cs](#c-audit) | `/Admin/Audit` | 設定：修改歷史（誰在何時改了什麼，只能看） |
+| [Areas/Admin/Controllers/UsersController.cs](#c-users) | `/Admin/Users` | 帳號管理：新增帳號、調整等級、重設密碼（只有超級管理者） |
 
 ### Views（畫面）
 
@@ -71,6 +73,7 @@
 | [Views/Account/Login.cshtml](#v-login) | 管理登入 |
 | [Views/Account/Setup.cshtml](#v-setup) | 建立第一組管理員 |
 | [Views/Account/ChangePassword.cshtml](#v-changepw) | 改密碼 |
+| [Views/Account/Denied.cshtml](#v-denied) | 沒有權限（登入了但等級不夠） |
 | [Areas/Admin/Views/Employees/Index.cshtml](#v-emp-index) | 人員清單 |
 | [Areas/Admin/Views/Employees/Create.cshtml](#v-emp-create) | 新增人員 |
 | [Areas/Admin/Views/Employees/Edit.cshtml](#v-emp-edit) | 編輯人員、調班組 |
@@ -83,6 +86,7 @@
 | [Areas/Admin/Views/LeaveTypes/Edit.cshtml](#v-leavetypes) | 新增、編輯假別 |
 | [Areas/Admin/Views/Holidays/Index.cshtml](#v-holidays) | 國定假日清單＋新增 |
 | [Areas/Admin/Views/Users/Index.cshtml](#v-users) | 帳號管理 |
+| [Areas/Admin/Views/Audit/Index.cshtml](#v-audit) | 修改歷史 |
 | [Areas/Admin/Views/TaskItems/Index.cshtml](#v-tasks-index) | 工作類別與項目 |
 | [Areas/Admin/Views/TaskItems/Category.cshtml](#v-tasks-category) | 新增、編輯工作類別 |
 | [Areas/Admin/Views/TaskItems/Item.cshtml](#v-tasks-item) | 新增、編輯工作項目 |
@@ -97,7 +101,7 @@
 | 程式碼 | 內容 |
 |---|---|
 | [Data/Entities/Scheduling.cs](#m-scheduling) | 排班設定：班別時段、班組、班組分段、國定假日、人員、人員班組期間 |
-| [Data/Entities/Daily.cs](#m-daily) | 每日資料：出勤、加班、請假、工作安排、工作指派、每日備註 |
+| [Data/Entities/Daily.cs](#m-daily) | 每日資料：出勤、加班、請假、工作安排、工作指派、每日備註、每日休息、修改歷史 |
 | [Data/Entities/Masters.cs](#m-masters) | 基本資料：管理員、出勤狀態、假別、工作類別與項目、產線、機台 |
 | [Data/Entities/Codes.cs](#m-codes) | 固定代碼值（WORK、OFF、CYCLE…） |
 | [Data/AppDbContext.cs](#m-dbcontext) | 資料表設定：主鍵、外鍵、檢查條件、索引 |
@@ -119,8 +123,16 @@
 | [Services/DayLook.cs](#s-daylook) | 一天的出勤在畫面上顯示的字和顏色 |
 | [Services/CrewPeriodChain.cs](#s-crewperiodchain) | 修改、刪除班組期間歷史時，前後期間怎麼接 |
 | [Services/TaskTimeline.cs](#s-tasktimeline) | 工作分配表的計算：每小時的列、色塊的上下位置、重疊的並排與提醒 |
+| [Services/PrincipalValidator.cs](#s-principal) | 每個請求核對登入 Cookie 的帳號：還在、啟用、等級沒變（快取 30 秒） |
+| [Services/AuditScope.cs、AuditInterceptor.cs、AuditDiff.cs](#s-audit) | 修改歷史：存檔時自動記錄、批次寫入時暫停、算出改了哪些欄位 |
+| [Services/BreakPlan.cs](#s-breakplan) | 每日休息的預排（照班別）、是否調整過、新增修改時的檢查 |
+| [Services/BreakRule.cs](#s-breakrule) | 休息規則：連續工作超過 4 小時要休息累計 30 分鐘（只提醒） |
+| [Services/BreakBoard.cs](#s-breakboard) | 工作分配表上每個人的休息塊與「未休息」提醒的顯示資料 |
+| [Services/TimeRange.cs、OverlapChecker.cs](#s-overlap) | 加班、請假、休息的時段重疊檢查（含跨夜） |
+| [Services/ShiftGuess.cs、CellTarget.cs](#s-shiftguess) | 休息日猜他的班別；月班表格子點兩下去哪裡 |
 | [Navigation/NavMenu.cs](#n-navmenu) | 上方功能列的項目定義 |
 | [wwwroot/css/site.css](#w-css) | 畫面樣式 |
+| [wwwroot/js/breaks.js](#w-breaksjs) | 每日休息的拖曳、小視窗與換算（`window.breakMath`） |
 | [wwwroot/js/site.js](#w-js) | 共用 JavaScript：日期欄位改成年/月/日、時間選擇的下拉同步、刪除前的確認視窗、工作分配表的拖曳、月班表格子的說明框 |
 | [tests/Schedule.Tests/RotationCalculatorTests.cs](#t-tests) | 排班推算的測試 |
 | [tests/Schedule.Tests/SchedulePlannerTests.cs](#t-tests) | 產生班表邏輯的測試 |
@@ -128,6 +140,10 @@
 | [tests/Schedule.Tests/LeaveCalculatorTests.cs](#t-tests) | 請假時數與格子上色的測試 |
 | [tests/Schedule.Tests/TaskTimelineTests.cs](#t-tests) | 工作分配時間軸的測試 |
 | [tests/Schedule.Tests/TaskLabelTests.cs](#t-tests) | 工作色塊文字（產線・機台・工作項目）的測試 |
+| [tests/Schedule.Tests/RolesTests.cs、CellTargetTests.cs、TimeRangeTests.cs](#t-tests) | 等級政策、格子點兩下去向、時段重疊的測試 |
+| [tests/Schedule.Tests/BreakPlanTests.cs、BreakRuleTests.cs、OvertimeBreakTests.cs](#t-tests) | 每日休息預排與規則、加班休息的測試 |
+| [tests/Schedule.Tests/AuditDiffTests.cs](#t-tests) | 修改歷史的欄位比對與範圍控制測試 |
+| [tests/Schedule.Tests/Db/](#t-dbtests) | 需要資料庫的測試（連不上自動略過） |
 
 ### 一個請求怎麼跑
 
@@ -155,7 +171,11 @@
    - `AppDbContext`：用 Npgsql 連 PostgreSQL，並把 C# 的屬性名稱自動轉成 snake_case 欄位名（`EmpNo` → `emp_no`）。
    - `TimeProvider.System`：取得「今天」的來源。測試時可以換成固定日期。
    - `ScheduleGenerator`：產生班表的服務。
-3. **登入機制**：Cookie 登入。沒登入就去需要登入的頁面時，自動導到 `/Account/Login`；登入有效 8 小時。
+   - `AddHttpContextAccessor`、`IAuditScope`（`AuditScope`，每個請求一份，操作者帳號從目前登入者取）、`AuditInterceptor`：修改歷史。`AddDbContext` 用 `.AddInterceptors(...)` 把 `AuditInterceptor` 掛到 `AppDbContext` 上，之後所有 `SaveChanges` 都會被記錄，見 [修改歷史](#s-audit)。
+   - `AddMemoryCache`、`PrincipalValidator`：核對登入 Cookie，見 [PrincipalValidator](#s-principal)。
+3. **登入與授權**：Cookie 登入。沒登入就去需要登入的頁面時，自動導到 `/Account/Login`；已登入但等級不夠導到 `/Account/Denied`（`AccessDeniedPath`）；登入有效 8 小時。
+   - `OnValidatePrincipal`：每個請求呼叫 `PrincipalValidator.IsValidAsync`，帳號不見、停用、等級被改過或舊 Cookie 沒有等級時，拒絕並登出。
+   - **授權政策**：`AddAuthorization` 為 `Roles.Policies`（Super、Admin、Editor 三個）各建一個政策，判斷一律呼叫 `Roles.Allows`（見[帳號等級](#roles)），所以只有一個判斷來源。
 4. **語系**：預設 zh-TW，另支援 en；只看 cookie `.AspNetCore.Culture`（不看瀏覽器語言，沒設定一律中文）。多語言做法見下方「多語言」。
 5. **錯誤處理**：正式環境發生錯誤時顯示 `/Home/Error`，開發環境則顯示詳細錯誤。
 6. **網址規則**：
@@ -168,16 +188,33 @@
 - `ConnectionStrings:Default`：`Host=localhost;Port=5432;Database=schedule;Username=schedule_app`，不含密碼。
 - `Database:Password`：留空，實際值放在 User Secrets 或環境變數。
 - `Logging`：記錄等級。開發環境會顯示每一句 SQL。
-- `Features:LanguageSwitch`：`false` 時右上角不顯示 LANGUAGE 下拉（T6 完成翻譯後改 `true`）。
+- `Features:LanguageSwitch`：目前是 `false`，右上角不顯示 LANGUAGE 下拉（翻譯完成後再改 `true`）；沒有切換時網站一律顯示中文，英文翻譯檔照常維護。
 
 <a id="i18n"></a>
 ### 多語言
 
 - **`L` 選 `IStringLocalizer<SharedResource>`，不用 `IViewLocalizer`**。理由：我們用中文原文當 key、全站共用一份 `Resources/SharedResource.en.resx`；`IViewLocalizer` 要每個 View 各一份 resx，同一句話（如「儲存」）會在多處重複翻譯，Controller／DataAnnotations／JS 也用不到它。`IStringLocalizer<SharedResource>` 則 View、Controller、驗證訊息都能用同一份。`_ViewImports`（`Views` 與 `Areas/Admin/Views` 各一份）注入為 `L`。
-- **新增畫面文字**：View 寫 `@L["中文原文"]`；有參數寫 `L["{0} 在 {1} 還沒有班表", a, b]`（不用 `$"..."` 當 key）。在 `SharedResource.en.resx` 補一筆 `<data name="中文原文"><value>English</value></data>`。沒補的會直接顯示中文。
+- **新增畫面文字**：View 寫 `@L["中文原文"]`；有參數寫 `L["{0} 在 {1} 還沒有班表", a, b]`（不用 `$"..."` 當 key）。Controller 和 Service 也用同一個 `IStringLocalizer<SharedResource>`（Service 以參數傳入，例如 `OverlapChecker.Message(L, …)`）。在 `SharedResource.en.resx`（key 就是中文原文）補一筆 `<data name="中文原文"><value>English</value></data>`。沒補的會直接顯示中文。
 - **JS 文字**：`site.js` 用 `t('中文原文', 參數…)`（`{0}` 代入參數，找不到回傳原文）。要用的 key 先登記在 `_Layout` 的 `jsKeys`，由 `window.i18n` 輸出。
 - **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。只認 cookie，不看 `Accept-Language`。
 - **驗證**：開發環境開 `/Home/I18nCheck`，cookie 為 en 顯示 `Language test`，zh-TW 顯示 `多語言測試`。
+
+<a id="roles"></a>
+### 帳號等級（Roles）
+
+定義在 [Data/Entities/Masters.cs](../src/Schedule.Web/Data/Entities/Masters.cs) 的 `Roles`，存在 `users.role`。**數字越小權限越大**：
+
+| 等級 | 名稱 | 政策 | 能做什麼 |
+|---|---|---|---|
+| 1 | 超級管理者 | `Super` | 全部，加上帳號管理（新增帳號、調整等級、重設密碼） |
+| 2 | 管理者 | `Admin` | 所有設定（人員、班組、班別、假別、國定假日、產線機台、工作項目）、產生班表、修改歷史，以及編輯者能做的 |
+| 3 | 編輯者 | `Editor` | 加班、請假、每日安排（工作分配、每日休息、每日備註） |
+
+- **唯一的判斷**：`Roles.Allows(role, policy)`：`Super` 只有 1；`Admin` 是 1～2；`Editor` 是 1～3；不認得的等級或政策一律不通過。Program.cs 用它建立政策，選單、畫面按鈕用 `User.Allows(policy)`（`PrincipalExtensions`，從登入 Cookie 的 Role 宣告判斷），測試也直接測它。
+- **Controller 怎麼標**：加班、請假、工作分配、每日休息用 `[Authorize(Policy = Roles.EditorPolicy)]`；設定類 Controller 和修改歷史用 `AdminPolicy`；帳號管理用 `SuperPolicy`。唯讀的畫面（月班表、工作分配首頁、加班和請假清單、統計）不用登入。
+- **登入時**：[AccountController.SignInAsync](#c-account) 把等級寫進 Cookie 的 Role 宣告。第一組管理員是 Super，在[帳號管理](#c-users)新增帳號時選管理者或編輯者。
+- **改了等級馬上有效**：Cookie 裡記的等級會被 [PrincipalValidator](#s-principal) 和資料庫比對，不一樣就登出重登；降級、停用最慢 30 秒內生效。
+- **沒有權限**：已登入但等級不夠時導到 `/Account/Denied`（[Denied.cshtml](#v-denied)，回 403）。上方功能列對已登入的人隱藏等級不夠的項目（[NavMenu.VisibleItems](#n-navmenu)）；沒登入的人看得到全部，帶 🔒，點了會要求登入。
 
 <a id="launchsettings"></a>
 ### [Properties/launchSettings.json](../src/Schedule.Web/Properties/launchSettings.json)
@@ -209,7 +246,7 @@
 
 ## 三、Controllers
 
-> 標記說明：`[Authorize]` 表示要登入；`[HttpPost]` 表示表單送出；`[ValidateAntiForgeryToken]` 防止別的網站偽造表單送出。
+> 標記說明：`[Authorize(Policy = …)]` 表示要登入而且等級夠（見[帳號等級](#roles)；下面各節寫「要登入」的，實際要求是該政策）；`[HttpPost]` 表示表單送出；`[ValidateAntiForgeryToken]` 防止別的網站偽造表單送出。
 
 <a id="c-today"></a>
 ### [TodayController.cs](../src/Schedule.Web/Controllers/TodayController.cs)
@@ -220,6 +257,8 @@
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/`、`/Today?date=2026-12-04` | 查這一天每個人的出勤，分成「上班」和「沒上班」兩群。上班的人依「班組＋班別時段」分組（A 班 日班），照上班時間排序；沒上班的依出勤狀態分組（輪休、國定假日、請假）。另外用 `TasksController.BuildBoard` 組出這天的工作分配表（和沒顯示在表上的工作），並讀每日備註、第一次使用的進度。這頁就是工作分配：沒登入只能看，登入才能安排（新增、修改的動作在 [TasksController](#c-tasks)）。沒給日期就用今天。 | [Views/Today/Index.cshtml](#v-today) |
 
+另外用 `BreakBoard.LoadAsync` 讀這天每個人的每日休息，放進 `TodayViewModel.Breaks`，工作分配表（[_TaskBoard](#v-taskboard)）畫休息塊和「未休息」提醒用，見 [BreakBoard](#s-breakboard)。
+
 同一個檔案裡的資料類別：`TodayGroup`、`TodayViewModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-schedule"></a>
@@ -229,34 +268,35 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>5. 查這個月的工作分配，整理成每人每天一串「時間 產線・機台・工作項目（說明）」（整個班的排最前面），格子的說明框用。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
+| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>5. 查這個月的工作分配，整理成每人每天一串「時間 產線・機台・工作項目（說明）」（整個班的排最前面），格子的說明框用。<br>6. 算每個格子點兩下的目標網址（`CellUrls`，放在格子的 `data-href`）：用 [CellTarget.For](#s-shiftguess) 判斷，**已登入且是休息日（輪休、國定假日）的格子**去[新增加班](#c-overtime)，預填那個人、那天，以及他的班別的到班～離班時間和預設休息（休息日沒有班別，用 [ShiftGuess.Nearest](#s-shiftguess) 找前後最近一天的班別）；其他（上班、休息日加班、整天請假，以及沒登入的任何格子）去那天的[工作分配](#c-today)首頁。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
 
 同一個檔案裡的資料類別：`MonthRow`、`MonthGroup`、`MonthViewModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-overtime"></a>
 ### [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs)
 
-加班請假 › 加班。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要登入。
+加班請假 › 加班。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要編輯者以上（`EditorPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(int? year, int? month, string? emp)` | `/Overtime?year=2026&month=12&emp=E001` | 這個月的加班清單（可篩選人員）和每人本月累計；上方「＋ 新增加班」 | [Overtime/Index.cshtml](#v-overtime-index) |
-| `Create(DateOnly? date)` GET | `/Overtime/Create?date=2026-12-05` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號） | [Overtime/Create.cshtml](#v-overtime-create) |
-| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、當天下班時間、當天已有工時與每日上限、本月加班累計與每月上限。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
-| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、不能和同一天已有的加班重疊。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒 | 回清單；有錯就重新顯示新增頁 |
-| `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間和備註（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
+| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? break)` GET | `/Overtime/Create?date=2026-12-05`，月班表休息日格子點兩下是 `?emp=…&date=…&start=07:30&end=19:30&break=60` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號）。帶 `emp`、`start`、`end`、`break` 時預填那個人、時段和休息分鐘；預填的時段如果和他已登記的加班重疊，直接顯示友善訊息 | [Overtime/Create.cshtml](#v-overtime-create) |
+| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、`breaks`（他的班別的休息時段，休息日用前後最近的班別，表單 JS 算預設休息用）、當天下班時間、當天已有工時與每日上限、本月加班累計與每月上限。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
+| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、休息分鐘（`BreakMinutes`）要是 15 的倍數而且比加班區間短（`CheckBreak`）、不能和這個人已有的加班重疊（`OverlapChecker.FindOvertime`，連前一天跨夜到今天、今天跨夜到隔天的都比）。存檔時資料庫的排除條件（見[加班休息與重疊檢查](#overlap-note)）若在併發時擋下，改顯示撞到哪一筆的訊息（`ConcurrentMessage`）。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒 | 回清單；有錯就重新顯示新增頁 |
+| `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間、休息分鐘和備註（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、休息、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
 | `Delete(int id)` POST | `/Overtime/Delete/{id}` | 刪除一筆。如果是休息日加班的最後一筆，那天還原成輪休、取消手動標記，再用 `ScheduleGenerator` 重算這一天 | 回清單 |
 
 - **上限提醒只提醒不擋**：`WarnOverCap` 在存檔後檢查「當天工時 > 每日工時上限」和「本月加班 > 每月加班上限」，有的話放進 `TempData["Warning"]`（黃色訊息）。上限都在[班別時段](#c-shifts)設定，計算方式見 [OvertimeCalculator](#s-overtime)。
 - `CheckQuarter`：開始、結束的分鐘只能是 00、15、30、45。
 - 當天工時會扣掉當天的請假時數（見 [OvertimeCalculator.DayHours](#s-overtime)）。
+- <a id="overlap-note"></a>**加班休息與重疊**：一筆加班的時數＝區間－`break_minutes`（[OvertimeCalculator.Hours](#s-overtime)）；表單的休息預設是加班區間和班別休息 1、2 重疊的分鐘數（`OvertimeCalculator.DefaultBreak`，表單 JS 用同一個算法即時帶入，自己改過就不再覆蓋）。同一人的加班、請假、每日休息時段不能重疊：程式先用 [OverlapChecker／TimeRange](#s-overlap) 檢查給友善訊息，資料庫的 EXCLUDE 條件當最後防線。
 
 同一個檔案裡的資料類別：`OvertimeInput`、`OvertimeRow`、`OvertimeTotalRow`、`OvertimePageModel`、`QuarterTimeModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-leave"></a>
 ### [LeaveController.cs](../src/Schedule.Web/Controllers/LeaveController.cs)
 
-加班請假 › 請假。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要登入。
+加班請假 › 請假。清單（`Index`，`[AllowAnonymous]`）不用登入，沒登入時不顯示新增、編輯、刪除按鈕；其他都要編輯者以上（`EditorPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -268,14 +308,14 @@
 | `Delete(int id)` POST | `/Leave/Delete/{id}` | 刪除一筆 | 回清單 |
 
 - **整天請假的出勤狀態**：`SyncFullDay` 在新增、修改、刪除後檢查，當天請假時數 ≥ 班別上班時數（扣休息）時，出勤狀態改成「請假」並標成手動（重新產生班表不會蓋掉）；不再請滿時改回「上班」、取消手動。班別時段一直保留，月班表才知道要畫哪個班。整天請假的日子不算班別固定加班。
-- `Overlaps`：在班別的時間軸上比較兩段請假是否重疊，跨夜班也正確。
+- `Overlaps`：在班別的時間軸上比較兩段請假是否重疊，跨夜班也正確；再用 `OverlapChecker.FindLeave` 以實際時間點比對前後一天。併發時資料庫排除條件擋下來，改顯示撞到哪一筆的訊息。
 
 同一個檔案裡的資料類別：`LeaveInput`、`LeaveRow`、`LeaveTotalRow`、`LeavePageModel`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-tasks"></a>
 ### [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs)
 
-工作分配的新增、修改、拖曳、複製、刪除和每日備註。要登入。分配表本身顯示在[工作分配](#c-today)首頁（不用登入就看得到，登入才能操作）：當天上班的人每人一直行、每小時一橫列，工作畫成色塊。存檔後都回到工作分配首頁那一天（`BackToDay`）。一筆工作可以派給好幾個人，資料在 `tasks` 和 `task_assignees`。
+工作分配的新增、修改、拖曳、複製、刪除和每日備註。要編輯者以上（`EditorPolicy`）。分配表本身顯示在[工作分配](#c-today)首頁（不用登入就看得到，登入才能操作）：當天上班的人每人一直行、每小時一橫列，工作畫成色塊。存檔後都回到工作分配首頁那一天（`BackToDay`）。一筆工作可以派給好幾個人，資料在 `tasks` 和 `task_assignees`。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -295,7 +335,7 @@
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
-**拖到班外報加班**：`PlanOvertime(day, start, end, emp)` 算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班上限（[OvertimeCalculator.MonthTotals](#s-overtime)）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時開一個交易（`BeginTransactionAsync`），先存工作，再 `ApplyOvertime`，最後 `CommitAsync`，加班存失敗時工作也不會存進去。`ApplyOvertime`：和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
+**拖到班外報加班**：`PlanOvertime(day, start, end, emp)` 算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班上限（[OvertimeCalculator.MonthTotals](#s-overtime)）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時用 `SaveTogether` 開一個交易，先存工作，再 `ApplyOvertime`，最後提交，加班存失敗時工作也不會存進去；要報的加班如果和這個人已登記的加班重疊（`OvertimePlan.Conflict`，或併發時被資料庫排除條件擋下），整個不存並回友善訊息。`ApplyOvertime`：和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
 
 同一個檔案裡的資料類別：`OvertimeRoom`、`TaskInput`、`TaskBar`、`TimeMark`、`TaskPersonColumn`、`TaskShiftGroup`、`TaskBoardModel`、`TaskPerson`、`TaskPeopleGroup`、`TaskFormModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -311,7 +351,8 @@
 | `Logout()` POST | `/Account/Logout` | 清除登入 Cookie | 轉到首頁（工作分配） |
 | `Setup()` GET | `/Account/Setup` | 已經有帳號 → 轉到 `Login`；否則顯示建立管理員表單 | [Setup.cshtml](#v-setup) |
 | `Setup(SetupInput)` POST | `/Account/Setup` | 再確認一次沒有帳號，檢查欄位（密碼至少 8 字、兩次相同），建立帳號（**超級管理者**）並直接登入 | 轉到人員清單 |
-| `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號和顯示名稱 | — |
+| `Denied()` | `/Account/Denied` | 已登入但等級不夠時的頁面（`AccessDeniedPath`），回 403 | [Denied.cshtml](#v-denied) |
+| `SignInAsync(User)` | （內部用） | 發登入 Cookie，裡面存帳號、顯示名稱和等級（Role 宣告） | — |
 | `ChangePassword()` GET | `/Account/ChangePassword` | 要登入。改自己的密碼的表單 | [ChangePassword.cshtml](#v-changepw) |
 | `ChangePassword(ChangePasswordInput)` POST | 同上 | 要登入。檢查目前的密碼對、新密碼至少 8 字、兩次相同、不能和目前的一樣，通過就換成新的雜湊（`PasswordHasher`）。已登入的其他瀏覽器不會被登出 | 成功轉回同一頁並顯示「密碼已更新」；失敗回表單（密碼欄清空） |
 
@@ -324,6 +365,32 @@
 |---|---|---|---|
 | `Index()` | `/Home` | 轉到首頁（工作分配）（相容舊網址） | — |
 | `Error()` | `/Home/Error` | 正式環境發生錯誤時顯示，帶上請求編號方便查記錄 | [Error.cshtml](#v-error) |
+
+<a id="c-breaks"></a>
+### [BreaksController.cs](../src/Schedule.Web/Controllers/BreaksController.cs)
+
+每日休息。要編輯者以上（`EditorPolicy`）。工作分配表上的休息塊用 `fetch` 呼叫（帶 `X-Requested-With: fetch`，成功回 200、失敗回 400＋訊息，訊息由 JavaScript 放進 `sessionStorage.flashError`）；一般表單送出時成功、失敗都轉回那一天，訊息放 `TempData`。
+
+| 方法 | 網址 | 做什麼 |
+|---|---|---|
+| `Create(emp, date, start, end)` POST | `/Breaks/Create` | 替某人這天新增一段休息；這個人這天要有上班 |
+| `Update(id, start, end)` POST | `/Breaks/Update` | 改時間（拖曳移動、拉上下緣、點兩下編輯都走這個）；人和日期不能改 |
+| `Delete(id)` POST | `/Breaks/Delete` | 刪除一段 |
+| `Restore(emp, date)` POST | `/Breaks/Restore` | 恢復預排：刪光這個人這天的休息，再依班別（[BreakPlan.FromShift](#s-breakplan)）寫回；分兩次存，因為資料庫的排除條件是逐筆檢查，新舊同時存在會互相撞 |
+
+- **檢查**（`Problem`）：[BreakPlan.Validate](#s-breakplan)（15 分鐘為單位、開始≠結束、最長 4 小時、整段在這天的時間範圍內，加班會讓範圍延長），再和同一個人前後一天的其他休息比重疊（[TimeRange.Overlaps](#s-overlap)）。**休息可以跟工作重疊，不擋**。資料庫的排除條件（23P01）擋下併發的重疊時回友善訊息。
+- **不影響時數**：請假、加班、統計的時數計算都不讀 `daily_breaks`；休息只用來畫分配表和提醒。
+
+<a id="c-audit"></a>
+### [Areas/Admin/Controllers/AuditController.cs](../src/Schedule.Web/Areas/Admin/Controllers/AuditController.cs)
+
+設定 › 修改歷史。要管理者以上（`AdminPolicy`）。只能看，不能改。
+
+| 方法 | 網址 | 做什麼 | 顯示的 View |
+|---|---|---|---|
+| `Index(from, to, user, table, page)` | `/Admin/Audit?from=2026-12-01&table=overtimes` | 查 `audit_logs`：可依日期（本機時區的一天）、帳號、資料種類（`AuditPageModel.Tables`）篩選，新的在前，每頁 50 筆。每筆用 `Changes` 把 `Before`、`After` 的 JSON 攤成「欄位：改前 → 改後」（新增只有改後、刪除只有改前） | [Audit/Index.cshtml](#v-audit) |
+
+資料類別：`AuditChange`、`AuditRow`、`AuditPageModel`。記錄怎麼寫入見[修改歷史](#s-audit)。
 
 <a id="c-stats"></a>
 ### [StatsController.cs](../src/Schedule.Web/Controllers/StatsController.cs)
@@ -341,7 +408,7 @@
 <a id="c-employees"></a>
 ### [Areas/Admin/Controllers/EmployeesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/EmployeesController.cs)
 
-人員管理。要登入。
+人員管理。要管理者以上（`AdminPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
 |---|---|---|---|
@@ -362,7 +429,7 @@
 <a id="c-generate"></a>
 ### [Areas/Admin/Controllers/GenerateController.cs](../src/Schedule.Web/Areas/Admin/Controllers/GenerateController.cs)
 
-產生班表。要登入。
+產生班表。要管理者以上（`AdminPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View／去向 |
 |---|---|---|---|
@@ -372,20 +439,21 @@
 <a id="c-users"></a>
 ### [Areas/Admin/Controllers/UsersController.cs](../src/Schedule.Web/Areas/Admin/Controllers/UsersController.cs)
 
-帳號管理。要登入；新增、重設密碼只有**超級管理者**（`User.Role == Roles.Super`）能做，每次從資料庫查（`IsSuperAsync`），不靠登入 Cookie，所以權限改了馬上生效。次級管理者除了這裡以外什麼都能做。
+帳號管理。整個 Controller 是 `SuperPolicy`：只有**超級管理者**能進；動作裡仍會從資料庫查一次（`IsSuperAsync`），不靠登入 Cookie。等級的意義見[帳號等級](#roles)。
 
 | 方法 | 網址 | 做什麼 | 回傳 |
 |---|---|---|---|
-| `Index()` | `/Admin/Users` | 超級管理者：所有帳號（超級管理者排最前）＋新增表單；次級管理者：只顯示「只有超級管理者能管理帳號」 | [Users/Index.cshtml](#v-users) |
-| `Create(NewUserInput)` POST | `/Admin/Users/Create` | 新增次級管理者：帳號不能重複（不分大小寫）、密碼至少 8 字、兩次相同 | 回帳號管理並提醒把初始密碼告訴對方；失敗回表單 |
-| `ResetPassword(id, newPassword)` POST | `/Admin/Users/ResetPassword/{帳號}` | 幫次級管理者設新密碼（至少 8 字）。不能重設超級管理者的（自己的用改密碼） | 回帳號管理 |
+| `Index()` | `/Admin/Users` | 所有帳號（超級管理者排最前）＋新增表單 | [Users/Index.cshtml](#v-users) |
+| `Create(NewUserInput)` POST | `/Admin/Users/Create` | 新增帳號並選等級（管理者或編輯者，預設管理者）：帳號不能重複（不分大小寫）、密碼至少 8 字、兩次相同 | 回帳號管理並提醒把初始密碼告訴對方；失敗回表單 |
+| `ChangeRole(id, role)` POST | `/Admin/Users/ChangeRole/{帳號}` | 管理者 ↔ 編輯者互改；超級管理者的等級不能改。改完呼叫 `PrincipalValidator.Invalidate` 清掉快取，對方的 Cookie 最慢 30 秒內跟著變 | 回帳號管理 |
+| `ResetPassword(id, newPassword)` POST | `/Admin/Users/ResetPassword/{帳號}` | 幫別人設新密碼（至少 8 字）。不能重設超級管理者的（自己的用改密碼） | 回帳號管理 |
 
-非超級管理者送 POST 回 403。密碼雜湊共用 `AccountController.Hasher`。資料類別：`NewUserInput`（帳號、顯示名稱、初始密碼、再輸入一次）、`UsersPageModel`（是否超級管理者、帳號清單、表單）。
+非超級管理者送 POST 回 403。密碼雜湊共用 `AccountController.Hasher`。資料類別：`NewUserInput`（帳號、顯示名稱、初始密碼、再輸入一次、等級）、`UsersPageModel`（是否超級管理者、帳號清單、表單）。
 
 <a id="c-settings"></a>
 ### [Areas/Admin/Controllers/SettingsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/SettingsController.cs)
 
-舊網址轉址。要登入。設定的各項目各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台；改密碼在 [AccountController](#c-account)、帳號管理在 [UsersController](#c-users)）。
+舊網址轉址。要管理者以上（`AdminPolicy`）。設定的各項目各有自己的 Controller（人員、班組、班別、假別、國定假日、工作項目、產線與機台；改密碼在 [AccountController](#c-account)、修改歷史在 [AuditController](#c-audit)、帳號管理在 [UsersController](#c-users)）。
 
 | 方法 | 網址 | 顯示的 View |
 |---|---|---|
@@ -405,7 +473,7 @@
 <a id="c-crews"></a>
 ### [Areas/Admin/Controllers/CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs)
 
-設定 › 班組與輪班。要登入。
+設定 › 班組與輪班。要管理者以上（`AdminPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -427,7 +495,7 @@
 <a id="c-shifts"></a>
 ### [Areas/Admin/Controllers/ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs)
 
-設定 › 班別時段。要登入。
+設定 › 班別時段。要管理者以上（`AdminPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -438,14 +506,14 @@
 
 時間檢查：到班～離班、正常工時必填；固定加班、休息 1、休息 2 選填，但開始和結束要一起填；開始不能等於結束。結束比開始早表示跨午夜。要填休息 2 必須先有休息 1。
 
-其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」0～999 小時；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。
+其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」0～999 小時；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。**改了休息 1、休息 2 時**，用 [ScheduleGenerator.RewriteShiftBreaksAsync](#s-generator) 把今天以後、還沒調整過每日休息的天，照新的休息時間重寫（調整過的不動），訊息寫出重寫幾人天。
 
 同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
 
 <a id="c-leavetypes"></a>
 ### [Areas/Admin/Controllers/LeaveTypesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LeaveTypesController.cs)
 
-設定 › 假別。要登入。
+設定 › 假別。要管理者以上（`AdminPolicy`）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -459,7 +527,7 @@
 <a id="c-holidays"></a>
 ### [Areas/Admin/Controllers/HolidaysController.cs](../src/Schedule.Web/Areas/Admin/Controllers/HolidaysController.cs)
 
-設定 › 國定假日。要登入。資料在 `holidays`（日期是主鍵、名稱）。**國定假日是絕對的**：那天上不上班由班別的「國定假日要出勤」決定（[SchedulePlanner.Plan](#s-planner)），新增、刪除後那天已產生的班表馬上重算，今天以前也算（手動改過的不動、工作分配不動）。
+設定 › 國定假日。要管理者以上（`AdminPolicy`）。資料在 `holidays`（日期是主鍵、名稱）。**國定假日是絕對的**：那天上不上班由班別的「國定假日要出勤」決定（[SchedulePlanner.Plan](#s-planner)），新增、刪除後那天已產生的班表馬上重算，今天以前也算（手動改過的不動、工作分配不動）。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -475,7 +543,7 @@
 <a id="c-taskitems"></a>
 ### [Areas/Admin/Controllers/TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs)
 
-設定 › 工作項目。要登入。類別和項目在同一個 Controller。
+設定 › 工作項目。要管理者以上（`AdminPolicy`）。類別和項目在同一個 Controller。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -495,7 +563,7 @@
 <a id="c-lines"></a>
 ### [Areas/Admin/Controllers/LinesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LinesController.cs)
 
-設定 › 產線與機台。要登入。產線和機台在同一個 Controller，做法和工作項目一樣。
+設定 › 產線與機台。要管理者以上（`AdminPolicy`）。產線和機台在同一個 Controller，做法和工作項目一樣。
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
@@ -523,7 +591,7 @@
 
 - **上方功能列**：依 [NavMenu](#n-navmenu) 畫出 班表、工作分配、加班請假、統計、設定（原本的「今日」已併進工作分配）。
   - 目前所在的功能反白。
-  - 沒登入時，需要登入的功能旁邊會顯示 🔒。
+  - 沒登入時，需要登入的功能旁邊會顯示 🔒；已登入的人只看到自己等級能用的項目（`NavMenu.VisibleItems`），整個主功能都不能用時連主功能也隱藏。
   - 畫面窄（手機）時收成漢堡選單。
 - **子選單**：主功能底下有兩個以上項目時（班表、加班請假、設定），功能列下方多一排子選單。
 - **右上角**：沒登入顯示「管理登入」，並記住目前頁面，登入後回來；已登入顯示「登出（帳號）」。
@@ -557,11 +625,11 @@
 - **日期切換**：‹ 前一天、› 後一天、「回到今天」，右側可以直接選日期。
 - **步驟引導**：還沒完成第一次設定時顯示 [_GettingStarted](#v-gettingstarted)。
 - **這天沒有班表**：顯示提示和「產生班表」按鈕。
-- **右上「＋ 新增工作」**：登入才有，預設整個班。
+- **右上「＋ 新增工作」**：登入才有，預設整個班。旁邊的「＋ 新增休息」（`#break-add`，這天有表時才有）打開小視窗替某人新增一段休息。
+- 分配表下面不再放操作說明和圖例；操作都在色塊和休息塊的滑過提示、「⋯」選單裡。
 - **每日備註**：登入時是文字框＋「儲存備註」（顯示最後修改時間，送到 `Tasks/SaveNote`）；沒登入時有寫才顯示（保留換行）。
-- **上班的人**：當天的工作分配表（[_TaskBoard](#v-taskboard)）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時可以點、拖曳（`Editable` = 有登入）；沒登入只能看。
+- **上班的人**：當天的工作分配表（[_TaskBoard](#v-taskboard)，每日休息放在 `ViewData["Breaks"]` 傳進去；登入時另載入 [breaks.js](#w-breaksjs)）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時可以點、拖曳（`Editable` = 有登入）；沒登入只能看。
 - **沒有顯示在上面的工作**（登入才顯示）：派的人這天已經沒上班的工作，點了可以修改或刪除。
-- **說明和圖例**：登入時是操作說明，沒登入是簡短說明；都有休息、請假、加班、不在班內、重疊、超出班的圖例。
 - **沒有上班**：輪休、國定假日、請假各一個區塊，列出姓名和所屬班組。
 - 登入時如果這天還沒分配工作，頁尾有連到工作分配的提示。
 
@@ -581,7 +649,7 @@
   - 有登記加班的格子，字下面多一行紅字 `+時數`（例如 `+2`）。
   - **請假**：格子從左到右代表那天的班（到班～離班），請假的時段塗上假別顏色，例如日班請上半天，左半邊變特休的橘色，字下面多一行咖啡色 `-時數`（扣掉休息後的時數）。整天請假整格塗滿假別顏色，字改成假別的格子顯示字（特、病…），不寫時數。上色用 [LeaveCalculator](#s-leave) 的 `Bands`、`Background` 算出 CSS 漸層。
   - 滑鼠移到格子上馬上顯示說明框：姓名、日期、狀態、班別時間、請假（假別和時間）、加班時數、是否手動改過，以及**當天的工作分配**（依時間一筆一行：時間、產線・機台・工作項目、說明）。有分配工作的格子右上角有一個藍點。說明框由 [site.js](#w-js) 畫（把 `title` 搬到 `data-tip`，`aria-label` 保留給螢幕閱讀器）。
-  - 點兩下有班的格子（不用登入），跳到那天的[工作分配](#c-today)首頁（表格的 `data-tasks` 放首頁網址；格子的 `data-date` 是日期）。
+  - 點兩下格子（不用登入）：每個格子的 `data-href` 是後端算好的目標網址（[CellTarget](#s-shiftguess)）：一般去那天的[工作分配](#c-today)首頁；已登入且是休息日的格子去[新增加班](#v-overtime-create)並預填那個人、他的班的到班～離班時間與預設休息。site.js 只負責跳過去。
   - 沒有資料的格子用斜線底，代表這天不屬於任何班組，例如還沒到職。
   - 左邊姓名欄和上方日期列捲動時固定不動。
 
@@ -612,6 +680,8 @@
   1. 誰要加班：JavaScript 呼叫 `DayInfo` 列出所有在職人員（照工號排），可複選、可用姓名或工號搜尋。每人右邊的色塊是他在所選日期的班別，換日期會跟著更新，已勾選的人保持勾選。那天沒有班表的顯示紅框「這天沒有班表」。
   2. 哪一天、幾點到幾點：日期、開始、結束（用 [_QuarterTime](#v-quartertime)，15 分鐘為單位）、自動算出的時數。
   3. 備註（選填）。
+  - **休息（分鐘）**欄：時數＝區間－休息。預設帶入加班區間和他的班別休息時段重疊的分鐘數（休息日沒有班別，用前後最近的班別），自己改過就不再自動覆蓋；時數旁會寫扣了多少休息。
+  - 從月班表休息日格子點兩下進來時，人、日期、開始、結束、休息都已預填。
   - 勾選人員後，開始時間自動帶入他當天的下班時間（進位到 15 分鐘）。勾選的人下班時間不同時不自動填，改在開始欄下面列出「從下班 20:00 開始」按鈕；自己改過開始時間後就不再自動覆蓋。
   - 黃色提醒：勾選的人這天沒有班表（無法登記）；這次的時數加上去後，會超過每日工時上限或每月加班上限的人（仍可登記）。
 - 送出有錯時停在這頁並列出錯誤；成功回加班列表。
@@ -655,8 +725,10 @@
 
 - 同一個班別時段一張表（例如日班一張、夜班一張），不分班組，所有人並排；標題是班別名稱、時段、人數，能點時另有「未分配 N 人」。姓名下方小字是班組和工號。
 - **每人一直行**（上方是姓名，捲動時固定在上面）、**每小時一橫列**（左邊是時間，從到班時間起，每列 40px）。
-- 工作是色塊，從開始時間畫到結束時間，底色是工作類別的顏色，上面直接寫時間、「產線・機台・工作項目」（有填的才寫）和說明；滑過另外顯示一起做的人和提醒。同一個人時間重疊的工作在他那一直行裡左右並排，加紅框和 ⚠；超出班的時間用虛線框。
-- 休息時間是灰色斜線，請假的時段塗上假別顏色（半透明）。
+- 工作是色塊，從開始時間畫到結束時間，底色是工作類別的顏色，上面直接寫時間、「產線・機台・工作項目」（有填的才寫）和說明；滑過另外顯示一起做的人和提醒。同一個人時間重疊的工作在他那一直行裡左右並排，加紅框；超出班的時間用虛線框。
+- **每日休息**：每個人自己的休息塊（`.tv-break`，灰底斜線、左上角寫起訖時間），半透明蓋在工作色塊上（休息可以和工作重疊）。資料來自 `ViewData["Breaks"]`（[BreakBoard](#s-breakboard)），用獨立的 `data-break-id`，不和工作色塊的 `data-id` 混用。能點時有上下緣把手和「⋯」選單（修改、刪除、恢復預排），手勢寫在 [breaks.js](#w-breaksjs)；`.tv` 另外帶 `data-break-create`、`data-break-update`、`data-break-delete`、`data-break-restore` 四個網址。沒有「已調整」之類的標記：調整過與否只在重新產生班表時用來保留，畫面上看不出來。
+- **未休息提醒**（`.tv-long`）：連續工作超過 4 小時、中間沒休息滿 30 分鐘的整段，在那個人的直行右緣畫一條琥珀細線，右上角小字「N 小時未休息」（N 是那段的工作時數，休息不算），只提醒、滑鼠穿透、不擋存檔。判斷規則見 [BreakRule](#s-breakrule)。
+- 請假的時段塗上假別顏色（半透明）。
 - 能點時（`Editable`）：
   - 在某個人的直行空白處**按住往下拖一段**，放開後到新增頁，帶入這個人和拖過的格子：以一格（一小時的列）為單位，不用對準分鐘，精確時間等色塊出來再拖上下緣調整（拖的時候顯示藍色虛線框和時間）；點兩下空白格子帶那一列起一小時（點一下不動作）。
   - **拖色塊上緣、下緣**（右上角、右下角滑過時出現深色小把手）改開始、結束時間，放開就存檔並重新載入。
@@ -698,13 +770,24 @@
 
 改密碼：顯示目前帳號，欄位是目前的密碼、新密碼、再輸入一次新密碼（瀏覽器的密碼管理員會認得 `current-password`、`new-password`），更新密碼按鈕。錯誤顯示在欄位下方。
 
+<a id="v-denied"></a>
+### [Views/Account/Denied.cshtml](../src/Schedule.Web/Views/Account/Denied.cshtml)
+
+沒有權限頁：黃色提示「你的帳號等級不能使用這個功能」，請找管理者調整等級；下方「回首頁」按鈕。
+
 <a id="v-users"></a>
 ### [Areas/Admin/Views/Users/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Users/Index.cshtml)
 
-帳號管理。Model 是 `UsersPageModel`。次級管理者只看到說明和改密碼連結。超級管理者看到：
+帳號管理（只有超級管理者進得來）。Model 是 `UsersPageModel`。
 
-- **新增次級管理者**：帳號、顯示名稱、初始密碼、再輸入一次、新增帳號。
-- **帳號清單**：帳號、顯示名稱、權限（超級／次級管理者）、最後登入。次級管理者那列有「重設密碼」，展開新密碼欄位（Bootstrap collapse），送出前跳確認視窗。
+- **新增帳號**：帳號、顯示名稱、初始密碼、再輸入一次、等級（管理者／編輯者）、新增帳號。
+- **帳號清單**：帳號、顯示名稱、等級、最後登入。超級管理者的等級只顯示文字；其他人的等級是下拉，換了就送到 `ChangeRole`。每列有「重設密碼」，展開新密碼欄位（Bootstrap collapse），送出前跳確認視窗。
+- 頁面上寫明三種等級各能做什麼。
+
+<a id="v-audit"></a>
+### [Areas/Admin/Views/Audit/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Audit/Index.cshtml)
+
+修改歷史。Model 是 `AuditPageModel`。上方篩選列（從、到、帳號、資料種類）；下方每筆一列：時間、帳號、動作（已新增綠、已修改藍、已刪除紅的標籤）、一句話說明（`Display`），展開看逐欄位的改前→改後；底部分頁（每頁 50 筆）。
 
 <a id="v-emp-index"></a>
 ### [Areas/Admin/Views/Employees/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Employees/Index.cshtml)
@@ -912,9 +995,10 @@ EF Core 和資料庫之間的橋樑。
   - 外鍵：例如出勤的班組必須存在於 `crews`
   - 檢查條件：例如 CYCLE 班組一定要有起算日、顏色必須是 `#RRGGBB`、加班開始和結束不能相同、有機台就一定要有產線
   - 索引：加快依日期、依人查詢
-  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊
+  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊；`overtimes`、`leaves`、`daily_breaks` 也各有一條「同一人時段不可重疊」的 EXCLUDE 條件（`tsrange(work_date + start_time, work_date + end_time)`，結束早於或等於開始就加一天；預設 `[)`，首尾相接不算重疊），和 [TimeRange.Overlaps](#s-overlap) 同一個算法
+  - 修改歷史：`IAudited` 標記介面是白名單，只有實作它的 7 種實體會被 [AuditInterceptor](#s-audit) 記錄；`audit_logs` 本身不能標記
   - 工作的（產線, 機台）用複合外鍵對到機台的（產線, 代碼），確保機台屬於那條產線
-- **刪除規則**：只有三種會連帶刪除：班組 → 分段、工作項目 → 機台類型對應、工作 → 指派。其他一律禁止刪除被引用的資料，例如有出勤紀錄的人員不能直接刪。
+- **刪除規則**：只有三種會連帶刪除：班組 → 分段、工作項目 → 機台類型對應、工作 → 指派。其他一律禁止刪除被引用的資料，例如有出勤紀錄的人員不能直接刪；`daily_breaks` 對出勤也是 Restrict，所以刪出勤前要先明確刪那天的休息（[ScheduleGenerator](#s-generator) 有做）。
 - 最後呼叫 `SeedData.Apply` 放入初始資料。
 
 <a id="m-seed"></a>
@@ -1050,6 +1134,14 @@ EF Core 和資料庫之間的橋樑。
 
 回傳 `GenerateSummary`：起訖日、新增、更新、刪除的天數。
 
+**每日休息**（`daily_breaks`）：產生班表時順便照班別的休息 1、休息 2（[BreakPlan.FromShift](#s-breakplan)）為新增、換班別的出勤寫入預排的休息；**逐天比對，休息調整過的天（`BreakPlan.IsAdjusted`）整天保留**，不更新、不刪除出勤、不重寫休息（`IsAdjusted` 只在這裡用來保留，畫面不顯示）。要刪出勤時先明確刪該天的休息（外鍵是 Restrict，不先刪子資料 EF 會判成切斷必要關聯）。舊休息和新休息分兩次存（排除條件逐筆檢查，新舊同時存在會互相撞）。
+
+| 方法 | 做什麼 |
+|---|---|
+| `RewriteShiftBreaksAsync(shift, oldPlan)` | 班別的休息時間改了：今天以後、休息跟「改之前的預排」一樣（沒調整過）的天，照新班別重寫；調整過的保留。`oldPlan` 要在改班別之前用 `BreakPlan.FromShift` 算好。回傳重寫的人天數 |
+
+**修改歷史**：產生班表是批次寫入，用 `IAuditScope.Suppress()` 暫停逐筆紀錄，改成同一次儲存裡只寫一筆摘要（`AuditDiff.GenerateSummary`：誰、起訖日、新增更新刪除幾天）；休息的重寫同樣不逐筆記。
+
 <a id="s-setupstatus"></a>
 ### [Services/SetupStatus.cs](../src/Schedule.Web/Services/SetupStatus.cs)
 
@@ -1063,8 +1155,10 @@ EF Core 和資料庫之間的橋樑。
 | 方法 | 做什麼 |
 |---|---|
 | `Span(start, end)`、`Hours(start, end)` | 一段時間換成分鐘、算時數；結束早於（或等於）開始代表跨夜，例如 22:00–02:00 = 4 小時 |
-| `Hours(overtime)` | 一筆加班的時數：區間扣掉 `BreakMinutes`，最少 0。加班清單、月班表格子、`MonthTotals`、`DayHours` 都用它，統計、CSV、上限提醒跟著一致 |
+| `Hours(overtime)` | 一筆加班的時數：**區間－休息（`BreakMinutes`）**，最少 0。加班清單、月班表格子、`MonthTotals`、`DayHours` 都用它，統計、CSV、上限提醒跟著一致 |
 | `Overlaps(s1, e1, s2, e2)` | 同一天兩段時間是否重疊（相接不算） |
+| `DefaultBreak(shift, start, end)` | 加班預設的休息分鐘：加班區間和班別休息 1、2 重疊的分鐘數（跨夜、休息落在前一天或隔天凌晨都算；沒有班別或沒設休息為 0）。**不讀 `daily_breaks`** |
+| `CheckBreak(start, end, breakMinutes)` | 休息分鐘的驗證：要是 15 的倍數、不能是負的、要比加班區間短（回 `Ok`、`NotQuarter`、`TooLong`） |
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
@@ -1131,6 +1225,84 @@ EF Core 和資料庫之間的橋樑。
 
 資料類別：`TimeSpanOnShift`（Start、End 分鐘；`Overlaps` 判斷重疊）。
 
+<a id="s-principal"></a>
+### [Services/PrincipalValidator.cs](../src/Schedule.Web/Services/PrincipalValidator.cs)
+
+登入 Cookie 的核對，掛在 Program.cs 的 `OnValidatePrincipal`（每個請求都跑）。
+
+| 成員 | 做什麼 |
+|---|---|
+| `PrincipalExtensions.RoleLevel(user)` | 取出 Cookie 裡 Role 宣告的等級數字；沒登入或不是數字回 null |
+| `PrincipalExtensions.Allows(user, policy)` | 目前的人能不能通過政策（內部呼叫 `Roles.Allows`），選單和畫面按鈕用 |
+| `IsValidAsync(principal)` | 帳號要還在、啟用中，而且資料庫裡的等級和 Cookie 記的一樣；沒有等級的舊 Cookie 也不通過。結果用 `IMemoryCache` 快取 30 秒（`CacheTime`），所以降級、停用最慢 30 秒生效 |
+| `Invalidate(cache, username)` | 剛改了等級或停用時呼叫，讓這台伺服器立刻重查（[UsersController.ChangeRole](#c-users) 用） |
+
+不通過時 Program.cs 會 `RejectPrincipal` 並登出，使用者要重新登入。
+
+<a id="s-audit"></a>
+### 修改歷史：[AuditScope.cs](../src/Schedule.Web/Services/AuditScope.cs)、[AuditInterceptor.cs](../src/Schedule.Web/Services/AuditInterceptor.cs)、[AuditDiff.cs](../src/Schedule.Web/Services/AuditDiff.cs)
+
+只記有 `IAudited` 標記的 7 種實體（出勤、加班、請假、工作安排、工作人員、每日備註、每日休息），新增、修改、刪除各寫一筆 `audit_logs`。**不用在每個 Controller 自己寫記錄**，存檔時自動發生。
+
+- **`AuditInterceptor`**（`SaveChangesInterceptor`）：`SavingChanges` 收集這次變動的實體（沒有交易就自己開一個）→ 資料寫入 → `SavedChanges` 在**同一個交易**用原生 SQL 寫 `audit_logs` 再提交。寫入失敗時整個撤銷，所以資料和歷史不會只有一邊成功；用原生 SQL 寫是為了不經過變更追蹤、不會觸發自己。Program.cs 以 `AddInterceptors` 掛到 `AppDbContext`。
+- **`IAuditScope`／`AuditScope`**（每個請求一份）：`UserName` 是目前登入帳號，沒有登入者（背景作業、系統自動）記 `system`；`Suppress()` 暫停逐筆紀錄，直到回傳的物件被 Dispose（可以巢狀）。批次寫入的 [ScheduleGenerator](#s-generator) 用它，改寫一筆摘要。
+- **`AuditDiff`**（純函式，不碰資料庫）：`Normalize` 把值轉成固定格式（日期 `yyyy-MM-dd`、時間 `HH:mm`）；`Snapshot` 整筆內容（新增、刪除用）；`Build` 比對改前改後，只列有變的欄位，只有 `UpdatedAt` 這類系統時間戳記變了就不產生紀錄；`KeyOf` 主鍵用 `|` 串起來；`Display` 組一句話說明（人員改名後仍看得懂，沒名字用工號）；`GenerateSummary` 產生班表的摘要紀錄。
+- 畫面看[修改歷史](#c-audit)。
+
+<a id="s-breakplan"></a>
+### [Services/BreakPlan.cs](../src/Schedule.Web/Services/BreakPlan.cs)
+
+每日休息的預排與檢查，純函式。`MaxMinutes` 240（一段最長 4 小時）、`Step` 15。
+
+| 方法 | 做什麼 |
+|---|---|
+| `FromShift(shift)` | 班別預排的休息清單（休息 1、2）。沒填、開始等於結束、超過 4 小時、跟前一段重疊的略過（資料庫放不進去） |
+| `IsAdjusted(shift 或 plan, rows)` | 實際的休息跟預排不同嗎？順序不同算相同；全部刪掉算不同。**只用來在重新產生班表時保留調整過的天**，畫面不顯示 |
+| `Validate(shift, window, start, end)` | 新增、修改休息的檢查：15 分鐘為單位、開始≠結束、最長 4 小時、整段在這天的時間範圍（window）內；回傳錯誤訊息或 null。休息可以跟工作重疊，不在這裡擋 |
+
+資料類別：`BreakSlot`（Start、End；結束早於等於開始代表跨夜）。
+
+<a id="s-breakrule"></a>
+### [Services/BreakRule.cs](../src/Schedule.Web/Services/BreakRule.cs)
+
+休息規則：**連續工作超過 4 小時，要休息累計 30 分鐘**（`MaxWorkMinutes` 240、`RestMinutes` 30）。只提醒、不擋，不參與任何時數計算。純函式，時間都是班別時間軸上的分鐘（同 [TaskTimeline](#s-tasktimeline)）。
+
+| 方法 | 做什麼 |
+|---|---|
+| `WorkWindows(shift, overtimes, leaves)` | 出勤區間：到班～離班加上加班，扣掉請假。這是出勤的時間，不是「工作任務」的時間 |
+| `Check(workWindows, breaks)` | 沿時間軸累計工作分鐘和休息分鐘（休息和工作重疊的部分算休息）；休息累計到 30 分鐘就歸零；工作超過 240 分鐘記一筆違反（每 4 小時一筆），之後重新開始。請假、不在出勤區間的時間不累計也不歸零 |
+| `LongStretches(workWindows, breaks)` | 畫面用：同一套累計規則，但回傳「中間沒休息滿 30 分鐘、工作超過 240 分鐘」的**整段連續工作**和其中的工作分鐘數（不含中間不滿 30 分鐘的休息），不切成每 4 小時一筆 |
+| `Merge`、`Subtract` | 區間的合併、扣除 |
+
+<a id="s-breakboard"></a>
+### [Services/BreakBoard.cs](../src/Schedule.Web/Services/BreakBoard.cs)
+
+工作分配表上每個人的每日休息顯示資料。`LoadAsync(db, day, groups)` 讀這天 `daily_breaks`（只用來畫畫面），回傳「工號 → `PersonBreaks`」：
+
+- `Blocks`：休息塊（`BreakBlock`：Id、上緣與高度百分比、時間軸上的起訖分鐘、顯示文字）。
+- `Violations`：違反規則的時段（`BreakRule.Check`，HH:mm–HH:mm）。
+- `ViolationBlocks`：整段連續沒休息的工作（`BreakRule.LongStretches`），`Id` 固定 0，`Time` 是工作時數（例如「4.5」）；[_TaskBoard](#v-taskboard) 用它畫右緣的琥珀細線和「N 小時未休息」。
+- `Adjusted`：是否調整過（`BreakPlan.IsAdjusted`），目前畫面沒有使用。
+
+<a id="s-overlap"></a>
+### [Services/TimeRange.cs](../src/Schedule.Web/Services/TimeRange.cs)、[OverlapChecker.cs](../src/Schedule.Web/Services/OverlapChecker.cs)
+
+同一人的加班、請假、每日休息時段不能重疊。程式先檢查給友善訊息，資料庫 EXCLUDE 條件（見 [AppDbContext](#m-dbcontext)）當併發時的最後防線。
+
+| 方法 | 做什麼 |
+|---|---|
+| `TimeRange.Span(date, start, end)` | 一段時間的實際起訖時間點；結束早於等於開始算隔天 |
+| `TimeRange.Overlaps(dateA, startA, endA, dateB, startB, endB)` | 兩段是否重疊，首尾相接不算；和資料庫的 `tsrange [)` 同一個算法 |
+| `OverlapChecker.FindOvertime／FindLeave(db, emp, date, start, end, editingId)` | 找這個人已登記、和這段重疊的加班／請假（從前一天找到隔天，因為跨夜）；`editingId` 是修改時排除自己 |
+| `OverlapChecker.Message(L, name, …)` | 友善訊息：「跟小明已登記的加班 18:00–20:00 重疊」；撞到的不是同一天時時間前面加日期 |
+| `OverlapChecker.IsOverlapViolation(ex)` | 判斷是不是資料庫排除條件（Postgres 23P01）擋下的 |
+
+<a id="s-shiftguess"></a>
+### [Services/ShiftGuess.cs](../src/Schedule.Web/Services/ShiftGuess.cs)、[CellTarget.cs](../src/Schedule.Web/Services/CellTarget.cs)
+
+- `ShiftGuess.Nearest(days, date)`：休息日沒有班別，但預填加班時段和休息需要「他的班別」：當天有班別就用當天的；否則用前面最近一天有班別的；再不然用後面最近一天的。
+- `CellTarget.For(attendanceCode, isLoggedIn)`：月班表格子點兩下去哪裡。**已登入且是休息日（輪休、國定假日）→ 新增加班**（`NewOvertime`）；其他一律去那天的工作分配（`DayTasks`）：上班、休息日加班、整天請假，以及沒登入的任何格子。
+
 ---
 
 ## 七、其他
@@ -1140,7 +1312,7 @@ EF Core 和資料庫之間的橋樑。
 
 上方功能列的唯一定義。要新增或調整功能，只改這個檔案，版面會自動跟著變。
 
-- `NavItem`：一個項目，包含標題、Area、Controller、Action、是否需要登入。
+- `NavItem`：一個項目，包含標題、Area、Controller、Action、是否需要登入、`Policy`（要哪個等級才看得到，空白表示登入就能用）。設定類和產生班表是 `AdminPolicy`，帳號管理是 `SuperPolicy`。
 - `NavSection`：一個主功能和它的子項目。點主功能會去第一個子項目。
 - `NavMenu.Sections`：
 
@@ -1150,8 +1322,9 @@ EF Core 和資料庫之間的橋樑。
 | 工作分配 | 工作分配（首頁，原本的「今日」） |
 | 加班請假 | 加班、請假（看清單不用登入，新增、修改、刪除要登入） |
 | 統計 | 統計 |
-| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼、帳號管理（全部 🔒）。改密碼在 AccountController，帳號管理在 Admin 的 UsersController（只有超級管理者能新增、重設） |
+| 設定 | 人員、班組與輪班、班別時段、假別、國定假日、產線與機台、工作項目、改密碼、修改歷史、帳號管理（全部 🔒）。改密碼在 AccountController，修改歷史在 Admin 的 AuditController，帳號管理在 Admin 的 UsersController（只有超級管理者） |
 
+- `NavMenu.VisibleItems(section, user)`：這個人看得到的子項目。沒登入看全部（帶 🔒，點了要求登入）；登入後隱藏 `Policy` 不夠的。`_Layout` 用它畫選單。
 - `NavMenu.Find(area, controller, action)`：判斷目前頁面屬於哪個主功能和子項目，用來反白選單。先找 Controller 和 Action 都相同的；找不到，再找只有 Controller 相同的（例如人員的新增、編輯頁也算在「人員」）。工作的新增、修改頁（TasksController）算在「工作分配」。
 
 <a id="w-css"></a>
@@ -1171,7 +1344,8 @@ EF Core 和資料庫之間的橋樑。
 | 請假 `.lv-types`、`.lv-type`、`.sched td.cell .lv`、`.legend .lv-legend` | 假別選擇按鈕（選中加粗框）、格子下方咖啡色 `-時數`、圖例的說明 |
 | 工作分配表拖曳 `.tv-grip`（`.top`、`.bottom`）、`.tv-sel`、`.tv-bar.resizing`、`.tv-bar.moving`、`.tv-ghost`、`.tv-menu`、`.tv-menu-list`、`.tv-tip`、`body.tv-copying` | 色塊上下緣的拖曳區（右上、右下角的小把手滑過才出現）、拖一段時的藍色虛線框、正在調整的色塊、移動中原本那塊變淡、移動或複製時跟著滑鼠的半透明色塊、右上角「⋯」和它的選單、複製時上方的提示、複製時游標 |
 | 月班表 `.has-task`、`.sched-tip`、`.to-tasks` | 有分配工作的格子右上角藍點、滑鼠移到格子上的說明框、可以點兩下到工作分配的格子（手指游標） |
-| 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-break` 休息斜線、`.tv-leave` 請假色塊、`.tv-ot` 加班（半透明綠色斜紋、左邊綠線，z-index 2 蓋在工作色塊上、滑鼠穿透）、`.tv-off` 不在班內（灰底）；`.tl-key-*` 圖例 |
+| 每日休息 `.tv-break`、`.tv-btime`、`.tv-bgrip`、`.tv-bmenu`、`.tv-long` | 休息塊（灰底斜線、半透明蓋在工作色塊上、登入時可拖）、左上角時間、上下緣把手、「⋯」、右緣琥珀細線與「N 小時未休息」（滑鼠穿透）。原本分配表下方的圖例 `.tl-key-*` 已移除 |
+| 工作分配表 `.tv-*` | `.tv` 表格（`--people` 人數、`--hours` 列數）、`.tv-name` 姓名（捲動時固定）、`.tv-hour` 時間、`.tv-col` 一個人的直行、`.tv-slot` 可點的空格、`.tv-bar` 工作色塊（`.clash` 紅框、`.outside` 虛線；`.tv-time`、`.tv-label`、`.tv-note` 時間、工作、說明）、`.tv-leave` 請假色塊、`.tv-ot` 加班（半透明綠色斜紋、左邊綠線，z-index 2 蓋在工作色塊上、滑鼠穿透）、`.tv-off` 不在班內（灰底） |
 | 工作表單 `.tk-people`、`.tk-group` | 依班組分組的人員勾選區 |
 | 每日備註 `.today-note` | 每日備註（保留換行） |
 | 日期欄位 `.date-box`、`.date-text`、`.date-native`、`.date-pick` | 年/月/日文字框＋📅 按鈕；原本的日期欄位藏起來（仍在畫面上，月曆才開得出來） |
@@ -1188,18 +1362,28 @@ EF Core 和資料庫之間的橋樑。
 
 表格往外長：`.tv` 有 `data-grow-min`、`data-grow-max`（這組人裡最早、最晚能上班到哪裡：班或加班的邊界再加上那個人的每日工時剩餘額度）。拖曳中（新增、移動、拉上下緣）每 0.4 秒檢查一次，滑鼠停在直行的上下緣或超出時 `grow(tv, before)` 長出一列（新的列整列 `.tv-off` 灰底、時間標籤、空白格），`--hours`、`data-start`、`data-total` 跟著改，所有色塊、底色區塊的 % 位置重新換算，往下長時頁面跟著捲一點；到 grow 範圍就不再長。重新載入後只保留真的有加班的範圍。
 
-月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。`.sched` 的 `data-tasks` 有值時，有班的格子加上 `.to-tasks`，點兩下到 `{data-tasks}?date={data-date}`。
+月班表說明框：`.sched td.cell[title]` 的 title 搬到 `data-tip`（也放進 `aria-label`），滑鼠移入時在格子下方（不夠放就上方）顯示 `.sched-tip`，第一行粗體、「工作分配：」這行灰字；移出或捲動時隱藏。格子有 `data-href` 時加上 `.to-tasks`，點兩下直接跳到 `data-href`（目標由後端依 [CellTarget](#s-shiftguess) 算好，JS 不判斷規則）。
 
 日期欄位一律「年/月/日」：瀏覽器內建的 `input[type=date]`、`input[type=month]` 會依電腦語系顯示（例如 12/07/2026），所以頁面載入時把每個這種欄位包成 `.input-group.date-box`：前面一個文字框 `.date-text`（id 是原 id 加 `_text`，原本指向它的 `<label>` 改指向文字框；顯示 `2026/12/07`，月份 `2026/12`），後面 📅 按鈕呼叫原欄位的 `showPicker()`。原欄位加上 `.date-native` 藏起來，送出的仍是它的 ISO 值（`2026-12-07`），後端不用改。文字框接受 `/`、`-`、`.` 分隔或 8 碼數字，離開或按 Enter 時寫回原欄位並觸發 `input`、`change`（頁面原本的 onchange 照常運作，例如工作分配換日期、加班重抓班別）；格式不對加 `is-invalid` 紅框、不改原值。頁面程式設定原欄位 `.value`（例如請假自動帶結束日期）時，也會同步到文字框（覆寫該欄位的 `value` setter）。原欄位 `disabled` 時文字框和按鈕也停用。
 
 刪除確認：表單加上 `data-confirm="確定刪除…？"`，按刪除時在頁面上跳出確認視窗（Bootstrap modal，第一次用到時才建立），顯示這段文字，按「確定刪除」才送出，按「取消」或 × 就不刪。不用瀏覽器的 `confirm()`，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消，刪除就按不下去。用在加班、請假、工作分配、班別、班組、假別、工作項目、產線、機台的刪除。不是刪除的（修改班組期間、重設密碼）另外加 `data-confirm-ok="確定修改"`：標題改成「確認」、按鈕寫那個字並改成藍色。
+
+<a id="w-breaksjs"></a>
+### [wwwroot/js/breaks.js](../src/Schedule.Web/wwwroot/js/breaks.js)
+
+每日休息的手勢，只在登入、`.tv[data-editable="1"]` 時由工作分配首頁載入，獨立於 site.js（site.js 管工作色塊 `data-id`，這裡管休息塊 `data-break-id`）。以 15 分鐘為單位，存檔都是 POST 到 [BreaksController](#c-breaks) 再重新載入；失敗訊息放 `sessionStorage.flashError`。
+
+- **`window.breakMath`**：純函式，不碰 DOM，可以在瀏覽器 console 直接呼叫驗證：`snap`（貼齊）、`clock`（時間軸分鐘 → `HH:mm`，跨夜繞回）、`parseClock`、`pct`、`minuteAt`（滑鼠位置 → 分鐘）、`move`（整塊移動，長度不變）、`resizeTop`／`resizeBottom`（拉上下緣，最長 4 小時）等。
+- **手勢**：按住休息塊上下拖（只在同一個人的直行內移動）；拖上緣、下緣改開始、結束；點兩下開小視窗改開始、結束；「⋯」選單：修改、刪除、恢復預排；「＋ 新增休息」按鈕開小視窗選人、開始、結束。
+- 休息塊的位置是佔整條時間軸的 %，site.js 的 `grow()` 把表長出一列時會一起換算，所以每次都重新讀 `tv.dataset.start`、`total`。
+- 小視窗的翻譯字串由 Today/Index.cshtml 補進 `window.i18n`。
 
 `wwwroot/lib/` 底下是 Bootstrap、jQuery 等第三方套件，不用修改。
 
 <a id="t-tests"></a>
 ### 測試：[tests/Schedule.Tests](../tests/Schedule.Tests/)
 
-xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料庫。
+xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要資料庫；需要資料庫的測試放在 `Db/`，見[下面](#t-dbtests)。
 
 | 測試 | 驗證什麼 |
 |---|---|
@@ -1245,3 +1429,24 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `CrewPeriodChainTests.MoveStart_PreviousEndFollows` | 改開始日時上一段的結束日跟著移；第一段沒有上一段 |
 | `CrewPeriodChainTests.ExtendPreviousOver_UndoesCrewChange` | 刪除期間時上一段延長補上（刪最後一段變至今、刪中間接到它的結束日、刪第一段不延長） |
 | `TaskLabelTests.ItemOnly`、`ItemAndLine`、`ItemLineAndEquipment` | 色塊上的字：產線・機台・工作項目，有填的才寫 |
+| `RolesTests`（`Allows_全部組合`、不認得的等級與政策、`Principal_Allows_依角色宣告判斷`、壞掉的等級宣告） | 三個等級 × 三個政策的所有組合、不認得的一律不通過、從 Cookie 宣告判斷 |
+| `CellTargetTests.For_全部組合` | 月班表格子點兩下：只有已登入的休息日去新增加班，其他都去每日安排 |
+| `TimeRangeTests` | 時段重疊：同日、首尾相接不算、跨夜、前一天跨夜對隔天凌晨、不同天同時段 |
+| `OvertimeBreakTests` | `DefaultBreak`（沒重疊、包含兩段休息、部分重疊、跨夜班休息在隔天凌晨）、`CheckBreak`、每月上限與每日工時扣休息、`ShiftGuess` 當天優先再找前後最近 |
+| `BreakPlanTests` | 班別預排（兩段、只有一段、略過重疊或過長、跨午夜）、`IsAdjusted`（順序不同算相同、刪光算不同）、`Validate`（15 分鐘、開始≠結束、最長 4 小時、時間範圍、加班延長範圍） |
+| `BreakRuleTests` | 剛好 4 小時不違反、超過 4 小時違反、兩段 15 分鐘加起來算休息、休息歸零重算、休息和工作重疊、請假切開出勤區間、夜班跨午夜；`LongStretches` 整段與工作時數 |
+| `AuditDiffTests` | 新增、修改只列有變的欄位、只有 `UpdatedAt` 變不產生紀錄、刪除保留完整內容、主鍵串接、可讀文字、產生班表摘要、`AuditScope.Suppress` 可巢狀、`IAudited` 剛好七種實體 |
+
+<a id="t-dbtests"></a>
+#### 資料庫測試：[tests/Schedule.Tests/Db](../tests/Schedule.Tests/Db/)
+
+涵蓋 `AuditInterceptor`（寫入歷史、同交易撤銷）、每日休息（產生班表寫入預排、調整過的天保留、刪出勤先刪休息、班別休息改了重寫）、加班請假休息的重疊 EXCLUDE 條件、`PrincipalValidator`。
+
+| 檔案 | 做什麼 |
+|---|---|
+| `DbFixture` | 讀 Web 專案的連線字串（不含密碼），密碼來自 User Secrets 或環境變數；**先試著連線，連不上就視為沒有資料庫**，資料庫測試略過並寫出原因（不輸出連線資訊） |
+| `[DbFact]` | 資料庫測試用的 `[Fact]`：沒有資料庫時自動 `Skip`，不算失敗 |
+| `DbTest`（基底類別） | 每個測試一條連線＋一個交易，結束時**撤銷**，資料庫不會留下任何東西；同一個測試裡建立的所有 `AppDbContext` 共用這個交易；可以模擬登入帳號、掛上 `AuditInterceptor`。測試裡不要自己 Commit |
+| `TestData` | 假資料 helper（班別、班組、人員、出勤…），只 Add 不 Save；代碼一律以 `T` 開頭加亂數，避免和真資料或別的測試互撞 |
+
+**資料庫測試要在你自己的終端機跑**：連線密碼在 User Secrets（本機使用者設定），自動化工具或沙箱讀不到，會整批略過。
