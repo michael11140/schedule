@@ -11,4 +11,19 @@
   <data name="確認" xml:space="preserve"><value>Confirm</value></data>
   <data name="取消" xml:space="preserve"><value>Cancel</value></data>
   <data name="儲存失敗" xml:space="preserve"><value>Save failed</value></data>
+  <!-- 每日休息（T4.2a） -->
+  <data name="休息" xml:space="preserve"><value>Break</value></data>
+  <data name="休息時間" xml:space="preserve"><value>Breaks</value></data>
+  <data name="已調整" xml:space="preserve"><value>Adjusted</value></data>
+  <data name="跟班別預排不同" xml:space="preserve"><value>differs from the shift's planned breaks</value></data>
+  <data name="休息已調整（跟班別預排不同）" xml:space="preserve"><value>Breaks adjusted (differ from the shift's planned breaks)</value></data>
+  <data name="休息已調整（跟班別預排不同）；按一下恢復預排" xml:space="preserve"><value>Breaks adjusted (differ from the shift's planned breaks); click to restore the plan</value></data>
+  <data name="把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。" xml:space="preserve"><value>Restore this person's breaks for the day to the shift's planned times? Adjusted breaks will be replaced.</value></data>
+  <data name="恢復預排" xml:space="preserve"><value>Restore plan</value></data>
+  <data name="休息提醒" xml:space="preserve"><value>Break reminder</value></data>
+  <data name="連續工作超過 4 小時沒有休息滿 30 分鐘" xml:space="preserve"><value>Worked over 4 hours in a row without 30 minutes of break</value></data>
+  <data name="上下拖曳改開始時間" xml:space="preserve"><value>Drag up or down to change the start time</value></data>
+  <data name="上下拖曳改結束時間" xml:space="preserve"><value>Drag up or down to change the end time</value></data>
+  <data name="更多：修改、刪除、恢復預排" xml:space="preserve"><value>More: edit, delete, restore plan</value></data>
+  <data name="更多" xml:space="preserve"><value>More</value></data>
 </root>

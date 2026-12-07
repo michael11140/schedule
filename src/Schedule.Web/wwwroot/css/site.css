@@ -101,7 +101,21 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .tv-col { position: relative; display: grid; grid-template-rows: repeat(var(--hours), 40px); border-left: 1px solid #e9ecef; }
 .tv-slot { border-top: 1px solid #f1f3f5; }
 a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
-.tv-break { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, #e9ecef 0 3px, transparent 3px 7px); pointer-events: none; }
+/* 每日休息（每人自己的）：灰底斜線，半透明蓋在工作色塊上（休息可以跟工作重疊）；登入時可以拖曳（site.js 的「每日休息」區段） */
+.tv-break { position: absolute; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; border-top: 1px solid rgba(108, 117, 125, .45); border-bottom: 1px solid rgba(108, 117, 125, .45);
+            background: repeating-linear-gradient(45deg, rgba(173, 181, 189, .6) 0 3px, rgba(233, 236, 239, .45) 3px 7px); }
+.tv-btime { position: absolute; left: 3px; top: 0; font-size: .65rem; line-height: 1.2; color: #343a40; white-space: nowrap; pointer-events: none; }
+.tv[data-editable="1"] .tv-break { pointer-events: auto; cursor: grab; touch-action: none; }
+.tv-bgrip { position: absolute; left: 0; right: 0; height: 5px; cursor: ns-resize; touch-action: none; }
+.tv-bgrip.top { top: 0; }
+.tv-bgrip.bottom { bottom: 0; }
+.tv-break:hover .tv-bgrip { background: rgba(13, 110, 253, .35); }
+.tv-bmenu { position: absolute; top: 0; right: 2px; padding: 0 .3rem; line-height: 1.1; font-size: .85rem; font-weight: 700; border-radius: .25rem; cursor: pointer; opacity: 0; background: rgba(255, 255, 255, .85); }
+.tv-break:hover .tv-bmenu, .tv-bmenu:focus { opacity: 1; }
+.tv-break.moving, .tv-break.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
+.tv-adj { font-size: .65rem; font-weight: 600; vertical-align: middle; cursor: default; }
+button.tv-adj { cursor: pointer; }
+.tv-warn { color: #e0a800; font-weight: 700; cursor: help; }
 .tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
 /* 加班延長出來的時段：不在班內灰底；加班的人自己那段是半透明綠色斜紋、蓋在工作色塊上面（z-index 2，滑鼠穿透），一眼看出哪段工作是加班 */
 .tv-off { position: absolute; left: 0; right: 0; background: #f1f3f5; pointer-events: none; }

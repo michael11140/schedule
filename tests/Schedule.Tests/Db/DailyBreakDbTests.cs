@@ -208,6 +208,41 @@ public class DailyBreakDbTests : DbTest
     }
 
     [DbFact]
+    public async Task 分配表顯示_預排不算已調整_改過算已調整_沒休息會有提醒()
+    {
+        await using var db = CreateContext();
+        var s = await Arrange(db);
+        await Generator(db).GenerateAsync(D1, D1, s.Emp.EmpNo);
+
+        async Task<PersonBreaks> Board()
+        {
+            var (groups, _) = await TasksController.BuildBoard(db, D1);
+            return (await BreakBoard.LoadAsync(db, D1, groups))[s.Emp.EmpNo];
+        }
+
+        var planned = await Board();
+        Assert.False(planned.Adjusted);
+        Assert.Equal(2, planned.Blocks.Count);
+        // 08:00–17:00，休息 12:00–12:30、15:00–15:15：12:30 起工作到 16:45 累計 4 小時才休滿 15 分鐘（不到 30）→ 提醒
+        Assert.Equal(["12:30–16:45"], planned.Violations);
+
+        // 第二段休息改成 30 分鐘 → 沒有提醒，但跟預排不同 → 已調整
+        var second = await db.DailyBreaks.FirstAsync(b => b.EmpNo == s.Emp.EmpNo && b.StartTime == T(15));
+        second.EndTime = T(15, 30);
+        await db.SaveChangesAsync();
+        var fixedUp = await Board();
+        Assert.True(fixedUp.Adjusted);
+        Assert.Empty(fixedUp.Violations);
+
+        db.DailyBreaks.RemoveRange(await db.DailyBreaks.Where(b => b.EmpNo == s.Emp.EmpNo).ToListAsync());
+        await db.SaveChangesAsync();
+        var none = await Board();
+        Assert.True(none.Adjusted);          // 全部刪掉算已調整
+        Assert.Empty(none.Blocks);
+        Assert.Equal(["08:00–12:00", "12:00–16:00"], none.Violations);
+    }
+
+    [DbFact]
     public async Task 控制器_休息日不能新增休息()
     {
         await using var db = CreateContext();
