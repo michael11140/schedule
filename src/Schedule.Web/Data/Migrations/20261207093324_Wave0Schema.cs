@@ -185,10 +185,6 @@ namespace Schedule.Web.Data.Migrations
                 column: "name_en",
                 value: null);
 
-            migrationBuilder.AddCheckConstraint(
-                name: "ck_user_role",
-                table: "users",
-                sql: "role IN (1,2,3)");
 
             migrationBuilder.CreateIndex(
                 name: "ix_audit_at",
