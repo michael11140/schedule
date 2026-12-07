@@ -50,7 +50,7 @@ public class ShiftInput
 }
 
 /// <summary>設定 › 班別時段。</summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Controller
 {
     public async Task<IActionResult> Index()

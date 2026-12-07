@@ -2,28 +2,28 @@
 @using Schedule.Web.Data.Entities
 @model UsersPageModel
 @{
-    ViewData["Title"] = "帳號管理";
+    ViewData["Title"] = L["帳號管理"].Value;
     var input = Model.Input;
 }
 
-<h1 class="h4 mb-3">帳號管理</h1>
+<h1 class="h4 mb-3">@L["帳號管理"]</h1>
 
 @if (!Model.IsSuper)
 {
     <div class="alert alert-secondary" style="max-width: 40rem">
-        只有超級管理者能新增帳號、重設別人的密碼。要改自己的密碼請到
-        <a asp-area="" asp-controller="Account" asp-action="ChangePassword">改密碼</a>。
+        @L["只有超級管理者能新增帳號、重設別人的密碼。要改自己的密碼請到"]
+        <a asp-area="" asp-controller="Account" asp-action="ChangePassword">@L["改密碼"]</a>。
     </div>
     return;
 }
 
 <p class="small text-muted">
-    超級管理者可以新增次級管理者、重設他們的密碼。次級管理者除了帳號管理以外什麼都能做。
-    自己的密碼請到 <a asp-area="" asp-controller="Account" asp-action="ChangePassword">改密碼</a>。
+    @L["超級管理者可以新增帳號、調整等級、重設密碼。管理者能改所有設定；編輯者只能改加班、請假、每日安排與備註。"]
+    @L["自己的密碼請到"] <a asp-area="" asp-controller="Account" asp-action="ChangePassword">@L["改密碼"]</a>。
 </p>
 
 <div class="card mb-4" style="max-width: 56rem">
-    <div class="card-header">新增次級管理者</div>
+    <div class="card-header">@L["新增帳號"]</div>
     <div class="card-body">
         <form asp-action="Create" method="post">
             <div class="row g-2 align-items-start">
@@ -31,14 +31,24 @@
                                                           ("Password", "初始密碼", "password"), ("ConfirmPassword", "再輸入一次", "password") })
                 {
                     <div class="col-sm-3">
-                        <label for="@f" class="form-label">@label</label>
+                        <label for="@f" class="form-label">@L[label]</label>
                         <input id="@f" name="@f" type="@type" class="form-control" autocomplete="@(type == "password" ? "new-password" : "off")"
                                value="@(type == "text" ? (f == "Username" ? input.Username : input.DisplayName) : "")" />
                         @Html.ValidationMessage(f, null, new { @class = "text-danger small" })
                     </div>
                 }
+                <div class="col-sm-3">
+                    <label for="Role" class="form-label">@L["等級"]</label>
+                    <select id="Role" name="Role" class="form-select">
+                        @foreach (var r in new[] { Roles.Admin, Roles.Editor })
+                        {
+                            <option value="@r" selected="@(input.Role == r)">@L[Roles.Label(r)]</option>
+                        }
+                    </select>
+                    @Html.ValidationMessage("Role", null, new { @class = "text-danger small" })
+                </div>
             </div>
-            <button type="submit" class="btn btn-primary mt-3">新增帳號</button>
+            <button type="submit" class="btn btn-primary mt-3">@L["新增帳號"]</button>
         </form>
     </div>
 </div>
@@ -46,7 +56,7 @@
 <div class="card table-responsive" style="max-width: 56rem">
     <table class="table table-sm mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>帳號</th><th>顯示名稱</th><th>權限</th><th>最後登入</th><th></th></tr>
+            <tr><th>@L["帳號"]</th><th>@L["顯示名稱"]</th><th>@L["等級"]</th><th>@L["最後登入"]</th><th></th></tr>
         </thead>
         <tbody>
         @foreach (var u in Model.Users)
@@ -55,12 +65,29 @@
             <tr>
                 <td>@u.Username</td>
                 <td>@u.DisplayName</td>
-                <td>@(u.Role == Roles.Super ? "超級管理者" : "次級管理者")@(u.IsActive ? "" : "（停用）")</td>
-                <td class="small text-muted">@(u.LastLoginAt?.ToLocalTime().ToString("yyyy'/'MM'/'dd HH:mm") ?? "還沒登入過")</td>
+                <td>
+                    @if (u.Role == Roles.Super)
+                    {
+                        @L[Roles.Label(u.Role)]
+                    }
+                    else
+                    {
+                        <form asp-action="ChangeRole" asp-route-id="@u.Username" method="post" class="d-inline-flex gap-1">
+                            <select name="role" class="form-select form-select-sm w-auto" aria-label="@L["等級"]" onchange="this.form.submit()">
+                                @foreach (var r in new[] { Roles.Admin, Roles.Editor })
+                                {
+                                    <option value="@r" selected="@(u.Role == r)">@L[Roles.Label(r)]</option>
+                                }
+                            </select>
+                        </form>
+                    }
+                    @(u.IsActive ? "" : L["（停用）"].Value)
+                </td>
+                <td class="small text-muted">@(u.LastLoginAt?.ToLocalTime().ToString("yyyy'/'MM'/'dd HH:mm") ?? L["還沒登入過"].Value)</td>
                 <td class="text-end">
                     @if (u.Role != Roles.Super)
                     {
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">重設密碼</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["重設密碼"]</button>
                     }
                 </td>
             </tr>
@@ -69,12 +96,12 @@
                 <tr class="collapse" id="@key">
                     <td colspan="5" class="bg-light">
                         <form asp-action="ResetPassword" asp-route-id="@u.Username" method="post" class="row g-2 align-items-end"
-                              data-confirm="確定重設 @u.Username 的密碼？他原本的密碼就不能用了。" data-confirm-ok="確定重設">
+                              data-confirm="@L["確定重設 {0} 的密碼？他原本的密碼就不能用了。", u.Username]" data-confirm-ok="@L["確定重設"]">
                             <div class="col-sm-5">
-                                <label class="form-label small mb-0">新密碼（至少 8 個字）</label>
+                                <label class="form-label small mb-0">@L["新密碼（至少 8 個字）"]</label>
                                 <input type="password" name="newPassword" class="form-control form-control-sm" minlength="8" required autocomplete="new-password" />
                             </div>
-                            <div class="col-sm-3"><button type="submit" class="btn btn-primary btn-sm w-100">重設</button></div>
+                            <div class="col-sm-3"><button type="submit" class="btn btn-primary btn-sm w-100">@L["重設"]</button></div>
                         </form>
                     </td>
                 </tr>

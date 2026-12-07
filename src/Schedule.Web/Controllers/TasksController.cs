@@ -88,7 +88,7 @@ public class TaskFormModel
 /// 當天上班的人每人一直行、每小時一橫列，工作畫成色塊。一筆工作可以派給好幾個人。
 /// 同一個人時間重疊只提醒、照樣存。存檔後都回到首頁那一天。
 /// </summary>
-[Authorize]
+[Authorize(Policy = Roles.EditorPolicy)]
 public class TasksController(AppDbContext db, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

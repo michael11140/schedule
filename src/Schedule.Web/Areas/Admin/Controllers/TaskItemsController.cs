@@ -49,7 +49,7 @@ public class TaskItemInput
 }
 
 /// <summary>設定 › 工作項目：左邊類別、右邊該類別的項目。</summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class TaskItemsController(AppDbContext db) : Controller
 {
     public async Task<IActionResult> Index(string? cat)

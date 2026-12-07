@@ -1,7 +1,11 @@
+using System.Security.Claims;
+using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
+
 namespace Schedule.Web.Navigation;
 
 /// <summary>上方功能列的一個子項目。Area 為 "" 表示一般畫面。</summary>
-public record NavItem(string Title, string Area, string Controller, string Action = "Index", bool NeedsLogin = false);
+public record NavItem(string Title, string Area, string Controller, string Action = "Index", bool NeedsLogin = false, string? Policy = null);
 
 /// <summary>上方功能列的一個主功能；Items 超過一個時，下方會多一排子選單。</summary>
 public record NavSection(string Title, NavItem[] Items)
@@ -20,7 +24,7 @@ public static class NavMenu
         new("班表",
         [
             new("月班表", "", "Schedule"),
-            new("產生班表", "Admin", "Generate", NeedsLogin: true),
+            new("產生班表", "Admin", "Generate", NeedsLogin: true, Policy: Roles.AdminPolicy),
         ]),
         // 工作分配（首頁，原本的「今日」合併進來）：不用登入就看得到，登入才能安排工作
         new("工作分配",
@@ -38,17 +42,25 @@ public static class NavMenu
         ]),
         new("設定",
         [
-            new("人員", "Admin", "Employees", NeedsLogin: true),
-            new("班組與輪班", "Admin", "Crews", NeedsLogin: true),
-            new("班別時段", "Admin", "Shifts", NeedsLogin: true),
-            new("假別", "Admin", "LeaveTypes", NeedsLogin: true),
-            new("國定假日", "Admin", "Holidays", NeedsLogin: true),
-            new("產線與機台", "Admin", "Lines", NeedsLogin: true),
-            new("工作項目", "Admin", "TaskItems", NeedsLogin: true),
+            new("人員", "Admin", "Employees", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("班組與輪班", "Admin", "Crews", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("班別時段", "Admin", "Shifts", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("假別", "Admin", "LeaveTypes", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("國定假日", "Admin", "Holidays", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("產線與機台", "Admin", "Lines", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("工作項目", "Admin", "TaskItems", NeedsLogin: true, Policy: Roles.AdminPolicy),
             new("改密碼", "", "Account", "ChangePassword", NeedsLogin: true),
-            new("帳號管理", "Admin", "Users", NeedsLogin: true),
+            new("修改歷史", "Admin", "Audit", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("帳號管理", "Admin", "Users", NeedsLogin: true, Policy: Roles.SuperPolicy),
         ]),
     ];
+
+    /// <summary>這個人看得到哪些子項目：沒登入的人看全部（帶鎖頭，點了會要求登入）；登入後隱藏等級不夠的。</summary>
+    public static NavItem[] VisibleItems(NavSection section, ClaimsPrincipal user)
+    {
+        var loggedIn = user.Identity?.IsAuthenticated == true;
+        return section.Items.Where(i => !loggedIn || i.Policy is null || user.Allows(i.Policy)).ToArray();
+    }
 
     /// <summary>目前畫面屬於哪個主功能、哪個子項目。</summary>
     public static (NavSection? Section, NavItem? Item) Find(string? area, string? controller, string? action)

@@ -1,0 +1,7 @@
+@{ ViewData["Title"] = L["沒有權限"].Value; }
+
+<h1 class="h4 mb-3">@L["沒有權限"]</h1>
+<div class="alert alert-warning" style="max-width: 40rem">
+    @L["你的帳號等級不能使用這個功能。需要的話請找管理者調整你的等級。"]
+</div>
+<a class="btn btn-outline-secondary" asp-area="" asp-controller="Today" asp-action="Index">@L["回首頁"]</a>

@@ -55,7 +55,7 @@ public class LeavePageModel
 /// 登記請假：選人、假別，再選「開始日期＋時間 ～ 結束日期＋時間」一段連續的時間。
 /// 系統依每個上班日的班切成每天一筆（休息日、休息時間、班外的時間不算）；請滿整個班時，那天的出勤狀態改成「請假」。
 /// </summary>
-[Authorize]
+[Authorize(Policy = Roles.EditorPolicy)]
 public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

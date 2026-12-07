@@ -83,6 +83,14 @@ public class AccountController(AppDbContext db) : Controller
         return RedirectToAction("Index", "Today");
     }
 
+    /// <summary>已登入但等級不夠時的「沒有權限」頁（AccessDeniedPath）。</summary>
+    [HttpGet]
+    public IActionResult Denied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
+
     /// <summary>系統第一次啟動、還沒有任何帳號時，建立第一組管理員。</summary>
     [HttpGet]
     public async Task<IActionResult> Setup()
@@ -140,7 +148,8 @@ public class AccountController(AppDbContext db) : Controller
     private Task SignInAsync(User user)
     {
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.Name, user.Username), new Claim("display_name", user.DisplayName)],
+            [new Claim(ClaimTypes.Name, user.Username), new Claim("display_name", user.DisplayName),
+             new Claim(ClaimTypes.Role, user.Role.ToString())],
             CookieAuthenticationDefaults.AuthenticationScheme);
         return HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
     }

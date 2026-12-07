@@ -6,7 +6,7 @@ namespace Schedule.Web.Services;
 public record GenerateSummary(DateOnly From, DateOnly To, int Inserted, int Updated, int Deleted);
 
 /// <summary>產生班表：讀規則 → SchedulePlanner 計算 → 寫回 attendances。</summary>
-public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
+public class ScheduleGenerator(AppDbContext db, TimeProvider clock, IAuditScope audit)
 {
     /// <summary>從 startMonth 的 1 號起，產生 months 個月。</summary>
     public async Task<GenerateSummary> GenerateMonthsAsync(DateOnly startMonth, int months = 2, string? onlyEmpNo = null)
@@ -74,8 +74,11 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
         foreach (var a in merge.Inserts) { a.CreatedAt = now; a.UpdatedAt = now; }
         foreach (var a in merge.Updates) a.UpdatedAt = now;
 
+        using var _ = audit.Suppress();   // 逐筆不記，改寫一筆摘要（同一次儲存）
         db.Attendances.AddRange(merge.Inserts);
         db.Attendances.RemoveRange(merge.Deletes);
+        if (merge.Inserts.Count + merge.Updates.Count + merge.Deletes.Count > 0)
+            db.AuditLogs.Add(AuditDiff.GenerateSummary(audit.UserName, from, to, merge.Inserts.Count, merge.Updates.Count, merge.Deletes.Count));
         await db.SaveChangesAsync();
 
         return new GenerateSummary(from, to, merge.Inserts.Count, merge.Updates.Count, merge.Deletes.Count);

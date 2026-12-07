@@ -1,0 +1,97 @@
+@using Schedule.Web.Areas.Admin.Controllers
+@model AuditPageModel
+@{
+    ViewData["Title"] = L["修改歷史"].Value;
+    string ActionLabel(string a) => a switch { "C" => L["新增"].Value, "U" => L["修改"].Value, "D" => L["刪除"].Value, _ => a };
+    string Badge(string a) => a switch { "C" => "bg-success", "U" => "bg-primary", "D" => "bg-danger", _ => "bg-secondary" };
+    Dictionary<string, string?> PageRoute(int p) => new()
+    {
+        ["from"] = Model.From?.ToString("yyyy-MM-dd"), ["to"] = Model.To?.ToString("yyyy-MM-dd"),
+        ["user"] = Model.User, ["table"] = Model.Table, ["page"] = p.ToString()
+    };
+}
+
+<h1 class="h4 mb-3">@L["修改歷史"]</h1>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-auto">
+        <label class="form-label small mb-0" for="from">@L["從"]</label>
+        <input type="date" id="from" name="from" class="form-control form-control-sm" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-auto">
+        <label class="form-label small mb-0" for="to">@L["到"]</label>
+        <input type="date" id="to" name="to" class="form-control form-control-sm" value="@Model.To?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-auto">
+        <label class="form-label small mb-0" for="user">@L["帳號"]</label>
+        <select id="user" name="user" class="form-select form-select-sm">
+            <option value="">@L["全部"]</option>
+            @foreach (var u in Model.Users)
+            {
+                <option value="@u" selected="@(u == Model.User)">@u</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small mb-0" for="table">@L["資料種類"]</label>
+        <select id="table" name="table" class="form-select form-select-sm">
+            <option value="">@L["全部"]</option>
+            @foreach (var (t, label) in AuditPageModel.Tables)
+            {
+                <option value="@t" selected="@(t == Model.Table)">@L[label]</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">@L["查詢"]</button></div>
+</form>
+
+<p class="small text-muted">@L["共 {0} 筆", Model.TotalCount]</p>
+
+<div class="card table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+        <thead class="table-light">
+            <tr><th>@L["時間"]</th><th>@L["帳號"]</th><th>@L["動作"]</th><th>@L["內容"]</th><th>@L["改前 → 改後"]</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var r in Model.Rows)
+        {
+            <tr>
+                <td class="text-nowrap small">@r.Log.At.ToLocalTime().ToString("yyyy'/'MM'/'dd HH:mm:ss")</td>
+                <td>@r.Log.Username</td>
+                <td><span class="badge @Badge(r.Log.Action)">@ActionLabel(r.Log.Action)</span></td>
+                <td>@r.Log.Display</td>
+                <td class="small">
+                    @foreach (var c in r.Changes)
+                    {
+                        <div>
+                            <span class="text-muted">@c.Field</span>:
+                            @if (r.Log.Action == "U") { <span>@(c.Before ?? "∅") → @(c.After ?? "∅")</span> }
+                            else if (r.Log.Action == "D") { <span>@(c.Before ?? "∅")</span> }
+                            else { <span>@(c.After ?? "∅")</span> }
+                        </div>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+            <tr><td colspan="5" class="text-muted">@L["沒有符合的紀錄"]</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="mt-3 d-flex gap-2 align-items-center">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="@(PageRoute(Model.Page - 1))">@L["上一頁"]</a>
+        }
+        <span class="small">@Model.Page / @Model.TotalPages</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="@(PageRoute(Model.Page + 1))">@L["下一頁"]</a>
+        }
+    </nav>
+}
