@@ -24,6 +24,10 @@
     @if (canEdit && Model.Setup.IsComplete)
     {
         <a asp-controller="Tasks" asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ 新增工作</a>
+        @if (Model.Board.Count > 0)
+        {
+            <button type="button" id="break-add" class="btn btn-outline-primary btn-sm">＋ @L["新增休息"]</button>
+        }
     }
 </div>
 
@@ -119,5 +123,20 @@ else
                 </section>
             }
         }
+    }
+}
+
+@if (canEdit && Model.Setup.IsComplete)
+{
+    @section Scripts {
+        @* 每日休息的拖曳與小視窗（breaks.js）：翻譯字串另外登記，不動 _Layout 的 jsKeys *@
+        <script>
+            window.i18n = Object.assign(window.i18n || {}, @Json.Serialize(new[]
+            {
+                "人員", "開始", "結束", "儲存", "修改", "刪除", "修改休息", "新增休息", "恢復預排", "確定刪除這段休息？",
+                "開始和結束不能相同", "把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。"
+            }.ToDictionary(k => k, k => L[k].Value)));
+        </script>
+        <script src="~/js/breaks.js" asp-append-version="true"></script>
     }
 }

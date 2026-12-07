@@ -26,4 +26,15 @@
   <data name="上下拖曳改結束時間" xml:space="preserve"><value>Drag up or down to change the end time</value></data>
   <data name="更多：修改、刪除、恢復預排" xml:space="preserve"><value>More: edit, delete, restore plan</value></data>
   <data name="更多" xml:space="preserve"><value>More</value></data>
+  <!-- 每日休息的手勢與小視窗（T4.2b，breaks.js） -->
+  <data name="新增休息" xml:space="preserve"><value>Add break</value></data>
+  <data name="修改休息" xml:space="preserve"><value>Edit break</value></data>
+  <data name="人員" xml:space="preserve"><value>Employee</value></data>
+  <data name="開始" xml:space="preserve"><value>Start</value></data>
+  <data name="結束" xml:space="preserve"><value>End</value></data>
+  <data name="儲存" xml:space="preserve"><value>Save</value></data>
+  <data name="修改" xml:space="preserve"><value>Edit</value></data>
+  <data name="刪除" xml:space="preserve"><value>Delete</value></data>
+  <data name="確定刪除這段休息？" xml:space="preserve"><value>Delete this break?</value></data>
+  <data name="開始和結束不能相同" xml:space="preserve"><value>Start and end cannot be the same</value></data>
 </root>
