@@ -113,7 +113,9 @@ a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
 .tv-bmenu { position: absolute; top: 0; right: 2px; padding: 0 .3rem; line-height: 1.1; font-size: .85rem; font-weight: 700; border-radius: .25rem; cursor: pointer; opacity: 0; background: rgba(255, 255, 255, .85); }
 .tv-break:hover .tv-bmenu, .tv-bmenu:focus { opacity: 1; }
 .tv-break.moving, .tv-break.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
-.tv-warn { color: #e0a800; font-weight: 700; cursor: help; }
+/* 連續工作超過 4 小時沒休息滿 30 分鐘的那段：淡琥珀底＋右緣琥珀線（加班綠線在左緣，不重疊），在工作色塊下面、滑鼠穿透 */
+.tv-long { position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; border-right: 3px solid #b4690e; background: rgba(180, 105, 14, .07); }
+.tv-long span { position: absolute; left: 3px; top: 0; font-size: .6rem; line-height: 1.2; color: #9a5b13; white-space: nowrap; }
 .tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
 /* 加班延長出來的時段：不在班內灰底；加班的人自己那段是半透明綠色斜紋、蓋在工作色塊上面（z-index 2，滑鼠穿透），一眼看出哪段工作是加班 */
 .tv-off { position: absolute; left: 0; right: 0; background: #f1f3f5; pointer-events: none; }
@@ -150,6 +152,7 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .tv-note { font-size: .7rem; color: #495057; }
 .tl-key { display: inline-block; width: 1.2em; height: .9em; vertical-align: -1px; margin-left: .6rem; border: 1px solid #ced4da; border-radius: 2px; }
 .tl-key-break { background: repeating-linear-gradient(45deg, #ced4da 0 3px, transparent 3px 7px); }
+.tl-key-long { border-right: 3px solid #b4690e; background: rgba(180, 105, 14, .12); }
 .tl-key-leave { background: #F4B084; opacity: .6; }
 .tl-key-ot { border-left: 3px solid #198754; background: repeating-linear-gradient(135deg, rgba(25, 135, 84, .35) 0 3px, rgba(25, 135, 84, .15) 3px 6px); }
 .tl-key-off { background: #f1f3f5; }

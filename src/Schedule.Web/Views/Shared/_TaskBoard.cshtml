@@ -7,7 +7,7 @@
 @{
     var d = Model.Date.ToString("yyyy-MM-dd");
     string P(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-    // 每個人的每日休息（TodayController 放進 ViewData）：休息塊、已調整標記、違反休息規則的 ⚠
+    // 每個人的每日休息（TodayController 放進 ViewData）：休息塊、連續工作太久沒休息的時段
     var breaks = ViewData["Breaks"] as IReadOnlyDictionary<string, Schedule.Web.Services.PersonBreaks>;
 }
 @if (Model.Editable)
@@ -33,10 +33,6 @@
                 {
                     var pb = breaks?.GetValueOrDefault(p.EmpNo);
                     <div class="tv-name" title="@p.Name @p.EmpNo（@p.Crew 班）">@p.Name
-                        @if (pb is { Violations.Count: > 0 })
-                        {
-                            <span class="tv-warn" tabindex="0" role="img" aria-label="@L["休息提醒"]" title="@L["連續工作超過 4 小時沒有休息滿 30 分鐘"]：@string.Join("、", pb.Violations)">⚠</span>
-                        }
                         <small class="d-block text-muted fw-normal">@p.Crew 班・@p.EmpNo</small></div>
                 }
                 <div class="tv-hours">
@@ -65,6 +61,11 @@
                         @foreach (var o in p.Overtimes)
                         {
                             <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>加班</span></div>
+                        }
+                        @* 連續工作太久沒休息的那段：淡琥珀底＋右緣琥珀線，只提醒、滑鼠穿透 *@
+                        @foreach (var v in breaks?.GetValueOrDefault(p.EmpNo)?.ViolationBlocks ?? [])
+                        {
+                            <div class="tv-long" style="top:@P(v.Top)%;height:@P(v.Height)%" title="@L["連續工作超過 4 小時沒有休息滿 30 分鐘"]"><span>@L["未休息"] @v.Time</span></div>
                         }
                         @* 每日休息：灰底斜線、顯示起訖；獨立的 data-break-id（不跟工作色塊的 data-id 混用） *@
                         @foreach (var br in breaks?.GetValueOrDefault(p.EmpNo)?.Blocks ?? [])

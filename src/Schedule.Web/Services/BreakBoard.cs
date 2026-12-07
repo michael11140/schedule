@@ -9,8 +9,11 @@ namespace Schedule.Web.Services;
 /// </summary>
 public record BreakBlock(int Id, double Top, double Height, int Start, int End, string Time);
 
-/// <summary>一個人這天的休息：休息塊、是否已調整（跟班別預排不同）、違反休息規則的時段（HH:mm–HH:mm，只提醒）。</summary>
-public record PersonBreaks(List<BreakBlock> Blocks, bool Adjusted, List<string> Violations);
+/// <summary>
+/// 一個人這天的休息：休息塊、是否已調整（跟班別預排不同）、違反休息規則的時段（HH:mm–HH:mm，只提醒）、
+/// 同樣的違規時段畫在時間軸上的位置（ViolationBlocks，Id 固定 0）。
+/// </summary>
+public record PersonBreaks(List<BreakBlock> Blocks, bool Adjusted, List<string> Violations, List<BreakBlock> ViolationBlocks);
 
 /// <summary>分配表上每個人的每日休息顯示資料（只讀 daily_breaks 畫畫面，不參與任何時數計算）。</summary>
 public static class BreakBoard
@@ -44,10 +47,19 @@ public static class BreakBoard
                     })
                     .Where(b => b.Height > 0)
                     .ToList();
-                var violations = BreakRule.Check(BreakRule.WorkWindows(shift, a.Overtimes, a.Leaves), spans.Select(x => x.Span))
+                var checks = BreakRule.Check(BreakRule.WorkWindows(shift, a.Overtimes, a.Leaves), spans.Select(x => x.Span));
+                var violations = checks
                     .Select(v => $"{TaskTimeline.At(v.Start):HH\\:mm}–{TaskTimeline.At(v.End):HH\\:mm}")
                     .ToList();
-                result[p.EmpNo] = new PersonBreaks(blocks, BreakPlan.IsAdjusted(shift, a.Breaks), violations);
+                var violationBlocks = checks.Zip(violations)
+                    .Select(x =>
+                    {
+                        var (top, height) = TaskTimeline.Percent(window, x.First);
+                        return new BreakBlock(0, top, height, x.First.Start, x.First.End, x.Second);
+                    })
+                    .Where(b => b.Height > 0)
+                    .ToList();
+                result[p.EmpNo] = new PersonBreaks(blocks, BreakPlan.IsAdjusted(shift, a.Breaks), violations, violationBlocks);
             }
         }
         return result;

@@ -81,7 +81,7 @@
   <data name="休息時間" xml:space="preserve"><value>Breaks</value></data>
   <data name="把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。" xml:space="preserve"><value>Restore this person's breaks for the day to the shift's planned times? Adjusted breaks will be replaced.</value></data>
   <data name="恢復預排" xml:space="preserve"><value>Restore plan</value></data>
-  <data name="休息提醒" xml:space="preserve"><value>Break reminder</value></data>
+  <data name="未休息" xml:space="preserve"><value>No break</value></data>
   <data name="連續工作超過 4 小時沒有休息滿 30 分鐘" xml:space="preserve"><value>Worked over 4 hours in a row without 30 minutes of break</value></data>
   <data name="上下拖曳改開始時間" xml:space="preserve"><value>Drag up or down to change the start time</value></data>
   <data name="上下拖曳改結束時間" xml:space="preserve"><value>Drag up or down to change the end time</value></data>
