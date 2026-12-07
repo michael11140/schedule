@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
+using Schedule.Web;
 using Schedule.Web.Data;
 using Schedule.Web.Services;
 
@@ -29,17 +30,25 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
     });
 builder.Services.AddAuthorization();
-builder.Services.AddControllersWithViews();
+builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
+builder.Services.AddControllersWithViews()
+    .AddViewLocalization()
+    .AddDataAnnotationsLocalization(o => o.DataAnnotationLocalizerProvider = (_, factory) => factory.Create(typeof(SharedResource)));
 
 var app = builder.Build();
 
+// 語言只看 cookie（.AspNetCore.Culture）；不看瀏覽器的 Accept-Language，沒設定一律中文。
 var zhTw = new CultureInfo("zh-TW");
-app.UseRequestLocalization(new RequestLocalizationOptions
+var cultures = new[] { zhTw, new CultureInfo("en") };
+var localization = new RequestLocalizationOptions
 {
     DefaultRequestCulture = new RequestCulture(zhTw),
-    SupportedCultures = [zhTw],
-    SupportedUICultures = [zhTw]
-});
+    SupportedCultures = cultures,
+    SupportedUICultures = cultures
+};
+localization.RequestCultureProviders.Clear();
+localization.RequestCultureProviders.Add(new CookieRequestCultureProvider());
+app.UseRequestLocalization(localization);
 
 if (!app.Environment.IsDevelopment())
 {

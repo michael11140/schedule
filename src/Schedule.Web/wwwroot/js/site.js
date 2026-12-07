@@ -1,4 +1,11 @@
-﻿// 時間選擇（_QuarterTime）：小時＋分鐘下拉（data-step 分鐘為單位，加班請假 15、工作分配 5），同步到隱藏欄位，並在隱藏欄位上觸發 input 事件。
+﻿// 多語言：t('中文原文', 參數…) 回傳目前語言的字串（{0}、{1} 代入參數），找不到就回傳原文。
+// 對照表由 _Layout 輸出到 window.i18n；要用的 key 先登記在 _Layout 的 jsKeys。
+window.t = (key, ...args) => {
+    const s = (window.i18n && window.i18n[key]) || key;
+    return args.length ? s.replace(/\{(\d+)\}/g, (m, i) => args[i] ?? m) : s;
+};
+
+// 時間選擇（_QuarterTime）：小時＋分鐘下拉（data-step 分鐘為單位，加班請假 15、工作分配 5），同步到隱藏欄位，並在隱藏欄位上觸發 input 事件。
 // 其他程式要設定時間時呼叫 qtimeSet('欄位 id', 'HH:mm')；會自動進位到那個單位。
 (() => {
     function sync(box) {
