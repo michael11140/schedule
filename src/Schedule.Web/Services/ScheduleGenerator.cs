@@ -1,12 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using Schedule.Web.Data;
+using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
 
 public record GenerateSummary(DateOnly From, DateOnly To, int Inserted, int Updated, int Deleted);
 
-/// <summary>產生班表：讀規則 → SchedulePlanner 計算 → 寫回 attendances。</summary>
-public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
+/// <summary>
+/// 產生班表：讀規則 → SchedulePlanner 計算 → 寫回 attendances，並照班別為每筆出勤寫入預排的每日休息（daily_breaks）。
+/// 調整過休息的天（BreakPlan.IsAdjusted）整天保留；刪出勤前先明確刪該天休息（外鍵是 Restrict）。
+/// </summary>
+public class ScheduleGenerator(AppDbContext db, TimeProvider clock, IAuditScope audit)
 {
     /// <summary>從 startMonth 的 1 號起，產生 months 個月。</summary>
     public async Task<GenerateSummary> GenerateMonthsAsync(DateOnly startMonth, int months = 2, string? onlyEmpNo = null)
@@ -55,8 +59,19 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
         if (onlyEmpNo is not null) existingQuery = existingQuery.Where(a => a.EmpNo == onlyEmpNo);
         var existing = await existingQuery.ToListAsync();
 
-        var planned = SchedulePlanner.Plan(periods, crews, from, to, holidays, offOnHolidays);
-        var merge = SchedulePlanner.Merge(planned, existing, empNos, from, to, today);
+        // 每日休息調整過的天（跟班別預排不同）整天保留：不更新、不刪除出勤，也不重寫休息
+        var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
+        var breakQuery = db.DailyBreaks.Where(b => b.WorkDate >= from && b.WorkDate <= to);
+        if (onlyEmpNo is not null) breakQuery = breakQuery.Where(b => b.EmpNo == onlyEmpNo);
+        var breaks = (await breakQuery.ToListAsync()).ToLookup(b => (b.EmpNo, b.WorkDate));
+        var adjusted = existing
+            .Where(a => BreakPlan.IsAdjusted(a.ShiftCode is { } c && shifts.TryGetValue(c, out var sh) ? sh : null, breaks[(a.EmpNo, a.WorkDate)]))
+            .Select(a => (a.EmpNo, a.WorkDate))
+            .ToHashSet();
+
+        var planned = SchedulePlanner.Plan(periods, crews, from, to, holidays, offOnHolidays)
+            .Where(p => !adjusted.Contains((p.EmpNo, p.Date))).ToList();
+        var merge = SchedulePlanner.Merge(planned, existing.Where(a => !adjusted.Contains((a.EmpNo, a.WorkDate))), empNos, from, to, today);
 
         // 有加班或請假紀錄的日子不刪，免得紀錄跟著消失（資料庫也會擋）
         if (merge.Deletes.Count > 0)
@@ -76,8 +91,62 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock)
 
         db.Attendances.AddRange(merge.Inserts);
         db.Attendances.RemoveRange(merge.Deletes);
+        // 刪出勤前先明確刪該天的休息（外鍵是 Restrict；這個刪除照常記修改歷史）
+        db.DailyBreaks.RemoveRange(merge.Deletes.SelectMany(a => breaks[(a.EmpNo, a.WorkDate)]));
+
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         await db.SaveChangesAsync();
 
+        // 新增、換班別的天：舊的預排休息換成新班別的預排（批次寫入，不逐筆記修改歷史）
+        var stale = merge.Updates.SelectMany(a => breaks[(a.EmpNo, a.WorkDate)]).ToList();
+        var fresh = merge.Inserts.Concat(merge.Updates)
+            .SelectMany(a => PlanRows(a, a.ShiftCode is { } c && shifts.TryGetValue(c, out var sh) ? sh : null, now))
+            .ToList();
+        await ReplaceBreaksAsync(stale, fresh);
+        if (tx is not null) await tx.CommitAsync();
+
         return new GenerateSummary(from, to, merge.Inserts.Count, merge.Updates.Count, merge.Deletes.Count);
+    }
+
+    /// <summary>
+    /// 班別的休息時間改了：還沒調整過（跟改之前的預排一樣）的今天以後的天，照新班別重寫休息；調整過的天保留。
+    /// oldPlan 是改之前的預排（BreakPlan.FromShift 在改班別之前算）。回傳重寫的人天數。
+    /// </summary>
+    public async Task<int> RewriteShiftBreaksAsync(ShiftType shift, IReadOnlyList<BreakSlot> oldPlan)
+    {
+        var newPlan = BreakPlan.FromShift(shift);
+        if (!BreakPlan.IsAdjusted(oldPlan, newPlan)) return 0;
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var days = (await db.Attendances.Where(a => a.ShiftCode == shift.Code && a.WorkDate >= today)
+                .Include(a => a.Breaks).ToListAsync())
+            .Where(a => !BreakPlan.IsAdjusted(oldPlan, a.Breaks))
+            .ToList();
+        var now = DateTime.UtcNow;
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
+        await ReplaceBreaksAsync(days.SelectMany(a => a.Breaks).ToList(), days.SelectMany(a => PlanRows(a, shift, now)).ToList());
+        if (tx is not null) await tx.CommitAsync();
+        return days.Count;
+    }
+
+    private static IEnumerable<DailyBreak> PlanRows(Attendance a, ShiftType? shift, DateTime now)
+        => BreakPlan.FromShift(shift).Select(b => new DailyBreak
+        {
+            EmpNo = a.EmpNo, WorkDate = a.WorkDate, StartTime = b.Start, EndTime = b.End, CreatedAt = now, UpdatedAt = now
+        });
+
+    /// <summary>先刪舊的再加新的（分兩次存：資料庫的排除條件是逐筆檢查，新舊同時存在會互相撞），不逐筆記修改歷史。</summary>
+    private async Task ReplaceBreaksAsync(List<DailyBreak> stale, List<DailyBreak> fresh)
+    {
+        using var _ = audit.Suppress();
+        if (stale.Count > 0)
+        {
+            db.DailyBreaks.RemoveRange(stale);
+            await db.SaveChangesAsync();
+        }
+        if (fresh.Count > 0)
+        {
+            db.DailyBreaks.AddRange(fresh);
+            await db.SaveChangesAsync();
+        }
     }
 }
