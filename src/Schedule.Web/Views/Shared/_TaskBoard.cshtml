@@ -7,6 +7,8 @@
 @{
     var d = Model.Date.ToString("yyyy-MM-dd");
     string P(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    // 每個人的每日休息（TodayController 放進 ViewData）：休息塊、已調整標記、違反休息規則的 ⚠
+    var breaks = ViewData["Breaks"] as IReadOnlyDictionary<string, Schedule.Web.Services.PersonBreaks>;
 }
 @if (Model.Editable)
 {
@@ -24,11 +26,33 @@
         <div class="tv-scroll">
             <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count"
                  data-start="@g.Start" data-grow-min="@g.GrowMin" data-grow-max="@g.GrowMax" data-total="@(g.Hours.Count * 60)" data-date="@d"
-                 data-editable="@(Model.Editable ? "1" : "0")" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")">
+                 data-editable="@(Model.Editable ? "1" : "0")" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")"
+                 data-break-create="@Url.Action("Create", "Breaks")" data-break-update="@Url.Action("Update", "Breaks")" data-break-delete="@Url.Action("Delete", "Breaks")" data-break-restore="@Url.Action("Restore", "Breaks")">
                 <div class="tv-corner">時間</div>
                 @foreach (var p in g.People)
                 {
-                    <div class="tv-name" title="@p.Name @p.EmpNo（@p.Crew 班）">@p.Name<small class="d-block text-muted fw-normal">@p.Crew 班・@p.EmpNo</small></div>
+                    var pb = breaks?.GetValueOrDefault(p.EmpNo);
+                    <div class="tv-name" title="@p.Name @p.EmpNo（@p.Crew 班）">@p.Name
+                        @if (pb?.Adjusted == true)
+                        {
+                            @* 休息跟班別預排不同（F15a）；登入時按一下可以恢復預排 *@
+                            if (Model.Editable)
+                            {
+                                <form method="post" asp-controller="Breaks" asp-action="Restore" class="d-inline" data-confirm="@L["把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。"]" data-confirm-ok="@L["恢復預排"]">
+                                    <input type="hidden" name="emp" value="@p.EmpNo" /><input type="hidden" name="date" value="@d" />
+                                    <button type="submit" class="badge text-bg-info border-0 tv-adj" title="@L["休息已調整（跟班別預排不同）；按一下恢復預排"]">@L["已調整"]</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-info tv-adj" title="@L["休息已調整（跟班別預排不同）"]">@L["已調整"]</span>
+                            }
+                        }
+                        @if (pb is { Violations.Count: > 0 })
+                        {
+                            <span class="tv-warn" tabindex="0" role="img" aria-label="@L["休息提醒"]" title="@L["連續工作超過 4 小時沒有休息滿 30 分鐘"]：@string.Join("、", pb.Violations)">⚠</span>
+                        }
+                        <small class="d-block text-muted fw-normal">@p.Crew 班・@p.EmpNo</small></div>
                 }
                 <div class="tv-hours">
                     @foreach (var h in g.Hours) { <div class="tv-hour">@h.ToString("HH:mm")</div> }
@@ -57,9 +81,18 @@
                         {
                             <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>加班</span></div>
                         }
-                        @foreach (var b in g.Breaks)
+                        @* 每日休息：灰底斜線、顯示起訖；獨立的 data-break-id（不跟工作色塊的 data-id 混用） *@
+                        @foreach (var br in breaks?.GetValueOrDefault(p.EmpNo)?.Blocks ?? [])
                         {
-                            <div class="tv-break" style="top:@P(b.Top)%;height:@P(b.Height)%" title="@b.Title"></div>
+                            var brTitle = $"{L["休息"]} {br.Time}";
+                            if (Model.Editable)
+                            {
+                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id" data-a="@br.Start" data-b="@br.End"><span class="tv-bgrip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-bgrip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-bmenu" role="button" tabindex="0" title="@L["更多：修改、刪除、恢復預排"]" aria-label="@L["更多"]">⋯</span><span class="tv-btime">@br.Time</span></div>
+                            }
+                            else
+                            {
+                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id"><span class="tv-btime">@br.Time</span></div>
+                            }
                         }
                         @foreach (var l in p.Leaves)
                         {

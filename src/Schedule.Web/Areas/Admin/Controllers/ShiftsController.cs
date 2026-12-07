@@ -103,9 +103,13 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         if (!ModelState.IsValid) return View(input);
 
         var holidayRuleChanged = s.WorksOnHolidays != input.WorksOnHolidays;
+        var oldBreakPlan = BreakPlan.FromShift(s);
         Apply(s, input);
         await db.SaveChangesAsync();
         var msg = $"已儲存 {s.Name}";
+        // 休息時間改了：今天以後、沒調整過休息的天，照新的休息時間重寫
+        if (BreakPlan.IsAdjusted(oldBreakPlan, BreakPlan.FromShift(s)))
+            msg += $"；休息時間改了，已重寫 {await generator.RewriteShiftBreaksAsync(s, oldBreakPlan)} 人天的每日休息（調整過的不動）";
         if (holidayRuleChanged)
             msg += $"；國定假日出勤改了，已重算所有國定假日的班表（{await generator.RegenerateDaysAsync()} 人天有變動，手動改過的不動）";
         TempData["Message"] = msg;

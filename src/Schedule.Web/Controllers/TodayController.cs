@@ -17,6 +17,8 @@ public class TodayViewModel
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     /// <summary>這天的工作分配表（和工作分配頁同一張：每人一直行、每小時一橫列）。</summary>
     public List<TaskShiftGroup> Board { get; init; } = [];
+    /// <summary>每個人這天的每日休息（工號 → 休息塊、已調整、違反提醒），畫在分配表上。</summary>
+    public IReadOnlyDictionary<string, PersonBreaks> Breaks { get; init; } = new Dictionary<string, PersonBreaks>();
     public bool HasTasks { get; init; }
     public string? Note { get; init; }
     public DateTime? NoteUpdatedAt { get; init; }
@@ -65,11 +67,12 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .ToList();
 
         var (board, orphans) = await TasksController.BuildBoard(db, day);
+        var breaks = await BreakBoard.LoadAsync(db, day, board);
         var note = await db.DailyNotes.FindAsync(day);
 
         return View(new TodayViewModel
         {
-            Date = day, Today = today, Working = working, NotWorking = notWorking, Board = board, HasTasks = board.Any(g => g.People.Any(p => p.Bars.Count > 0)), Note = note?.Content, NoteUpdatedAt = note?.UpdatedAt, Orphans = orphans,
+            Date = day, Today = today, Working = working, NotWorking = notWorking, Board = board, Breaks = breaks, HasTasks = board.Any(g => g.People.Any(p => p.Bars.Count > 0)), Note = note?.Content, NoteUpdatedAt = note?.UpdatedAt, Orphans = orphans,
             Setup = await SetupStatus.LoadAsync(db)
         });
     }

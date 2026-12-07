@@ -13,9 +13,9 @@
   <data name="儲存失敗" xml:space="preserve"><value>Save failed</value></data>
   <!-- 修改歷史 -->
   <data name="修改歷史" xml:space="preserve"><value>Change history</value></data>
-  <data name="新增" xml:space="preserve"><value>Added</value></data>
-  <data name="修改" xml:space="preserve"><value>Changed</value></data>
-  <data name="刪除" xml:space="preserve"><value>Deleted</value></data>
+  <data name="已新增" xml:space="preserve"><value>Added</value></data>
+  <data name="已修改" xml:space="preserve"><value>Changed</value></data>
+  <data name="已刪除" xml:space="preserve"><value>Deleted</value></data>
   <data name="從" xml:space="preserve"><value>From</value></data>
   <data name="到" xml:space="preserve"><value>To</value></data>
   <data name="全部" xml:space="preserve"><value>All</value></data>
@@ -77,4 +77,29 @@
   <data name="跟{0}已登記的{1} {2} 重疊" xml:space="preserve"><value>Overlaps {0}'s existing {1} {2}</value></data>
   <data name="時段和已登記的加班重疊，請重新整理後再試" xml:space="preserve"><value>This time range overlaps an existing overtime entry. Please refresh and try again.</value></data>
   <data name="時段和已登記的請假重疊，請重新整理後再試" xml:space="preserve"><value>This time range overlaps an existing leave entry. Please refresh and try again.</value></data>
+  <!-- 每日休息（T4.2a） -->
+  <data name="休息時間" xml:space="preserve"><value>Breaks</value></data>
+  <data name="已調整" xml:space="preserve"><value>Adjusted</value></data>
+  <data name="跟班別預排不同" xml:space="preserve"><value>differs from the shift's planned breaks</value></data>
+  <data name="休息已調整（跟班別預排不同）" xml:space="preserve"><value>Breaks adjusted (differ from the shift's planned breaks)</value></data>
+  <data name="休息已調整（跟班別預排不同）；按一下恢復預排" xml:space="preserve"><value>Breaks adjusted (differ from the shift's planned breaks); click to restore the plan</value></data>
+  <data name="把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。" xml:space="preserve"><value>Restore this person's breaks for the day to the shift's planned times? Adjusted breaks will be replaced.</value></data>
+  <data name="恢復預排" xml:space="preserve"><value>Restore plan</value></data>
+  <data name="休息提醒" xml:space="preserve"><value>Break reminder</value></data>
+  <data name="連續工作超過 4 小時沒有休息滿 30 分鐘" xml:space="preserve"><value>Worked over 4 hours in a row without 30 minutes of break</value></data>
+  <data name="上下拖曳改開始時間" xml:space="preserve"><value>Drag up or down to change the start time</value></data>
+  <data name="上下拖曳改結束時間" xml:space="preserve"><value>Drag up or down to change the end time</value></data>
+  <data name="更多：修改、刪除、恢復預排" xml:space="preserve"><value>More: edit, delete, restore plan</value></data>
+  <data name="更多" xml:space="preserve"><value>More</value></data>
+  <!-- 每日休息的手勢與小視窗（T4.2b，breaks.js） -->
+  <data name="新增休息" xml:space="preserve"><value>Add break</value></data>
+  <data name="修改休息" xml:space="preserve"><value>Edit break</value></data>
+  <data name="人員" xml:space="preserve"><value>Employee</value></data>
+  <data name="開始" xml:space="preserve"><value>Start</value></data>
+  <data name="結束" xml:space="preserve"><value>End</value></data>
+  <data name="儲存" xml:space="preserve"><value>Save</value></data>
+  <data name="修改" xml:space="preserve"><value>Edit</value></data>
+  <data name="刪除" xml:space="preserve"><value>Delete</value></data>
+  <data name="確定刪除這段休息？" xml:space="preserve"><value>Delete this break?</value></data>
+  <data name="開始和結束不能相同" xml:space="preserve"><value>Start and end cannot be the same</value></data>
 </root>

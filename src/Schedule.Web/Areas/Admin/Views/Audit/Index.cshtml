@@ -2,7 +2,7 @@
 @model AuditPageModel
 @{
     ViewData["Title"] = L["修改歷史"].Value;
-    string ActionLabel(string a) => a switch { "C" => L["新增"].Value, "U" => L["修改"].Value, "D" => L["刪除"].Value, _ => a };
+    string ActionLabel(string a) => a switch { "C" => L["已新增"].Value, "U" => L["已修改"].Value, "D" => L["已刪除"].Value, _ => a };
     string Badge(string a) => a switch { "C" => "bg-success", "U" => "bg-primary", "D" => "bg-danger", _ => "bg-secondary" };
     Dictionary<string, string?> PageRoute(int p) => new()
     {
