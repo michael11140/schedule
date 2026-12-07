@@ -17,9 +17,17 @@ var dbPassword = builder.Configuration["Database:Password"];
 if (!string.IsNullOrEmpty(dbPassword)) csb.Password = dbPassword;
 var connectionString = csb.ConnectionString;
 
-builder.Services.AddDbContext<AppDbContext>(o => o
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditScope>(sp =>
+{
+    var accessor = sp.GetRequiredService<IHttpContextAccessor>();
+    return new AuditScope(() => accessor.HttpContext?.User.Identity?.Name);
+});
+builder.Services.AddScoped<AuditInterceptor>();
+builder.Services.AddDbContext<AppDbContext>((sp, o) => o
     .UseNpgsql(connectionString)
-    .UseSnakeCaseNamingConvention());
+    .UseSnakeCaseNamingConvention()
+    .AddInterceptors(sp.GetRequiredService<AuditInterceptor>()));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ScheduleGenerator>();
