@@ -88,8 +88,8 @@ else if (Model.Groups.Count == 0)
 else
 {
     <div class="sched-wrap">
-        @* 點兩下格子跳到那天的工作分配（工作分配不用登入就看得到，所以大家都能點） *@
-        <table class="sched" data-tasks="@Url.Action("Index", "Today")">
+        @* 點兩下格子：依格子狀態和是否登入，跳到那天的每日安排或預填好的新增加班頁（網址由後端算好放在 data-href） *@
+        <table class="sched">
             <thead>
                 <tr>
                     <th class="name">人員</th>
@@ -124,7 +124,7 @@ else
                             {
                                 var cell = Cell(a);
                                 decimal? ot = Model.OtHours.TryGetValue((r.Employee.EmpNo, d), out var h) ? h : null;
-                                <td class="cell @(d == Model.Today ? "today" : "") @(Model.Tasks.ContainsKey((r.Employee.EmpNo, d)) ? "has-task" : "")" data-date="@d.ToString("yyyy-MM-dd")" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
+                                <td class="cell @(d == Model.Today ? "today" : "") @(Model.Tasks.ContainsKey((r.Employee.EmpNo, d)) ? "has-task" : "")" data-date="@d.ToString("yyyy-MM-dd")" data-href="@Model.CellUrls.GetValueOrDefault((r.Employee.EmpNo, d))" style="background:@cell.Background" title="@CellTitle(r.Employee, a, ot, cell.LeaveText)">@cell.Text@if (cell.LeaveHours is { } lh) {<span class="lv">-@OvertimeCalculator.Format(lh)</span>}@if (ot is { } hours) {<span class="ot">+@OvertimeCalculator.Format(hours)</span>}</td>
                             }
                             else
                             {

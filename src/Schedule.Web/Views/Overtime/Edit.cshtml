@@ -29,9 +29,10 @@
                     <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
                 </div>
                 <div class="col-sm-4">
-                    <label class="form-label">時數</label>
-                    <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
+                    <label asp-for="BreakMinutes" class="form-label">@L["休息（分鐘）"]</label>
+                    <input asp-for="BreakMinutes" type="number" min="0" step="15" class="form-control" />
                 </div>
+                <div class="col-12">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
                 <div class="col-12">
                     <label asp-for="Note" class="form-label"></label>
                     <input asp-for="Note" class="form-control" />
@@ -53,18 +54,25 @@
 (() => {
     const start = document.getElementById('Start');
     const end = document.getElementById('End');
+    const brk = document.getElementById('BreakMinutes');
     const out = document.getElementById('ot-hours');
+    const TXT = @Json.Serialize(new { same = L["開始和結束相同"].Value, hour = L["小時"].Value, rest = L["（區間 {0} － 休息 {1}）"].Value });
     const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const fmt = h => String(Math.round(h * 100) / 100);
+    // 時數＝區間－休息（最少 0）
     function update() {
         if (!start.value || !end.value) { out.textContent = '—'; return; }
         const a = minutes(start.value);
         let b = minutes(end.value);
-        if (a === b) { out.textContent = '開始和結束相同'; return; }
+        if (a === b) { out.textContent = TXT.same; return; }
         if (b < a) b += 1440;
-        out.textContent = String(Math.round((b - a) / 6) / 10) + ' 小時';
+        const rest = Number(brk.value) || 0;
+        out.textContent = fmt(Math.max(0, b - a - rest) / 60) + ' ' + TXT.hour
+            + (rest ? ' ' + TXT.rest.replace('{0}', fmt((b - a) / 60)).replace('{1}', fmt(rest / 60)) : '');
     }
     start.addEventListener('input', update);
     end.addEventListener('input', update);
+    brk.addEventListener('input', update);
     update();
 })();
 </script>

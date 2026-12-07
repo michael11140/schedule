@@ -41,11 +41,12 @@
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
                 </div>
                 <div class="col-sm-3">
-                    <label class="form-label">時數</label>
-                    <div class="form-control-plaintext fw-semibold" id="ot-hours">—</div>
-                </div>
+                    <label asp-for="Input.BreakMinutes" class="form-label">@L["休息（分鐘）"]</label>
+                    <input asp-for="Input.BreakMinutes" type="number" min="0" step="15" class="form-control" id="Input_BreakMinutes"
+                           data-manual="@(ViewContext.HttpContext.Request.Method == "POST" ? "1" : "0")" />                </div>
             </div>
-            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。開始時間會自動帶入勾選的人當天的下班時間。</div>
+            <div class="mt-2">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
+            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。開始時間會自動帶入勾選的人當天的下班時間。@L["休息預設是加班時間和他當天班別休息時段重疊的部分，改過就不會再自動帶入；時數＝區間－休息。"]</div>
 
             <h3 class="ot-step mt-4">3. 備註（選填）</h3>
             <input asp-for="Input.Note" class="form-control" placeholder="趕貨" aria-label="備註" />
@@ -61,7 +62,12 @@
     const date = document.getElementById('Input_Date');
     const start = document.getElementById('Input_Start');
     const end = document.getElementById('Input_End');
+    const breakEl = document.getElementById('Input_BreakMinutes');
     const hoursEl = document.getElementById('ot-hours');
+    const TXT = @Json.Serialize(new { same = L["開始和結束相同"].Value, hour = L["小時"].Value, rest = L["（區間 {0} － 休息 {1}）"].Value });
+    // 休息：預設＝加班區間和班別休息時段的重疊分鐘；使用者手動改過（或表單送出被退回）就不再自動帶入
+    let breakManual = breakEl.dataset.manual === '1';
+    breakEl.addEventListener('input', () => { breakManual = true; update(); });
     const box = document.getElementById('ot-people');
     const search = document.getElementById('ot-search');
     const count = document.getElementById('ot-count');
@@ -70,19 +76,48 @@
     let people = [];
 
     const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
-    const fmt = h => String(Math.round(h * 10) / 10);
-    function hours() {
+    const fmt = h => String(Math.round(h * 100) / 100);
+    // 區間分鐘數；結束早於開始代表跨夜
+    function span() {
         if (!start.value || !end.value) return null;
         const a = minutes(start.value);
         let b = minutes(end.value);
-        if (a === b) return 0;
-        if (b < a) b += 1440;
-        return (b - a) / 60;
+        if (b <= a) b += 1440;
+        return [a, b];
+    }
+    // 和 OvertimeCalculator.DefaultBreak 同一個算法：加班區間和班別休息時段重疊的分鐘數
+    function defaultBreak(breaks) {
+        const sp = span();
+        if (!sp || !breaks) return 0;
+        let total = 0;
+        for (const [bs, be] of breaks) {
+            const x = minutes(bs);
+            let y = minutes(be);
+            if (y <= x) y += 1440;
+            for (const shift of [-1440, 0, 1440])
+                total += Math.max(0, Math.min(sp[1], y + shift) - Math.max(sp[0], x + shift));
+        }
+        return total;
+    }
+    window.otDefaultBreak = defaultBreak;
+    // 時數＝區間－休息（最少 0）
+    function hours() {
+        const sp = span();
+        if (!sp) return null;
+        if (start.value === end.value) return 0;
+        return Math.max(0, sp[1] - sp[0] - (Number(breakEl.value) || 0)) / 60;
     }
 
     function update() {
+        const checkedNow = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
+        if (!breakManual && checkedNow.length && span()) {
+            const d = defaultBreak(checkedNow[0].breaks);
+            if (String(d) !== breakEl.value) breakEl.value = d;
+        }
         const h = hours();
-        hoursEl.textContent = h === null ? '—' : h === 0 ? '開始和結束相同' : fmt(h) + ' 小時';
+        const sp = span();
+        hoursEl.textContent = h === null ? '—' : start.value === end.value ? TXT.same
+            : fmt(h) + ' ' + TXT.hour + (Number(breakEl.value) ? ' ' + TXT.rest.replace('{0}', fmt((sp[1] - sp[0]) / 60)).replace('{1}', fmt(Number(breakEl.value) / 60)) : '');
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
         count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
         const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];

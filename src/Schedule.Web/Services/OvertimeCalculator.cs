@@ -34,6 +34,36 @@ public static class OvertimeCalculator
     public static decimal Hours(Overtime o) =>
         Math.Max(0, Hours(o.StartTime, o.EndTime) - o.BreakMinutes / 60m);
 
+    /// <summary>
+    /// 加班預設的休息分鐘數：加班區間和班別的休息 1、2 重疊的分鐘數（跨夜也算；不讀 daily_breaks）。
+    /// 沒有班別或班別沒設休息為 0。
+    /// </summary>
+    public static int DefaultBreak(ShiftType? shift, TimeOnly start, TimeOnly end)
+    {
+        if (shift is null) return 0;
+        var (s, e) = Span(start, end);
+        var minutes = 0;
+        foreach (var (bs, be) in new[] { (shift.Break1Start, shift.Break1End), (shift.Break2Start, shift.Break2End) })
+        {
+            if (bs is not { } b0 || be is not { } b1) continue;
+            var (x, y) = Span(b0, b1);
+            // 休息可能落在加班區間的前一天、當天或隔天（例如夜班 00:00–01:00 的休息）
+            foreach (var shift24 in new[] { -1440, 0, 1440 })
+                minutes += Math.Max(0, Math.Min(e, y + shift24) - Math.Max(s, x + shift24));
+        }
+        return minutes;
+    }
+
+    public enum BreakCheck { Ok, NotQuarter, TooLong }
+
+    /// <summary>休息分鐘的驗證：15 的倍數、0 ≤ 休息 &lt; 加班區間長度。</summary>
+    public static BreakCheck CheckBreak(TimeOnly start, TimeOnly end, int breakMinutes)
+    {
+        if (breakMinutes < 0 || breakMinutes % 15 != 0) return BreakCheck.NotQuarter;
+        var (s, e) = Span(start, end);
+        return breakMinutes >= e - s ? BreakCheck.TooLong : BreakCheck.Ok;
+    }
+
     /// <summary>同一天的兩段時間是否重疊（相接不算重疊）。</summary>
     public static bool Overlaps(TimeOnly start1, TimeOnly end1, TimeOnly start2, TimeOnly end2)
     {

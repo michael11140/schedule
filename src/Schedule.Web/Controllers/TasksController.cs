@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -134,16 +135,19 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     {
         await Validate(input, []);
         var plans = ModelState.IsValid ? await PlanOvertimes(input) : [];
+        AddConflicts(plans);
         if (!ModelState.IsValid) return View("Form", await BuildForm(null, input, []));
 
         var now = DateTime.UtcNow;
         var task = new WorkTask { CreatedAt = now };
         Apply(task, input, now);
         db.Tasks.Add(task);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.SaveChangesAsync();
-        var ot = await ApplyOvertimes(plans);
-        await tx.CommitAsync();
+        var (ot, overlap) = await SaveTogether(() => ApplyOvertimes(plans));
+        if (overlap)
+        {
+            ModelState.AddModelError("Input.Start", OverlapFallback);
+            return View("Form", await BuildForm(null, input, []));
+        }
         await Report(task.WorkDate, task.Id, "已新增", ot, CapWarnings(plans));
         return BackToDay(task.WorkDate);
     }
@@ -172,13 +176,16 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var kept = t.Assignees.Select(a => a.EmpNo).ToList();
         await Validate(input, kept, t.ItemCode);
         var plans = ModelState.IsValid ? await PlanOvertimes(input) : [];
+        AddConflicts(plans);
         if (!ModelState.IsValid) return View("Form", await BuildForm(id, input, kept));
 
         Apply(t, input, DateTime.UtcNow);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.SaveChangesAsync();
-        var ot = await ApplyOvertimes(plans);
-        await tx.CommitAsync();
+        var (ot, overlap) = await SaveTogether(() => ApplyOvertimes(plans));
+        if (overlap)
+        {
+            ModelState.AddModelError("Input.Start", OverlapFallback);
+            return View("Form", await BuildForm(id, input, kept));
+        }
         await Report(t.WorkDate, t.Id, "已儲存", ot, CapWarnings(plans));
         return BackToDay(t.WorkDate);
     }
@@ -209,19 +216,47 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (start == end || start.Minute % 5 != 0 || end.Minute % 5 != 0 || start.Second != 0 || end.Second != 0)
             return BadRequest("時間以 5 分鐘為單位，開始和結束不能相同。");
         var plan = overtime && emp is not null ? await PlanOvertime(t.WorkDate, start, end, emp) : null;
+        if (plan?.Conflict is { } conflict) return BadRequest(conflict);
         t.StartTime = start;
         t.EndTime = end;
         t.UpdatedAt = DateTime.UtcNow;
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.SaveChangesAsync();
-        var ot = await ApplyOvertime(plan);
-        await tx.CommitAsync();
+        var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
+        if (overlap) return BadRequest(OverlapFallback);
         await Report(t.WorkDate, t.Id, "已調整", ot, plan?.Warning);
         return Ok();
     }
 
     /// <summary>要報的加班：哪個人、超出的時段（班的時間軸上的分鐘）；Warning 有值表示會超過上限（只提醒，照樣報）。</summary>
-    private record OvertimePlan(Attendance Attendance, ShiftType Shift, List<TimeSpanOnShift> Gaps, string? Warning);
+    private record OvertimePlan(Attendance Attendance, ShiftType Shift, List<TimeSpanOnShift> Gaps, string? Warning, string? Conflict = null);
+
+    private IStringLocalizer<SharedResource> L => HttpContext.RequestServices.GetRequiredService<IStringLocalizer<SharedResource>>();
+
+    private string OverlapFallback => L["時段和已登記的加班重疊，請重新整理後再試"].Value;
+
+    /// <summary>工作和加班放在同一個交易存；資料庫排除條件擋下重疊的加班時（Postgres 23P01）回傳 overlap = true，什麼都沒存。</summary>
+    private async Task<(string? Ot, bool Overlap)> SaveTogether(Func<Task<string?>> applyOvertime)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+            var ot = await applyOvertime();
+            await tx.CommitAsync();
+            return (ot, false);
+        }
+        catch (DbUpdateException ex) when (OverlapChecker.IsOverlapViolation(ex))
+        {
+            db.ChangeTracker.Clear();
+            return (null, true);
+        }
+    }
+
+    /// <summary>自動報的加班撞到已登記的加班時，把友善訊息放到表單的時間欄位。</summary>
+    private void AddConflicts(IEnumerable<OvertimePlan> plans)
+    {
+        foreach (var p in plans)
+            if (p.Conflict is { } c) ModelState.AddModelError("Input.Start", c);
+    }
 
     /// <summary>
     /// 工作放在 emp 的 start～end 時，超出他的班和既有加班的部分（15 分鐘為單位往外取整）要報多少加班，
@@ -248,7 +283,15 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             : need > room.Month
                 ? $"{name} 加班 {H(need)} 小時，超過每月加班上限（這個月原本還能加 {H(room.Month)} 小時）"
                 : null;
-        return new OvertimePlan(a, shift, gaps, warning);
+        // 要報的時段不能和這個人已登記的加班重疊（包含前一天跨夜到今天、今天跨夜到隔天的）
+        string? conflict = null;
+        foreach (var g in gaps)
+            if (await OverlapChecker.FindOvertime(db, emp, day, TaskTimeline.At(g.Start), TaskTimeline.At(g.End)) is { } hit)
+            {
+                conflict = OverlapChecker.Message(L, name, day, hit);
+                break;
+            }
+        return new OvertimePlan(a, shift, gaps, warning, conflict);
     }
 
     /// <summary>表單勾了「幫他報加班」：每個派的人各自算要報的加班；超過上限只提醒（見 CapWarnings）。</summary>
@@ -358,11 +401,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             t.StartTime = s;
         }
         var plan = overtime ? await PlanOvertime(t.WorkDate, t.StartTime, t.EndTime, to) : null;
+        if (plan?.Conflict is { } conflict) return BadRequest(conflict);
         t.UpdatedAt = DateTime.UtcNow;
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.SaveChangesAsync();
-        var ot = await ApplyOvertime(plan);
-        await tx.CommitAsync();
+        var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
+        if (overlap) return BadRequest(OverlapFallback);
         await Report(t.WorkDate, t.Id, to != from ? "已轉派" : "已移動", ot, plan?.Warning);
         return Ok();
     }
@@ -397,12 +439,11 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             copy.EndTime = s.AddMinutes(Length(a, b));
         }
         var plan = overtime ? await PlanOvertime(copy.WorkDate, copy.StartTime, copy.EndTime, emp) : null;
+        if (plan?.Conflict is { } conflict) return BadRequest(conflict);
         copy.Assignees.Add(new TaskAssignee { EmpNo = emp });
         db.Tasks.Add(copy);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        await db.SaveChangesAsync();
-        var ot = await ApplyOvertime(plan);
-        await tx.CommitAsync();
+        var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
+        if (overlap) return BadRequest(OverlapFallback);
         await Report(copy.WorkDate, copy.Id, "已複製", ot, plan?.Warning);
         return Ok();
     }

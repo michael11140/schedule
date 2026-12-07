@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -178,8 +179,11 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             {
                 var a = workDays[date];
                 var shift = shifts[a.ShiftCode!];
-                if (a.Leaves.Any(l => Overlaps(shift, l.StartTime, l.EndTime, start, end)))
-                    ModelState.AddModelError("", $"{Name(empNo)} 在 {date:M/d} 已經有和這段重疊的請假。");
+                // 先用班別時間軸比對；再用實際時間點比對前後一天（跨夜）
+                var hit = a.Leaves.FirstOrDefault(l => Overlaps(shift, l.StartTime, l.EndTime, start, end))
+                    ?? await OverlapChecker.FindLeave(db, empNo, date, start, end);
+                if (hit is not null)
+                    ModelState.AddModelError("Input.Start", OverlapChecker.Message(L, Name(empNo), date, hit));
                 else
                     plan.Add((a, shift, start, end));
             }
@@ -199,7 +203,21 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             a.Leaves.Add(leave);
             SyncFullDay(a, shift, now);
         }
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException ex) when (OverlapChecker.IsOverlapViolation(ex))
+        {
+            // 併發：檢查之後、存檔之前別人剛登記了重疊的時段
+            db.ChangeTracker.Clear();
+            string? message = null;
+            foreach (var (a, _, start, end) in plan)
+                if (await OverlapChecker.FindLeave(db, a.EmpNo, a.WorkDate, start, end) is { } hit)
+                {
+                    message = OverlapChecker.Message(L, Name(a.EmpNo), a.WorkDate, hit);
+                    break;
+                }
+            ModelState.AddModelError("Input.Start", message ?? L["時段和已登記的請假重疊，請重新整理後再試"].Value);
+            return View("Create", await BuildPage(first, null, input));
+        }
 
         var hours = plan.Sum(p => LeaveCalculator.Hours(p.Shift, p.Start, p.End));
         var people = plan.Select(p => p.A.EmpNo).Distinct().Count();
@@ -241,8 +259,13 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             var (s, e) = (input.Start!.Value, input.End!.Value);
             if (!LeaveCalculator.Within(shift, s, e))
                 ModelState.AddModelError("", $"請假時間要在{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm} 之內。");
-            else if (a.Leaves.Any(l => l.Id != id && Overlaps(shift, l.StartTime, l.EndTime, s, e)))
-                ModelState.AddModelError("", "和同一天的其他請假時間重疊。");
+            else
+            {
+                var hit = a.Leaves.FirstOrDefault(l => l.Id != id && Overlaps(shift, l.StartTime, l.EndTime, s, e))
+                    ?? await OverlapChecker.FindLeave(db, leave.EmpNo, leave.WorkDate, s, e, id);
+                if (hit is not null)
+                    ModelState.AddModelError(nameof(input.Start), OverlapChecker.Message(L, a.Employee!.Name, leave.WorkDate, hit));
+            }
         }
         if (!ModelState.IsValid)
         {
@@ -259,7 +282,20 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         leave.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
         leave.UpdatedAt = now;
         if (shift is not null) SyncFullDay(a, shift, now);
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException ex) when (OverlapChecker.IsOverlapViolation(ex))
+        {
+            db.ChangeTracker.Clear();
+            var message = await OverlapChecker.FindLeave(db, leave.EmpNo, leave.WorkDate, input.Start!.Value, input.End!.Value, id) is { } other
+                ? OverlapChecker.Message(L, a.Employee!.Name, leave.WorkDate, other)
+                : L["時段和已登記的請假重疊，請重新整理後再試"].Value;
+            ModelState.AddModelError(nameof(input.Start), message);
+            leave = (await Load(id))!;
+            ViewBag.Leave = leave;
+            ViewBag.Shift = shift;
+            ViewBag.Types = await TypesFor(leave.LeaveCode);
+            return View(input);
+        }
 
         TempData["Message"] = $"已修改 {a.Employee!.Name} {leave.WorkDate:M/d} 的請假。";
         return RedirectToAction(nameof(Index), new { year = leave.WorkDate.Year, month = leave.WorkDate.Month });
@@ -300,6 +336,8 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             a.UpdatedAt = now;
         }
     }
+
+    private IStringLocalizer<SharedResource> L => HttpContext.RequestServices.GetRequiredService<IStringLocalizer<SharedResource>>();
 
     public static bool Overlaps(ShiftType shift, TimeOnly s1, TimeOnly e1, TimeOnly s2, TimeOnly e2)
     {

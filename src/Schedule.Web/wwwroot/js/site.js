@@ -596,11 +596,10 @@ window.t = (key, ...args) => {
 
 // 月班表（.sched）的格子：滑鼠移過去馬上顯示說明框（班別、請假、加班、當天的工作分配各時段），
 // 取代瀏覽器內建的 title 提示（要等一秒、不能換行排版）。title 的內容搬到 data-tip，並留在 aria-label 給螢幕閱讀器。
-// 表格有 data-tasks 時（不用登入）點兩下有班的格子，跳到那天的工作分配頁。
+// 點兩下格子跳到 data-href 的網址（每日安排，或登入後休假格的新增加班頁；由後端依 CellTarget 算好，這裡不判斷規則）。
 (() => {
     const cells = document.querySelectorAll('.sched td.cell[title]');
     if (!cells.length) return;
-    const tasksUrl = document.querySelector('.sched')?.dataset.tasks || '';
     const tip = Object.assign(document.createElement('div'), { className: 'sched-tip' });
     tip.hidden = true;
     document.body.append(tip);
@@ -623,9 +622,9 @@ window.t = (key, ...args) => {
             tip.style.top = `${y}px`;
         });
         td.addEventListener('mouseleave', () => { tip.hidden = true; });
-        if (tasksUrl && td.dataset.date) {
+        if (td.dataset.href) {
             td.classList.add('to-tasks');
-            td.addEventListener('dblclick', () => { location.href = `${tasksUrl}?date=${td.dataset.date}`; });
+            td.addEventListener('dblclick', () => { location.href = td.dataset.href; });
         }
     });
     addEventListener('scroll', () => { tip.hidden = true; }, true);
