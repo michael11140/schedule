@@ -109,6 +109,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
                     b.HasKey("Code")
                         .HasName("pk_attendance_types");
 
@@ -149,6 +154,73 @@ namespace Schedule.Web.Data.Migrations
                             Color = "#F4B084",
                             IsWorking = false,
                             Name = "請假"
+                        });
+                });
+
+            modelBuilder.Entity("Schedule.Web.Data.Entities.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("char(1)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("After")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after");
+
+                    b.Property<DateTime>("At")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before");
+
+                    b.Property<string>("Display")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display");
+
+                    b.Property<string>("RecordKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("record_key");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("table_name");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_logs");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_audit_at");
+
+                    b.HasIndex("TableName", "RecordKey")
+                        .HasDatabaseName("ix_audit_table_key");
+
+                    b.ToTable("audit_logs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_action", "action IN ('C','U','D')");
                         });
                 });
 
@@ -216,6 +288,58 @@ namespace Schedule.Web.Data.Migrations
                     b.ToTable("crew_segments", null, t =>
                         {
                             t.HasCheckConstraint("ck_segment", "kind IN ('WORK','OFF') AND days > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Schedule.Web.Data.Entities.DailyBreak", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("EmpNo")
+                        .IsRequired()
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("emp_no");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date")
+                        .HasColumnName("work_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_breaks");
+
+                    b.HasIndex("EmpNo", "WorkDate")
+                        .HasDatabaseName("ix_db_emp_date");
+
+                    b.ToTable("daily_breaks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_db_len", "(CASE WHEN end_time <= start_time THEN interval '1 day' ELSE interval '0' END) + (end_time - start_time) <= interval '4 hours'");
+
+                            t.HasCheckConstraint("ck_db_time", "start_time <> end_time");
                         });
                 });
 
@@ -368,6 +492,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
                     b.HasKey("Code")
                         .HasName("pk_equipments");
 
@@ -481,6 +610,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
                     b.Property<string>("ShortName")
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)")
@@ -551,6 +685,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
 
                     b.HasKey("Code")
                         .HasName("pk_lines");
@@ -690,6 +829,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
                     b.Property<TimeOnly>("RegularEnd")
                         .HasColumnType("time without time zone")
                         .HasColumnName("regular_end");
@@ -760,6 +904,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
+
                     b.HasKey("Code")
                         .HasName("pk_task_categories");
 
@@ -787,6 +936,11 @@ namespace Schedule.Web.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("name");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name_en");
 
                     b.HasKey("Code")
                         .HasName("pk_task_items");
@@ -840,12 +994,6 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
-                    b.Property<bool>("IsSuperAdmin")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_super_admin");
-
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
@@ -856,10 +1004,17 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("password_hash");
 
+                    b.Property<short>("Role")
+                        .HasColumnType("smallint")
+                        .HasColumnName("role");
+
                     b.HasKey("Username")
                         .HasName("pk_users");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_role", "role IN (1,2,3)");
+                        });
                 });
 
             modelBuilder.Entity("Schedule.Web.Data.Entities.WorkTask", b =>
@@ -980,6 +1135,18 @@ namespace Schedule.Web.Data.Migrations
                         .HasConstraintName("fk_crew_segments_crews_crew_code");
 
                     b.Navigation("Crew");
+                });
+
+            modelBuilder.Entity("Schedule.Web.Data.Entities.DailyBreak", b =>
+                {
+                    b.HasOne("Schedule.Web.Data.Entities.Attendance", "Attendance")
+                        .WithMany("Breaks")
+                        .HasForeignKey("EmpNo", "WorkDate")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_breaks_attendances_emp_no_work_date");
+
+                    b.Navigation("Attendance");
                 });
 
             modelBuilder.Entity("Schedule.Web.Data.Entities.EmployeeCrew", b =>
@@ -1133,6 +1300,8 @@ namespace Schedule.Web.Data.Migrations
 
             modelBuilder.Entity("Schedule.Web.Data.Entities.Attendance", b =>
                 {
+                    b.Navigation("Breaks");
+
                     b.Navigation("Leaves");
 
                     b.Navigation("Overtimes");

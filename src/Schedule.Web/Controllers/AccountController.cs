@@ -101,7 +101,7 @@ public class AccountController(AppDbContext db) : Controller
         {
             Username = input.Username.Trim(),
             DisplayName = input.DisplayName.Trim(),
-            IsSuperAdmin = true,   // 第一組管理員是超級管理者
+            Role = Roles.Super,   // 第一組管理員是超級管理者
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = Hasher.HashPassword(user, input.Password);

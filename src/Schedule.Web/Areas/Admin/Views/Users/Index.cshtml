@@ -1,4 +1,5 @@
 @using Schedule.Web.Areas.Admin.Controllers
+@using Schedule.Web.Data.Entities
 @model UsersPageModel
 @{
     ViewData["Title"] = "帳號管理";
@@ -54,16 +55,16 @@
             <tr>
                 <td>@u.Username</td>
                 <td>@u.DisplayName</td>
-                <td>@(u.IsSuperAdmin ? "超級管理者" : "次級管理者")@(u.IsActive ? "" : "（停用）")</td>
+                <td>@(u.Role == Roles.Super ? "超級管理者" : "次級管理者")@(u.IsActive ? "" : "（停用）")</td>
                 <td class="small text-muted">@(u.LastLoginAt?.ToLocalTime().ToString("yyyy'/'MM'/'dd HH:mm") ?? "還沒登入過")</td>
                 <td class="text-end">
-                    @if (!u.IsSuperAdmin)
+                    @if (u.Role != Roles.Super)
                     {
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">重設密碼</button>
                     }
                 </td>
             </tr>
-            @if (!u.IsSuperAdmin)
+            @if (u.Role != Roles.Super)
             {
                 <tr class="collapse" id="@key">
                     <td colspan="5" class="bg-light">

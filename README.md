@@ -9,7 +9,7 @@ ASP.NET Core MVC（.NET 10）＋ EF Core ＋ PostgreSQL。
 ```
 Schedule.slnx
 ├ src/Schedule.Web            主程式
-│  ├ Data/Entities            20 張資料表的類別
+│  ├ Data/Entities            22 張資料表的類別
 │  ├ Data/AppDbContext.cs     資料表設定（主鍵、外鍵、檢查條件、索引）
 │  ├ Data/SeedData.cs         初始資料（只有通用的出勤狀態、假別）
 │  ├ Data/Migrations          資料庫結構版本
@@ -36,7 +36,7 @@ Schedule.slnx
 | 1 | 安裝資料庫軟體 PostgreSQL，並鎖成只有本機能連 | 每台電腦一次 |
 | 2 | 在 PostgreSQL 裡建立空的 `schedule` 資料庫和兩個帳號 | 每台電腦一次 |
 | 3 | 告訴程式 `schedule_app` 的密碼 | 每台電腦一次（改密碼時再做） |
-| 4 | 在 `schedule` 資料庫裡建立 20 張資料表和初始資料 | 第一次，以及之後資料表結構有變動時 |
+| 4 | 在 `schedule` 資料庫裡建立 22 張資料表和初始資料 | 第一次，以及之後資料表結構有變動時 |
 | 5 | 啟動網站 | 每次要用時 |
 
 ### 1. 安裝 PostgreSQL 17
@@ -195,7 +195,7 @@ powershell -ExecutionPolicy Bypass -File "D:\claude\Schedule\APP\docs\set-db-pas
 
 Migration 執行的內容：
 
-- 建立 20 張資料表（人員、班組、班別、出勤、加班、請假、工作安排…）與主鍵、外鍵、檢查條件、索引
+- 建立 22 張資料表（人員、班組、班別、出勤、加班、請假、工作安排…）與主鍵、外鍵、檢查條件、索引
 - 開啟 `btree_gist` 擴充功能，用來防止同一人的班組期間重疊
 - 寫入初始資料：出勤狀態（上班、輪休、國定假日、休息日加班、請假）、假別（特休、事假、病假、公假、其他假）。班別、班組、產線機台、工作項目不在這裡，之後在「設定」畫面新增
 - 在 `__EFMigrationsHistory` 資料表記錄做過哪些 Migration，所以重跑不會重複建立
@@ -441,3 +441,4 @@ cd "D:\claude\Schedule\APP"; dotnet ef database update --project src\Schedule.We
 | `HolidayByShift` | 國定假日改由班別決定：班別時段加「國定假日要出勤」；拿掉班組的「跟國定假日」和國定假日的「補班」（原本用在跟國定假日班組的班別，自動設成國定假日放假） |
 | `SuperAdmin` | 帳號加「超級管理者」欄位；原本最早建立的那組帳號設成超級管理者 |
 | `OvertimeBreak` | 加班加「休息分鐘」欄位，加班時數改成區間扣掉休息；原本的加班都是 0，時數不變 |
+| `Wave0Schema` | 第 0 波資料表變更（一次跑完）：帳號的「超級管理者」改成 `role` 等級（1 超級管理者、2 管理者、3 編輯者；原本的超級管理者 = 1、其他 = 2）；新增修改歷史 `audit_logs`、每日休息 `daily_breaks`；七張主檔加英文名稱 `name_en`；加班、請假、每日休息加「同一人時段不可重疊」的排除條件。**跑之前先確認沒有重疊的舊資料，否則 migration 會失敗** |

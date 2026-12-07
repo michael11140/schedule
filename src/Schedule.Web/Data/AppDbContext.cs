@@ -29,6 +29,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WorkTask> Tasks => Set<WorkTask>();
     public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
     public DbSet<DailyNote> DailyNotes => Set<DailyNote>();
+    public DbSet<DailyBreak> DailyBreaks => Set<DailyBreak>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -41,8 +43,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Username).HasMaxLength(30);
             e.Property(x => x.PasswordHash).HasMaxLength(200);
             e.Property(x => x.DisplayName).HasMaxLength(50);
-            e.Property(x => x.IsSuperAdmin).HasDefaultValue(false);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.ToTable(t => t.HasCheckConstraint("ck_user_role", "role IN (1,2,3)"));
         });
 
         b.Entity<ShiftType>(e =>
@@ -50,6 +52,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.MonthlyOtCap).HasPrecision(5, 1).HasDefaultValue(46m);
             e.Property(x => x.DailyHourCap).HasPrecision(4, 1).HasDefaultValue(12m);
@@ -116,6 +119,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.Color).HasMaxLength(7);
         });
 
@@ -124,6 +128,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.Color).HasMaxLength(7);
         });
@@ -133,6 +138,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(20);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.Color).HasMaxLength(7);
         });
 
@@ -141,6 +147,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.HasOne(x => x.Category).WithMany(c => c.Items).HasForeignKey(x => x.CategoryCode);
         });
 
@@ -158,6 +165,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.Area).HasMaxLength(20);
         });
 
@@ -166,6 +174,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => x.Code);
             e.Property(x => x.Code).HasMaxLength(30);
             e.Property(x => x.Name).HasMaxLength(50);
+            e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.EquipType).HasMaxLength(30);
             e.HasOne(x => x.Line).WithMany(l => l.Equipments).HasForeignKey(x => x.LineCode);
             // 給 tasks 的複合外鍵參照：保證機台屬於所填的產線
@@ -243,6 +252,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasKey(x => x.WorkDate);
             e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<DailyBreak>(e =>
+        {
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasOne(x => x.Attendance).WithMany(a => a.Breaks)
+                .HasForeignKey(x => new { x.EmpNo, x.WorkDate });
+            e.HasIndex(x => new { x.EmpNo, x.WorkDate }).HasDatabaseName("ix_db_emp_date");
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_db_time", "start_time <> end_time");
+                // 區間長度不超過 4 小時（結束早於或等於開始代表跨夜，加一天）
+                t.HasCheckConstraint("ck_db_len",
+                    "(CASE WHEN end_time <= start_time THEN interval '1 day' ELSE interval '0' END) + (end_time - start_time) <= interval '4 hours'");
+            });
+        });
+
+        b.Entity<AuditLog>(e =>
+        {
+            e.Property(x => x.At).HasDefaultValueSql("now()");
+            e.Property(x => x.Username).HasMaxLength(50);
+            e.Property(x => x.TableName).HasMaxLength(50);
+            e.Property(x => x.RecordKey).HasMaxLength(100);
+            e.Property(x => x.Action).HasColumnType("char(1)");
+            e.Property(x => x.Display).HasMaxLength(200);
+            e.Property(x => x.Before).HasColumnType("jsonb");
+            e.Property(x => x.After).HasColumnType("jsonb");
+            e.HasIndex(x => x.At).HasDatabaseName("ix_audit_at");
+            e.HasIndex(x => new { x.TableName, x.RecordKey }).HasDatabaseName("ix_audit_table_key");
+            e.ToTable(t => t.HasCheckConstraint("ck_audit_action", "action IN ('C','U','D')"));
         });
 
         // 主檔被引用時一律禁止刪除（改用停用）；只有下面三種從屬資料跟著主資料一起刪除。

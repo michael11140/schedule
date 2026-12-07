@@ -1,13 +1,21 @@
 namespace Schedule.Web.Data.Entities;
 
+/// <summary>帳號等級常數（資料表 users.role）。</summary>
+public static class Roles
+{
+    public const short Super = 1;
+    public const short Admin = 2;
+    public const short Editor = 3;
+}
+
 public class User
 {
     public string Username { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public DateTime? LastLoginAt { get; set; }
-    /// <summary>超級管理者：可以新增帳號、重設別人的密碼。第一組管理員是超級管理者，之後新增的都是次級管理者。</summary>
-    public bool IsSuperAdmin { get; set; }
+    /// <summary>帳號等級（見 <see cref="Roles"/>）：超級管理者可以新增帳號、重設別人的密碼。第一組管理員是超級管理者，之後新增的先一律是管理者。</summary>
+    public short Role { get; set; } = Roles.Admin;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
 }
@@ -17,6 +25,7 @@ public class AttendanceType
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     public bool IsWorking { get; set; }
     public string Color { get; set; } = "#FFFFFF";
 }
@@ -26,6 +35,7 @@ public class LeaveType
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     /// <summary>整天請假時格子裡顯示的字；空白 = 名稱第一個字。</summary>
     public string? ShortName { get; set; }
     public string Color { get; set; } = "#F4B084";
@@ -36,6 +46,7 @@ public class TaskCategory
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     public string Color { get; set; } = "#CCCCCC";
     public bool IsActive { get; set; } = true;
 
@@ -47,6 +58,7 @@ public class TaskItem
     public string Code { get; set; } = "";
     public string CategoryCode { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     public bool IsActive { get; set; } = true;
 
     public TaskCategory? Category { get; set; }
@@ -67,6 +79,7 @@ public class Line
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     public string? Area { get; set; }
     public bool IsActive { get; set; } = true;
 
@@ -77,6 +90,7 @@ public class Equipment
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     public string LineCode { get; set; } = "";
     public string? EquipType { get; set; }
     public bool IsActive { get; set; } = true;

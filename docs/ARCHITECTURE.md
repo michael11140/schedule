@@ -362,7 +362,7 @@
 <a id="c-users"></a>
 ### [Areas/Admin/Controllers/UsersController.cs](../src/Schedule.Web/Areas/Admin/Controllers/UsersController.cs)
 
-帳號管理。要登入；新增、重設密碼只有**超級管理者**（`User.IsSuperAdmin`）能做，每次從資料庫查（`IsSuperAsync`），不靠登入 Cookie，所以權限改了馬上生效。次級管理者除了這裡以外什麼都能做。
+帳號管理。要登入；新增、重設密碼只有**超級管理者**（`User.Role == Roles.Super`）能做，每次從資料庫查（`IsSuperAsync`），不靠登入 Cookie，所以權限改了馬上生效。次級管理者除了這裡以外什麼都能做。
 
 | 方法 | 網址 | 做什麼 | 回傳 |
 |---|---|---|---|
@@ -835,14 +835,14 @@
 
 ### 資料表（Entities）
 
-類別名稱用 PascalCase，資料庫裡自動轉成 snake_case，例如 `EmployeeCrew` → `employee_crews`、`EmpNo` → `emp_no`。共 20 張表。
+類別名稱用 PascalCase，資料庫裡自動轉成 snake_case，例如 `EmployeeCrew` → `employee_crews`、`EmpNo` → `emp_no`。共 22 張表。
 
 <a id="m-scheduling"></a>
 #### [Data/Entities/Scheduling.cs](../src/Schedule.Web/Data/Entities/Scheduling.cs)：排班設定
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
+| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`NameEn` 英文名稱（可空）、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
 | `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
 | `CrewSegment` → `crew_segments` | 班組的一段：上班或休息幾天 | `CrewCode`、`Seq` 順序、`Kind`（WORK／OFF）、`Days` 天數。例如做四休二 = 「WORK 4 → OFF 2」 |
 | `Holiday` → `holidays` | 國定假日 | `HolidayDate`、`Name`。那天上不上班看班別的 `WorksOnHolidays` |
@@ -860,20 +860,23 @@
 | `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`、`StartTime/EndTime`（都空 = 整個班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
 | `TaskAssignee` → `task_assignees` | 工作指派給誰，一個工作可以多人 | `TaskId`、`EmpNo` |
 | `DailyNote` → `daily_notes` | 每日備註 | `WorkDate`、`Content` |
+| `DailyBreak` → `daily_breaks` | 每日休息：某人某天的一段休息時間（同一人不可重疊、最長 4 小時、結束早於開始 = 跨夜；刪出勤會被擋） | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime` |
+| `AuditLog` → `audit_logs` | 修改歷史：誰在何時對哪筆資料做了什麼 | `Id`、`At`、`Username`（沒有登入者記 system）、`TableName`、`RecordKey`、`Action`（C 新增、U 修改、D 刪除）、`Display` 一句話、`Before`、`After`（jsonb） |
+| `IAudited`（標記介面） | 實作它的實體才會被記進修改歷史（白名單）：`Attendance`、`Overtime`、`Leave`、`WorkTask`、`TaskAssignee`、`DailyNote`、`DailyBreak` | 沒有欄位 |
 
 <a id="m-masters"></a>
 #### [Data/Entities/Masters.cs](../src/Schedule.Web/Data/Entities/Masters.cs)：基本資料
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`IsSuperAdmin` 是否超級管理者（第一組管理員是）、`IsActive` |
-| `AttendanceType` → `attendance_types` | 出勤狀態（上班、輪休、國定假日、休息日加班、請假，可再新增） | `Code`、`Name`、`IsWorking` 算不算上班、`Color` 月班表底色 |
-| `LeaveType` → `leave_types` | 假別（特休、事假、病假、公假、其他假，可在「設定 → 假別」維護） | `Code`、`Name`、`ShortName` 整天請假時格子顯示的字、`Color`、`IsActive` |
-| `TaskCategory` → `task_categories` | 工作類別（教育訓練、清機、保養、支援） | `Code`、`Name`、`Color`、`Items` |
-| `TaskItem` → `task_items` | 工作項目（隸屬某個工作類別） | `Code`、`CategoryCode`、`Name`、`EquipTypes`（可在哪些機台類型做；沒有 = 通用） |
+| `User` → `users` | 管理員帳號 | `Username`、`PasswordHash` 密碼雜湊、`DisplayName`、`LastLoginAt`、`Role` 帳號等級（`Roles.Super` 1 超級管理者、`Admin` 2 管理者、`Editor` 3 編輯者；第一組管理員是 Super，新增帳號先一律給 Admin）、`IsActive` |
+| `AttendanceType` → `attendance_types` | 出勤狀態（上班、輪休、國定假日、休息日加班、請假，可再新增） | `Code`、`Name`、`NameEn` 英文名稱（可空）、`IsWorking` 算不算上班、`Color` 月班表底色 |
+| `LeaveType` → `leave_types` | 假別（特休、事假、病假、公假、其他假，可在「設定 → 假別」維護） | `Code`、`Name`、`NameEn` 英文名稱（可空）、`ShortName` 整天請假時格子顯示的字、`Color`、`IsActive` |
+| `TaskCategory` → `task_categories` | 工作類別（教育訓練、清機、保養、支援） | `Code`、`Name`、`NameEn` 英文名稱（可空）、`Color`、`Items` |
+| `TaskItem` → `task_items` | 工作項目（隸屬某個工作類別） | `Code`、`CategoryCode`、`Name`、`NameEn` 英文名稱（可空）、`EquipTypes`（可在哪些機台類型做；沒有 = 通用） |
 | `TaskItemEquipType` → `task_item_equip_types` | 工作項目 ↔ 機台類型（多對多） | `ItemCode`、`EquipType`（文字，例如洗車機） |
-| `Line` → `lines` | 產線 | `Code`、`Name`、`Area`、`Equipments` |
-| `Equipment` → `equipments` | 機台，隸屬一條產線 | `Code`、`Name`、`LineCode`、`EquipType` 機台類型 |
+| `Line` → `lines` | 產線 | `Code`、`Name`、`NameEn` 英文名稱（可空）、`Area`、`Equipments` |
+| `Equipment` → `equipments` | 機台，隸屬一條產線 | `Code`、`Name`、`NameEn` 英文名稱（可空）、`LineCode`、`EquipType` 機台類型 |
 
 <a id="m-codes"></a>
 #### [Data/Entities/Codes.cs](../src/Schedule.Web/Data/Entities/Codes.cs)
@@ -932,8 +935,9 @@ EF Core 和資料庫之間的橋樑。
 | `*_ShiftDailyHourCap.cs` | `shift_types` 加 `daily_hour_cap`（每日工時上限，預設 12） |
 | `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `*_HolidayByShift.cs` | `shift_types` 加 `works_on_holidays`；拿掉 `crews.follows_holidays`、`holidays.kind`（補班刪掉）。原本用在跟國定假日班組的班別自動設成國定假日放假 |
-| `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者 |
+| `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者（已被 `Wave0Schema` 換成 `role`） |
 | `*_OvertimeBreak.cs` | `overtimes` 加 `break_minutes`（預設 0、不能是負的） |
+| `*_Wave0Schema.cs` | 第 0 波：`users.is_super_admin` 換成 `role`（手寫 SQL 保留原本的超級管理者）；新增 `audit_logs`、`daily_breaks`；七張主檔加 `name_en`；`overtimes`、`leaves`、`daily_breaks` 加「同一人時段不可重疊」的 EXCLUDE 條件（用到 btree_gist，InitialCreate 已啟用） |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。

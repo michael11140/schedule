@@ -5,6 +5,7 @@ public class ShiftType
 {
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? NameEn { get; set; }
     /// <summary>月班表格子顯示的字（1～2 字，例如 日、夜）；空白時用名稱第一個字。</summary>
     public string? ShortName { get; set; }
     public TimeOnly AttendStart { get; set; }

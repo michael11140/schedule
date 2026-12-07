@@ -33,7 +33,7 @@ public class UsersController(AppDbContext db) : Controller
 {
     // 每次從資料庫查，不靠登入 Cookie 裡的資料（權限改了馬上生效）
     private Task<bool> IsSuperAsync() =>
-        db.Users.AnyAsync(u => u.Username == User.Identity!.Name && u.IsActive && u.IsSuperAdmin);
+        db.Users.AnyAsync(u => u.Username == User.Identity!.Name && u.IsActive && u.Role == Roles.Super);
 
     public async Task<IActionResult> Index() => View(await BuildPage(new NewUserInput()));
 
@@ -49,7 +49,7 @@ public class UsersController(AppDbContext db) : Controller
         var user = new User
         {
             Username = input.Username, DisplayName = input.DisplayName.Trim(),
-            IsSuperAdmin = false, CreatedAt = DateTime.UtcNow
+            Role = Roles.Admin, CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = AccountController.Hasher.HashPassword(user, input.Password);
         db.Users.Add(user);
@@ -65,7 +65,7 @@ public class UsersController(AppDbContext db) : Controller
         if (!await IsSuperAsync()) return Forbid();
         var user = await db.Users.FindAsync(id);
         if (user is null) return NotFound();
-        string? error = user.IsSuperAdmin ? "不能重設超級管理者的密碼；自己的密碼請到「改密碼」"
+        string? error = user.Role == Roles.Super ? "不能重設超級管理者的密碼；自己的密碼請到「改密碼」"
             : string.IsNullOrEmpty(newPassword) || newPassword.Length < 8 ? "新密碼至少 8 個字"
             : null;
         if (error is not null)
@@ -84,7 +84,7 @@ public class UsersController(AppDbContext db) : Controller
     {
         var isSuper = await IsSuperAsync();
         var users = isSuper
-            ? await db.Users.OrderByDescending(u => u.IsSuperAdmin).ThenBy(u => u.CreatedAt).ToListAsync()
+            ? await db.Users.OrderBy(u => u.Role).ThenBy(u => u.CreatedAt).ToListAsync()
             : [];
         return new UsersPageModel(isSuper, users, input);
     }

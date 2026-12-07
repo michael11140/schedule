@@ -1,7 +1,7 @@
 namespace Schedule.Web.Data.Entities;
 
 /// <summary>個人出勤：每人每天一筆。</summary>
-public class Attendance
+public class Attendance : IAudited
 {
     public string EmpNo { get; set; } = "";
     public DateOnly WorkDate { get; set; }
@@ -21,10 +21,11 @@ public class Attendance
     public AttendanceType? Type { get; set; }
     public List<Overtime> Overtimes { get; set; } = [];
     public List<Leave> Leaves { get; set; } = [];
+    public List<DailyBreak> Breaks { get; set; } = [];
 }
 
 /// <summary>加班紀錄：一天可以有多段；結束早於開始代表跨夜。</summary>
-public class Overtime
+public class Overtime : IAudited
 {
     public int Id { get; set; }
     public string EmpNo { get; set; } = "";
@@ -40,7 +41,7 @@ public class Overtime
     public Attendance? Attendance { get; set; }
 }
 
-public class Leave
+public class Leave : IAudited
 {
     public int Id { get; set; }
     public string EmpNo { get; set; } = "";
@@ -57,7 +58,7 @@ public class Leave
 }
 
 /// <summary>工作安排（資料表 tasks；類別名避開 System.Threading.Tasks.Task）。</summary>
-public class WorkTask
+public class WorkTask : IAudited
 {
     public int Id { get; set; }
     public DateOnly WorkDate { get; set; }
@@ -78,7 +79,7 @@ public class WorkTask
     public List<TaskAssignee> Assignees { get; set; } = [];
 }
 
-public class TaskAssignee
+public class TaskAssignee : IAudited
 {
     public int TaskId { get; set; }
     public string EmpNo { get; set; } = "";
@@ -87,9 +88,48 @@ public class TaskAssignee
     public Employee? Employee { get; set; }
 }
 
-public class DailyNote
+public class DailyNote : IAudited
 {
     public DateOnly WorkDate { get; set; }
     public string Content { get; set; } = "";
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// 標記介面：實作它的實體，新增、修改、刪除都會寫進修改歷史（audit_logs）。
+/// 只認這個介面（白名單），沒標記的資料表不記。
+/// </summary>
+public interface IAudited;
+
+/// <summary>每日休息：某人某天的一段休息時間（結束早於開始代表跨夜）。</summary>
+public class DailyBreak : IAudited
+{
+    public int Id { get; set; }
+    public string EmpNo { get; set; } = "";
+    public DateOnly WorkDate { get; set; }
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public Attendance? Attendance { get; set; }
+}
+
+/// <summary>修改歷史：誰在什麼時候對哪一筆資料做了什麼。</summary>
+public class AuditLog
+{
+    public long Id { get; set; }
+    public DateTime At { get; set; }
+    /// <summary>操作者帳號；沒有登入者（背景作業、系統自動）記 system。</summary>
+    public string Username { get; set; } = "";
+    public string TableName { get; set; } = "";
+    public string RecordKey { get; set; } = "";
+    /// <summary>C 新增、U 修改、D 刪除。</summary>
+    public string Action { get; set; } = "";
+    /// <summary>給人看的一句話，例如「小明 2026-12-07 加班 18:00–20:00」。</summary>
+    public string Display { get; set; } = "";
+    /// <summary>修改前內容（JSON）；新增時為 null。</summary>
+    public string? Before { get; set; }
+    /// <summary>修改後內容（JSON）；刪除時為 null。</summary>
+    public string? After { get; set; }
 }
