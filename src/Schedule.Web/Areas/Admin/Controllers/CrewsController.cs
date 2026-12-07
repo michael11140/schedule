@@ -46,7 +46,7 @@ public static class SettingsRules
 }
 
 /// <summary>設定 › 班組與輪班。</summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

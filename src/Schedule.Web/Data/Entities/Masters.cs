@@ -6,6 +6,34 @@ public static class Roles
     public const short Super = 1;
     public const short Admin = 2;
     public const short Editor = 3;
+
+    /// <summary>授權政策名稱（<c>[Authorize(Policy = ...)]</c>）。</summary>
+    public const string SuperPolicy = "Super";
+    public const string AdminPolicy = "Admin";
+    public const string EditorPolicy = "Editor";
+
+    public static readonly string[] Policies = [SuperPolicy, AdminPolicy, EditorPolicy];
+
+    /// <summary>
+    /// 授權的唯一判斷：數字越小權限越大。Super 只有 1；Admin 是 1～2；Editor 是 1～3。
+    /// 不認得的等級或政策一律不通過。
+    /// </summary>
+    public static bool Allows(short role, string policy) => policy switch
+    {
+        SuperPolicy => role == Super,
+        AdminPolicy => role is >= Super and <= Admin,
+        EditorPolicy => role is >= Super and <= Editor,
+        _ => false
+    };
+
+    /// <summary>等級的顯示名稱（中文原文，畫面用 L[] 翻譯）。</summary>
+    public static string Label(short role) => role switch
+    {
+        Super => "超級管理者",
+        Admin => "管理者",
+        Editor => "編輯者",
+        _ => "未知"
+    };
 }
 
 public class User

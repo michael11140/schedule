@@ -47,7 +47,7 @@ public class OvertimePageModel
 }
 
 /// <summary>登記加班：選日期、人員、時間。結束早於開始代表跨夜。</summary>
-[Authorize]
+[Authorize(Policy = Roles.EditorPolicy)]
 public class OvertimeController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

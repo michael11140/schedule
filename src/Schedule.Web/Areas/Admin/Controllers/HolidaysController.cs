@@ -24,7 +24,7 @@ public record HolidayPageModel(int Year, List<Holiday> Holidays, HolidayInput In
 /// 設定 › 國定假日：一年一張清單，新增、刪除。
 /// 國定假日是絕對的：那天上不上班由班別的「國定假日要出勤」決定；新增、刪除後那天已產生的班表馬上重算（今天以前也算，手動改過的不動）。
 /// </summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class HolidaysController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

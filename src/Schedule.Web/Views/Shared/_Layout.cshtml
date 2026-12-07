@@ -27,12 +27,12 @@
                 </button>
                 <div class="collapse navbar-collapse" id="nav">
                     <ul class="navbar-nav me-auto main-nav">
-                        @foreach (var s in NavMenu.Sections)
+                        @foreach (var s in NavMenu.Sections.Where(x => NavMenu.VisibleItems(x, User).Length > 0))
                         {
                             var on = s == curSection;
                             <li class="nav-item">
                                 <a class="nav-link @(on ? "active" : "")" aria-current="@(on ? "page" : null)"
-                                   asp-area="@s.Default.Area" asp-controller="@s.Default.Controller" asp-action="@s.Default.Action"
+                                   asp-area="@NavMenu.VisibleItems(s, User)[0].Area" asp-controller="@NavMenu.VisibleItems(s, User)[0].Controller" asp-action="@NavMenu.VisibleItems(s, User)[0].Action"
                                    title="@(s.NeedsLogin && !loggedIn ? "需要管理登入" : null)">@s.Title@if (s.NeedsLogin && !loggedIn) {<span class="lock" aria-label="需要登入">🔒</span>}</a>
                             </li>
                         }
@@ -66,11 +66,11 @@
                 </div>
             </div>
         </nav>
-        @if (curSection is { Items.Length: > 1 })
+        @if (curSection is not null && NavMenu.VisibleItems(curSection, User) is { Length: > 1 } subItems)
         {
             <nav class="sub-nav" aria-label="@curSection.Title">
                 <div class="container-fluid px-4">
-                    @foreach (var i in curSection.Items)
+                    @foreach (var i in subItems)
                     {
                         var on = i == curItem;
                         <a class="@(on ? "active" : "")" aria-current="@(on ? "page" : null)"

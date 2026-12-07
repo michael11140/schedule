@@ -48,7 +48,7 @@ public class EquipmentInput
 }
 
 /// <summary>設定 › 產線與機台：左邊產線、右邊該產線的機台。工作分配時先選產線、再選機台。</summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class LinesController(AppDbContext db) : Controller
 {
     public async Task<IActionResult> Index(string? line)

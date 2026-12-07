@@ -1,9 +1,11 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Schedule.Web;
 using Schedule.Web.Data;
+using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,10 +28,27 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(o =>
     {
         o.LoginPath = "/Account/Login";
-        o.AccessDeniedPath = "/Account/Login";
+        o.AccessDeniedPath = "/Account/Denied";
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        // 每個請求核對帳號：等級被改、停用、沒有等級的舊 Cookie 都會被拒絕並登出（查詢快取 30 秒）
+        o.Events.OnValidatePrincipal = async ctx =>
+        {
+            var validator = ctx.HttpContext.RequestServices.GetRequiredService<PrincipalValidator>();
+            if (ctx.Principal is null || !await validator.IsValidAsync(ctx.Principal))
+            {
+                ctx.RejectPrincipal();
+                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<PrincipalValidator>();
+builder.Services.AddAuthorization(o =>
+{
+    // 政策只有一個判斷來源：Roles.Allows
+    foreach (var policy in Roles.Policies)
+        o.AddPolicy(policy, p => p.RequireAuthenticatedUser().RequireAssertion(ctx => ctx.User.Allows(policy)));
+});
 builder.Services.AddLocalization(o => o.ResourcesPath = "Resources");
 builder.Services.AddControllersWithViews()
     .AddViewLocalization()

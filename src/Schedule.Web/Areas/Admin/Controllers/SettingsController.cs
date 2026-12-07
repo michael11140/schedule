@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
@@ -8,7 +9,7 @@ namespace Schedule.Web.Areas.Admin.Controllers;
 /// 人員 EmployeesController、班組 CrewsController、班別 ShiftsController、假別 LeaveTypesController、
 /// 國定假日 HolidaysController、工作項目 TaskItemsController、產線與機台 LinesController；改密碼在 AccountController、帳號管理在 UsersController。
 /// </summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class SettingsController : Controller
 {
     public IActionResult Index() => RedirectToAction("Index", "Employees");

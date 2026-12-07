@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Schedule.Web.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Schedule.Web.Data;
 using Schedule.Web.Services;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class GenerateController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index()

@@ -41,7 +41,7 @@ public class CrewChangeInput
     public string? Note { get; set; }
 }
 
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class EmployeesController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

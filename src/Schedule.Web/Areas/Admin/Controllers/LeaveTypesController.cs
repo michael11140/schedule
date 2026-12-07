@@ -29,7 +29,7 @@ public class LeaveTypeInput
 }
 
 /// <summary>設定 › 假別：名稱、格子顯示字、顏色。</summary>
-[Area("Admin"), Authorize]
+[Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
 public class LeaveTypesController(AppDbContext db) : Controller
 {
     public async Task<IActionResult> Index()
