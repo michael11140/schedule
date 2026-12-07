@@ -92,11 +92,11 @@ public class ScheduleGenerator(AppDbContext db, TimeProvider clock, IAuditScope 
 
         using var _ = audit.Suppress();   // 逐筆不記，改寫一筆摘要（同一次儲存）
         db.Attendances.AddRange(merge.Inserts);
+        // 刪出勤前先刪該天的休息（外鍵是 Restrict，要先刪子資料，EF 才不會判成切斷必要關聯）
+        db.DailyBreaks.RemoveRange(merge.Deletes.SelectMany(a => breaks[(a.EmpNo, a.WorkDate)]));
         db.Attendances.RemoveRange(merge.Deletes);
         if (merge.Inserts.Count + merge.Updates.Count + merge.Deletes.Count > 0)
             db.AuditLogs.Add(AuditDiff.GenerateSummary(audit.UserName, from, to, merge.Inserts.Count, merge.Updates.Count, merge.Deletes.Count));
-        // 刪出勤前先明確刪該天的休息（外鍵是 Restrict；包在上面的摘要裡，不逐筆記）
-        db.DailyBreaks.RemoveRange(merge.Deletes.SelectMany(a => breaks[(a.EmpNo, a.WorkDate)]));
 
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         await db.SaveChangesAsync();
