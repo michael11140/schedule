@@ -98,4 +98,5 @@
   <data name="刪除" xml:space="preserve"><value>Delete</value></data>
   <data name="確定刪除這段休息？" xml:space="preserve"><value>Delete this break?</value></data>
   <data name="開始和結束不能相同" xml:space="preserve"><value>Start and end cannot be the same</value></data>
+  <data name="複製" xml:space="preserve"><value>Copy</value></data>
 </root>

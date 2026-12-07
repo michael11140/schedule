@@ -22,6 +22,7 @@
     <div class="card-body">
         <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
             <div asp-validation-summary="All" class="text-danger small"></div>
+            <input type="hidden" asp-for="NameEn" />
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Code" class="form-label"></label>

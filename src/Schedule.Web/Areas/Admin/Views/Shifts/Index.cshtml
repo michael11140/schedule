@@ -37,7 +37,10 @@
                 <td>@s.DailyHourCap.ToString("0.#") h</td>
                 <td>@(s.WorksOnHolidays ? "出勤（算加班）" : "放假")</td>
                 <td>@(s.IsActive ? "使用中" : "停用")</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@s.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                <td class="text-end">
+                    <a asp-action="Edit" asp-route-id="@s.Code" class="btn btn-outline-secondary btn-sm">編輯</a>
+                    <a asp-action="Create" asp-route-copyFrom="@s.Code" class="btn btn-outline-secondary btn-sm">@L["複製"]</a>
+                </td>
             </tr>
         }
         </tbody>

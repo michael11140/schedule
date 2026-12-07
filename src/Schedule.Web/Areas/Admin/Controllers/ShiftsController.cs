@@ -19,6 +19,8 @@ public class ShiftInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
+    [StringLength(50)] public string? NameEn { get; set; }
+
     [StringLength(2, ErrorMessage = "格子顯示字最多 2 個字")] [Display(Name = "格子顯示字")]
     public string? ShortName { get; set; }
 
@@ -57,7 +59,12 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         => View(await db.ShiftTypes.OrderBy(s => s.AttendStart).ThenBy(s => s.Code).ToListAsync());
 
     [HttpGet]
-    public IActionResult Create() => View("Edit", new ShiftInput { IsNew = true });
+    public async Task<IActionResult> Create(string? copyFrom)
+    {
+        // 從既有班別複製：所有欄位帶入、代碼留空；找不到原班別就當一般新增
+        var src = string.IsNullOrWhiteSpace(copyFrom) ? null : await db.ShiftTypes.AsNoTracking().FirstOrDefaultAsync(s => s.Code == copyFrom);
+        return View("Edit", src is null ? new ShiftInput { IsNew = true } : ShiftCopy.FromShift(src));
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ShiftInput input)
@@ -82,14 +89,7 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
     {
         var s = await db.ShiftTypes.FindAsync(id);
         if (s is null) return NotFound();
-        return View(new ShiftInput
-        {
-            Code = s.Code, Name = s.Name, ShortName = s.ShortName,
-            AttendStart = s.AttendStart, AttendEnd = s.AttendEnd, RegularStart = s.RegularStart, RegularEnd = s.RegularEnd,
-            FixedOtStart = s.FixedOtStart, FixedOtEnd = s.FixedOtEnd,
-            Break1Start = s.Break1Start, Break1End = s.Break1End, Break2Start = s.Break2Start, Break2End = s.Break2End,
-            MonthlyOtCap = s.MonthlyOtCap, DailyHourCap = s.DailyHourCap, WorksOnHolidays = s.WorksOnHolidays, Color = s.Color, IsActive = s.IsActive
-        });
+        return View(ShiftCopy.ToInput(s));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -156,6 +156,7 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
     private static void Apply(ShiftType s, ShiftInput i)
     {
         s.Name = i.Name.Trim();
+        s.NameEn = string.IsNullOrWhiteSpace(i.NameEn) ? null : i.NameEn.Trim();
         s.ShortName = string.IsNullOrWhiteSpace(i.ShortName) ? null : i.ShortName.Trim();
         s.AttendStart = i.AttendStart!.Value;
         s.AttendEnd = i.AttendEnd!.Value;
