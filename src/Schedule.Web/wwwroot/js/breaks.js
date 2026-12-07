@@ -38,10 +38,17 @@ window.breakMath = (() => {
     const resizeBottom = (a, b, m, start, total, step = STEP, max = MAX) =>
         ({ a, b: Math.min(start + total, a + max, Math.max(m, a + step)) });
     // 新增休息時預設的時間：從能上班的那一段（segStart～segEnd）開始 4 小時後休 len 分鐘；放不下就放在這一段中間
-    const suggest = (segStart, segEnd, len = 30, step = STEP) => {
+    // taken：這個人當天已有的休息 [[a, b], ...]（同一條時間軸的分鐘）。預設那段若撞到，就從預設位置往後一格一格（step 分鐘）找第一個不撞、
+    // 又放得進這一段的位置；往後都放不下就維持原本的預設（不另外往前找）。
+    const suggest = (segStart, segEnd, len = 30, step = STEP, taken = []) => {
         let a = snap(segStart + MAX, step);
         if (a + len > segEnd) a = snap(segStart + (segEnd - segStart - len) / 2, step);
         a = Math.max(segStart, Math.min(a, segEnd - len));
+        const hit = c => taken.some(([ta, tb]) => c < tb && c + len > ta);
+        if (hit(a)) {
+            for (let c = a + step; c + len <= segEnd; c += step)
+                if (!hit(c)) return { a: c, b: c + len };
+        }
         return { a, b: a + len };
     };
     return { STEP, MAX, snap, clock, parseClock, pct, minuteAt, move, resizeTop, resizeBottom, suggest };
@@ -279,7 +286,10 @@ window.breakMath = (() => {
         const guess = emp => {
             const col = cols.find(c => c.col.dataset.emp === emp)?.col;
             const seg = (col?.dataset.allowed || '').split(',').filter(Boolean).map(s => s.split('-').map(Number)).sort((x, y) => x[0] - y[0])[0];
-            return seg ? bm.suggest(seg[0], seg[1]) : { a: 720, b: 750 };
+            // 這個人當天已有的休息要避開
+            const taken = cols.filter(c => c.col.dataset.emp === emp)
+                .flatMap(c => [...c.col.querySelectorAll('.tv-break[data-break-id]')].map(b => [Number(b.dataset.a), Number(b.dataset.b)]));
+            return seg ? bm.suggest(seg[0], seg[1], 30, bm.STEP, taken) : { a: 720, b: 750 };
         };
         const first = guess(pick[0].emp);
         const tv = cols[0].tv;

@@ -99,4 +99,19 @@
   <data name="確定刪除這段休息？" xml:space="preserve"><value>Delete this break?</value></data>
   <data name="開始和結束不能相同" xml:space="preserve"><value>Start and end cannot be the same</value></data>
   <data name="複製" xml:space="preserve"><value>Copy</value></data>
+  <data name="編號" xml:space="preserve"><value>No.</value></data>
+  <data name="工號" xml:space="preserve"><value>Employee no.</value></data>
+  <data name="日期" xml:space="preserve"><value>Date</value></data>
+  <data name="休息分鐘" xml:space="preserve"><value>Break minutes</value></data>
+  <data name="備註" xml:space="preserve"><value>Note</value></data>
+  <data name="假別" xml:space="preserve"><value>Leave type</value></data>
+  <data name="工作項目" xml:space="preserve"><value>Task item</value></data>
+  <data name="產線" xml:space="preserve"><value>Line</value></data>
+  <data name="機台" xml:space="preserve"><value>Equipment</value></data>
+  <data name="說明" xml:space="preserve"><value>Description</value></data>
+  <data name="工作編號" xml:space="preserve"><value>Task no.</value></data>
+  <data name="班組" xml:space="preserve"><value>Crew</value></data>
+  <data name="班別時段" xml:space="preserve"><value>Shift</value></data>
+  <data name="出勤類別" xml:space="preserve"><value>Attendance type</value></data>
+  <data name="手動調整" xml:space="preserve"><value>Manually adjusted</value></data>
 </root>

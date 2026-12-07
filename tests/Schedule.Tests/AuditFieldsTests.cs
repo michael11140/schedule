@@ -1,0 +1,28 @@
+using Schedule.Web.Services;
+
+namespace Schedule.Tests;
+
+public class AuditFieldsTests
+{
+    [Theory]
+    [InlineData("note", "備註")]
+    [InlineData("emp_no", "工號")]
+    [InlineData("start_time", "開始")]
+    [InlineData("end_time", "結束")]
+    [InlineData("break_minutes", "休息分鐘")]
+    [InlineData("work_date", "日期")]
+    public void 欄名對照成中文(string column, string label) => Assert.Equal(label, AuditFields.Label(column));
+
+    [Fact]
+    public void 對照不到的欄名回_null_畫面照原樣顯示() => Assert.Null(AuditFields.Label("some_unknown_column"));
+
+    [Fact]
+    public void 所有稽核欄位都有中文名()
+    {
+        // 稽核的實體（標了 IAudited）的標量欄位，除了不記的時間戳記，都要有對照
+        foreach (var col in new[] { "id", "emp_no", "work_date", "start_time", "end_time", "break_minutes", "note", "leave_code",
+                     "item_code", "line_code", "equipment_code", "description", "task_id", "content", "crew_code", "shift_code",
+                     "attendance_code", "is_manual" })
+            Assert.False(string.IsNullOrEmpty(AuditFields.Label(col)), col);
+    }
+}

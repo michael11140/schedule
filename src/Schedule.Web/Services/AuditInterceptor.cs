@@ -165,6 +165,15 @@ public class AuditInterceptor(IAuditScope scope) : SaveChangesInterceptor
         var names = new Dictionary<string, string?>();
         var user = scope.UserName;
 
+        // 主檔的名稱（找不到就用代碼）；表名、欄名是程式裡的常數
+        async Task<string?> NameOf(string table, string keyColumn, string? code)
+        {
+            if (string.IsNullOrEmpty(code)) return null;
+            await using var q = new NpgsqlCommand($"SELECT name FROM {table} WHERE {keyColumn} = @c", conn, tx);
+            q.Parameters.AddWithValue("c", code);
+            return await q.ExecuteScalarAsync(ct) as string ?? code;
+        }
+
         foreach (var it in st.Items)
         {
             var key = it.Key;
@@ -191,6 +200,13 @@ public class AuditInterceptor(IAuditScope scope) : SaveChangesInterceptor
                 }
             }
 
+            string? taskLabel = null;
+            if (it.Table == "tasks")
+                taskLabel = AuditDiff.JoinNames(
+                    await NameOf("lines", "code", full.GetValueOrDefault("line_code") as string),
+                    await NameOf("equipments", "code", full.GetValueOrDefault("equipment_code") as string),
+                    await NameOf("task_items", "code", full.GetValueOrDefault("item_code") as string));
+
             await using var cmd = new NpgsqlCommand(
                 "INSERT INTO audit_logs (\"at\", username, table_name, record_key, action, display, \"before\", \"after\") " +
                 "VALUES (clock_timestamp(), @u, @t, @k, @a, @d, @b, @af)", conn, tx);
@@ -198,7 +214,7 @@ public class AuditInterceptor(IAuditScope scope) : SaveChangesInterceptor
             cmd.Parameters.AddWithValue("t", it.Table);
             cmd.Parameters.AddWithValue("k", key!);
             cmd.Parameters.AddWithValue("a", it.Action);
-            cmd.Parameters.AddWithValue("d", AuditDiff.Display(it.Table, full, empName));
+            cmd.Parameters.AddWithValue("d", AuditDiff.Display(it.Table, full, empName, taskLabel));
             cmd.Parameters.Add(new NpgsqlParameter("b", NpgsqlDbType.Jsonb) { Value = (object?)(before is null ? null : AuditDiff.ToJson(before)) ?? DBNull.Value });
             cmd.Parameters.Add(new NpgsqlParameter("af", NpgsqlDbType.Jsonb) { Value = (object?)(after is null ? null : AuditDiff.ToJson(after)) ?? DBNull.Value });
             await cmd.ExecuteNonQueryAsync(ct);

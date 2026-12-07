@@ -1,3 +1,4 @@
+@using Schedule.Web.Services
 @using Schedule.Web.Areas.Admin.Controllers
 @model AuditPageModel
 @{
@@ -64,7 +65,7 @@
                     @foreach (var c in r.Changes)
                     {
                         <div>
-                            <span class="text-muted">@c.Field</span>:
+                            <span class="text-muted">@(AuditFields.Label(c.Field) is { } lbl ? L[lbl].Value : c.Field)</span>:
                             @if (r.Log.Action == "U") { <span>@(c.Before ?? "∅") → @(c.After ?? "∅")</span> }
                             else if (r.Log.Action == "D") { <span>@(c.Before ?? "∅")</span> }
                             else { <span>@(c.After ?? "∅")</span> }

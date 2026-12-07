@@ -73,7 +73,7 @@ public static class AuditDiff
     /// 寫入當下的可讀文字（員工改名、資料刪掉以後還看得懂）。
     /// <paramref name="values"/> 是整筆內容（欄位名＝資料庫欄位，值已 <see cref="Normalize"/>）；<paramref name="empName"/> 是員工姓名（沒有就用工號）。
     /// </summary>
-    public static string Display(string table, IReadOnlyDictionary<string, object?> values, string? empName)
+    public static string Display(string table, IReadOnlyDictionary<string, object?> values, string? empName, string? taskLabel = null)
     {
         string S(string col) => Convert.ToString(values.GetValueOrDefault(col), CultureInfo.InvariantCulture) ?? "";
         string Date() => S("work_date").Replace('-', '/');
@@ -83,8 +83,8 @@ public static class AuditDiff
         {
             "overtimes" => $"加班 {who} {Date()} {Span()}",
             "leaves" => $"請假 {who} {Date()} {S("leave_code")} {Span()}",
-            "tasks" => $"工作 {Date()} {S("item_code")}" + (S("start_time") == "" ? "（整個班）" : " " + Span())
-                       + (S("line_code") == "" ? "" : " " + S("line_code")),
+            "tasks" => $"工作 {Date()} " + (S("start_time") == "" ? "（整個班）" : Span())
+                       + (TaskLabel(taskLabel, values) is { Length: > 0 } label ? " " + label : ""),
             "task_assignees" => $"工作 #{S("task_id")} 人員 {who}",
             "daily_notes" => $"每日備註 {Date()}",
             "attendances" => $"出勤 {who} {Date()} {S("attendance_code")}",
@@ -93,4 +93,20 @@ public static class AuditDiff
         };
         return text.Length <= 200 ? text : text[..200];
     }
+
+    /// <summary>
+    /// 工作的名稱文字：產線・機台・工作項目（和分配表色塊同寫法，沒有的略過）。
+    /// 每一個名稱沒查到就退回代碼；<paramref name="label"/> 有給就直接用。
+    /// </summary>
+    public static string TaskLabel(string? label, IReadOnlyDictionary<string, object?> values)
+    {
+        if (label is not null) return label;
+        string[] parts = ["line_code", "equipment_code", "item_code"];
+        return string.Join("・", parts
+            .Select(c => Convert.ToString(values.GetValueOrDefault(c), CultureInfo.InvariantCulture))
+            .Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
+
+    /// <summary>名稱組成「產線・機台・工作項目」，空白的略過。</summary>
+    public static string JoinNames(params string?[] names) => string.Join("・", names.Where(n => !string.IsNullOrWhiteSpace(n)));
 }

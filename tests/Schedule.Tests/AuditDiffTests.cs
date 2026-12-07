@@ -109,6 +109,24 @@ public class AuditDiffTests
     }
 
     [Fact]
+    public void 可讀文字_工作顯示名稱_沒有名稱的略過()
+    {
+        var task = new Dictionary<string, object?>
+        {
+            ["work_date"] = "2026-12-07", ["start_time"] = "17:35", ["end_time"] = "21:55",
+            ["line_code"] = "L1", ["equipment_code"] = "M1", ["item_code"] = "CLEAN"
+        };
+        Assert.Equal("工作 2026/12/07 17:35–21:55 一線・一號機・清潔",
+            AuditDiff.Display("tasks", task, null, AuditDiff.JoinNames("一線", "一號機", "清潔")));
+        Assert.Equal("工作 2026/12/07 17:35–21:55 一線・清潔",
+            AuditDiff.Display("tasks", task, null, AuditDiff.JoinNames("一線", null, "清潔")));
+        // 沒給名稱時退回代碼（舊程式路徑）
+        Assert.Equal("工作 2026/12/07 17:35–21:55 L1・M1・CLEAN", AuditDiff.Display("tasks", task, null));
+        var whole = new Dictionary<string, object?> { ["work_date"] = "2026-12-07", ["item_code"] = "CLEAN" };
+        Assert.Equal("工作 2026/12/07 （整個班） 清潔", AuditDiff.Display("tasks", whole, null, "清潔"));
+    }
+
+    [Fact]
     public void 產生班表摘要_格式()
     {
         var log = AuditDiff.GenerateSummary("小華", new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 31), 10, 2, 1);

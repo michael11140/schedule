@@ -12,6 +12,8 @@
         var rv = ViewContext.RouteData.Values;
         var (curSection, curItem) = NavMenu.Find(rv["area"]?.ToString(), rv["controller"]?.ToString(), rv["action"]?.ToString());
         var loggedIn = User.Identity?.IsAuthenticated == true;
+        // 未登入時（例如登入頁）不屬於「全部都要登入」的主功能（設定）：不亮起、不顯示子選單
+        if (!loggedIn && curSection is { NeedsLogin: true }) (curSection, curItem) = (null, null);
         var langSwitch = Context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Features:LanguageSwitch");
         var curLang = System.Globalization.CultureInfo.CurrentUICulture.Name == "en" ? "en" : "zh-TW";
         // site.js 的 t(key) 用到的字串（中文原文當 key）。新增 JS 文字時在這裡加 key，並在 SharedResource.en.resx 補英文。
