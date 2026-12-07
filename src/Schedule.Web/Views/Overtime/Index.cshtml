@@ -36,12 +36,12 @@
         <div class="card table-responsive">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
-                    <tr><th>日期</th><th>人員</th><th>當天</th><th>時間</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
+                    <tr><th>日期</th><th>人員</th><th>當天</th><th>時間</th><th class="text-end">@L["休息"]</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
                 </thead>
                 <tbody>
                 @if (Model.Rows.Count == 0)
                 {
-                    <tr><td colspan="7" class="text-center text-muted py-4">這個月還沒有登記加班。</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">這個月還沒有登記加班。</td></tr>
                 }
                 @foreach (var r in Model.Rows)
                 {
@@ -50,6 +50,7 @@
                         <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Ot.EmpNo</span></td>
                         <td><span class="day-pill" style="background:@r.Day.Color">@r.Day.Name</span></td>
                         <td class="text-nowrap">@r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm")</td>
+                        <td class="text-end text-muted">@(r.Ot.BreakMinutes > 0 ? r.Ot.BreakMinutes.ToString() : "—")</td>
                         <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
                         <td class="small">@r.Ot.Note</td>
                         <td class="text-end text-nowrap">

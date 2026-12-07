@@ -11,6 +11,15 @@
   <data name="確認" xml:space="preserve"><value>Confirm</value></data>
   <data name="取消" xml:space="preserve"><value>Cancel</value></data>
   <data name="儲存失敗" xml:space="preserve"><value>Save failed</value></data>
+  <data name="休息" xml:space="preserve"><value>Break</value></data>
+  <data name="休息（分鐘）" xml:space="preserve"><value>Break (min)</value></data>
+  <data name="時數" xml:space="preserve"><value>Hours</value></data>
+  <data name="小時" xml:space="preserve"><value>h</value></data>
+  <data name="開始和結束相同" xml:space="preserve"><value>Start and end are the same</value></data>
+  <data name="（區間 {0} － 休息 {1}）" xml:space="preserve"><value>(span {0} − break {1})</value></data>
+  <data name="休息預設是加班時間和他當天班別休息時段重疊的部分，改過就不會再自動帶入；時數＝區間－休息。" xml:space="preserve"><value>The break defaults to the part of the overtime that overlaps the shift's break times; once you edit it, it is no longer filled in automatically. Hours = span − break.</value></data>
+  <data name="休息分鐘要是 15 的倍數" xml:space="preserve"><value>Break minutes must be a multiple of 15</value></data>
+  <data name="休息要比加班時間短" xml:space="preserve"><value>The break must be shorter than the overtime</value></data>
   <data name="加班" xml:space="preserve"><value>overtime</value></data>
   <data name="請假" xml:space="preserve"><value>leave</value></data>
   <data name="跟{0}已登記的{1} {2} 重疊" xml:space="preserve"><value>Overlaps {0}'s existing {1} {2}</value></data>

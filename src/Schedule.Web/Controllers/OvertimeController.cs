@@ -23,6 +23,10 @@ public class OvertimeInput
     [Display(Name = "結束"), Required(ErrorMessage = "請填結束時間")]
     public TimeOnly? End { get; set; }
 
+    /// <summary>區間裡的休息分鐘（15 的倍數）；時數＝區間－休息。空白視為 0。</summary>
+    [Display(Name = "休息分鐘")]
+    public int? BreakMinutes { get; set; }
+
     [Display(Name = "備註"), StringLength(200)]
     public string? Note { get; set; }
 }
@@ -84,6 +88,14 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             .Include(a => a.Overtimes).Include(a => a.Leaves)
             .ToDictionaryAsync(a => a.EmpNo);
         var totals = await MonthTotals(first, shifts);
+        // 休息日沒有班別：預設休息用他前後最近的班別（和新增頁預填一致）
+        var near = (await db.Attendances
+                .Where(a => a.ShiftCode != null && a.WorkDate >= day.AddDays(-60) && a.WorkDate <= day.AddDays(60))
+                .Select(a => new { a.EmpNo, a.WorkDate, a.ShiftCode }).ToListAsync())
+            .ToLookup(a => a.EmpNo, a => (a.WorkDate, a.ShiftCode));
+        string[][] BreaksOf(string empNo) =>
+            ShiftGuess.Nearest(near[empNo], day) is { } code && shifts.TryGetValue(code, out var sh)
+                ? ShiftBreaks(sh) : [];
 
         var people = employees.Select(e =>
         {
@@ -95,7 +107,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 {
                     empNo = e.EmpNo, name = e.Name, hasSchedule = false,
                     label = "這天沒有班表", color = "", working = false,
-                    total, cap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, end = (string?)null
+                    total, cap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, end = (string?)null,
+                    breaks = BreaksOf(e.EmpNo)
                 };
 
             var look = DayLook.Of(a, shifts, types);
@@ -109,7 +122,8 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 total, cap, dayHours, dayCap,
                 // 當天班別的離班時間，表單用來帶入加班開始時間
                 end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
-                    ? st.AttendEnd.ToString("HH:mm") : null
+                    ? st.AttendEnd.ToString("HH:mm") : null,
+                breaks = BreaksOf(e.EmpNo)
             };
         }).ToList();
         return Json(people);
@@ -121,6 +135,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         CheckQuarter(input, "Input.");
         if (input.Start is { } s0 && input.End is { } e0 && s0 == e0)
             ModelState.AddModelError("Input.End", "開始和結束不能相同");
+        CheckBreak(input, "Input.");
 
         var date = input.Date ?? Today;
         var first = new DateOnly(date.Year, date.Month, 1);
@@ -151,7 +166,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         {
             db.Overtimes.Add(new Overtime
             {
-                EmpNo = a.EmpNo, WorkDate = date, StartTime = start, EndTime = end,
+                EmpNo = a.EmpNo, WorkDate = date, StartTime = start, EndTime = end, BreakMinutes = input.BreakMinutes ?? 0,
                 Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
                 CreatedAt = now, UpdatedAt = now
             });
@@ -183,7 +198,11 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             .FirstOrDefaultAsync(o => o.Id == id);
         if (ot is null) return NotFound();
         ViewBag.Ot = ot;
-        return View(new OvertimeInput { Date = ot.WorkDate, EmpNos = [ot.EmpNo], Start = ot.StartTime, End = ot.EndTime, Note = ot.Note });
+        return View(new OvertimeInput
+        {
+            Date = ot.WorkDate, EmpNos = [ot.EmpNo], Start = ot.StartTime, End = ot.EndTime,
+            BreakMinutes = ot.BreakMinutes, Note = ot.Note
+        });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -195,6 +214,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         ModelState.Remove(nameof(OvertimeInput.Date));
         CheckQuarter(input, "");
+        CheckBreak(input, "");
         if (input.Start is { } s0 && input.End is { } e0)
         {
             if (s0 == e0) ModelState.AddModelError(nameof(input.End), "開始和結束不能相同");
@@ -212,6 +232,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         ot.StartTime = input.Start!.Value;
         ot.EndTime = input.End!.Value;
+        ot.BreakMinutes = input.BreakMinutes ?? 0;
         ot.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
         ot.UpdatedAt = DateTime.UtcNow;
         try { await db.SaveChangesAsync(); }
@@ -252,6 +273,32 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
 
         TempData["Message"] = $"已刪除 {a.Employee!.Name} {ot.WorkDate:M/d} {ot.StartTime:HH\\:mm}–{ot.EndTime:HH\\:mm} 的加班。";
         return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
+    }
+
+    /// <summary>班別的休息時段（HH:mm 字串，給表單 JS 算預設休息）。</summary>
+    private static string[][] ShiftBreaks(ShiftType s)
+    {
+        var list = new List<string[]>();
+        if (s.Break1Start is { } a && s.Break1End is { } b) list.Add([a.ToString("HH:mm"), b.ToString("HH:mm")]);
+        if (s.Break2Start is { } c && s.Break2End is { } d) list.Add([c.ToString("HH:mm"), d.ToString("HH:mm")]);
+        return list.ToArray();
+    }
+
+    /// <summary>休息分鐘：15 的倍數，0 ≤ 休息 &lt; 加班區間長度。</summary>
+    private void CheckBreak(OvertimeInput input, string prefix)
+    {
+        var minutes = input.BreakMinutes ?? 0;
+        var key = prefix + nameof(input.BreakMinutes);
+        if (input.Start is not { } s || input.End is not { } e || s == e)
+        {
+            if (minutes < 0 || minutes % 15 != 0) ModelState.AddModelError(key, L["休息分鐘要是 15 的倍數"].Value);
+            return;
+        }
+        switch (OvertimeCalculator.CheckBreak(s, e, minutes))
+        {
+            case OvertimeCalculator.BreakCheck.NotQuarter: ModelState.AddModelError(key, L["休息分鐘要是 15 的倍數"].Value); break;
+            case OvertimeCalculator.BreakCheck.TooLong: ModelState.AddModelError(key, L["休息要比加班時間短"].Value); break;
+        }
     }
 
     private IStringLocalizer<SharedResource> L => HttpContext.RequestServices.GetRequiredService<IStringLocalizer<SharedResource>>();
