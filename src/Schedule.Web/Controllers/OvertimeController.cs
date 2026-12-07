@@ -67,10 +67,28 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
     }
 
     /// <summary>新增加班的表單頁；date 是預設日期（從列表頁帶過來）。</summary>
-    public async Task<IActionResult> Create(DateOnly? date)
+    public async Task<IActionResult> Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end,
+        [FromQuery(Name = "break")] int? breakMinutes)
     {
         var d = date ?? Today;
-        return View(await BuildPage(new DateOnly(d.Year, d.Month, 1), null, new OvertimeInput { Date = d }));
+        var input = new OvertimeInput { Date = d };
+        // 月班表休假格點兩下帶來的預填：人、日期、正常班時段、休息
+        if (!string.IsNullOrEmpty(emp) && await db.Employees.AnyAsync(e => e.EmpNo == emp))
+            input.EmpNos = [emp];
+        if (start is { } s && end is { } e && s != e)
+        {
+            input.Start = s;
+            input.End = e;
+            input.BreakMinutes = breakMinutes ?? 0;
+            // 預填的時段和他已登記的加班重疊：直接顯示友善訊息
+            if (input.EmpNos.Count == 1
+                && await OverlapChecker.FindOvertime(db, emp!, d, s, e) is { } hit)
+            {
+                var name = await db.Employees.Where(x => x.EmpNo == emp).Select(x => x.Name).FirstAsync();
+                ModelState.AddModelError("Input.Start", OverlapChecker.Message(L, name, d, hit));
+            }
+        }
+        return View(await BuildPage(new DateOnly(d.Year, d.Month, 1), null, input));
     }
 
     /// <summary>

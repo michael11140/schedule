@@ -28,6 +28,8 @@ public class MonthViewModel
     public Dictionary<DateOnly, string> Holidays { get; init; } = [];
     /// <summary>每人每天分配到的工作（依開始時間排好），一筆一行「時間 工作項目・機台（說明）」，滑鼠移到格子上時顯示。</summary>
     public Dictionary<(string EmpNo, DateOnly Date), List<string>> Tasks { get; init; } = [];
+    /// <summary>每個格子點兩下的目標網址（後端依 CellTarget 算好，JS 只負責跳過去）。</summary>
+    public Dictionary<(string EmpNo, DateOnly Date), string> CellUrls { get; init; } = [];
     public SetupStatus Setup { get; init; } = new(true, true, true, 0, false);
     public IEnumerable<DateOnly> Dates
     {
@@ -102,8 +104,33 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
                 .Select(c => c.Code));
         }
 
+        // 點兩下的目標：休假的格子，登入後去新增加班（預填他的正常班時段和休息），其他去每日安排
+        var loggedIn = User.Identity?.IsAuthenticated == true;
+        var cellUrls = new Dictionary<(string, DateOnly), string>();
+        foreach (var g in attendances.GroupBy(a => a.EmpNo))
+        {
+            var shiftDays = g.Select(a => (a.WorkDate, a.ShiftCode)).ToList();
+            foreach (var a in g)
+            {
+                var tasksUrl = Url.Action("Index", "Today", new { date = a.WorkDate.ToString("yyyy-MM-dd") })!;
+                var url = tasksUrl;
+                if (CellTarget.For(a.AttendanceCode, loggedIn) == CellTargetKind.NewOvertime
+                    && ShiftGuess.Nearest(shiftDays, a.WorkDate) is { } code && shifts.TryGetValue(code, out var shift))
+                {
+                    url = Url.Action("Create", "Overtime", new
+                    {
+                        emp = a.EmpNo, date = a.WorkDate.ToString("yyyy-MM-dd"),
+                        start = shift.RegularStart.ToString("HH:mm"), end = shift.RegularEnd.ToString("HH:mm"),
+                        @break = OvertimeCalculator.DefaultBreak(shift, shift.RegularStart, shift.RegularEnd)
+                    })!;
+                }
+                cellUrls[(a.EmpNo, a.WorkDate)] = url;
+            }
+        }
+
         return View(new MonthViewModel
         {
+            CellUrls = cellUrls,
             First = first, Last = last, Today = today, Groups = groups,
             Types = await db.AttendanceTypes.ToDictionaryAsync(t => t.Code),
             Shifts = shifts, RestingCrews = resting, OtHours = otHours, Leaves = leaves,
