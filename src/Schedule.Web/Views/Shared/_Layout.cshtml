@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="@(System.Globalization.CultureInfo.CurrentUICulture.Name == "en" ? "en" : "zh-Hant")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,6 +12,10 @@
         var rv = ViewContext.RouteData.Values;
         var (curSection, curItem) = NavMenu.Find(rv["area"]?.ToString(), rv["controller"]?.ToString(), rv["action"]?.ToString());
         var loggedIn = User.Identity?.IsAuthenticated == true;
+        var langSwitch = Context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Features:LanguageSwitch");
+        var curLang = System.Globalization.CultureInfo.CurrentUICulture.Name == "en" ? "en" : "zh-TW";
+        // site.js 的 t(key) 用到的字串（中文原文當 key）。新增 JS 文字時在這裡加 key，並在 SharedResource.en.resx 補英文。
+        string[] jsKeys = ["確認刪除", "確定刪除", "確認", "取消", "儲存失敗"];
     }
     <header class="app-header">
         <nav class="navbar navbar-expand-md navbar-dark bg-primary py-1">
@@ -34,6 +38,18 @@
                         }
                     </ul>
                     <ul class="navbar-nav">
+                        @if (langSwitch)
+                        {
+                            <li class="nav-item">
+                                <form asp-area="" asp-controller="Home" asp-action="SetLanguage" method="post" class="d-inline">
+                                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                                    <select name="culture" class="form-select form-select-sm d-inline-block w-auto my-1" aria-label="LANGUAGE" onchange="this.form.submit()">
+                                        <option value="zh-TW" selected="@(curLang == "zh-TW")">中文</option>
+                                        <option value="en" selected="@(curLang == "en")">English</option>
+                                    </select>
+                                </form>
+                            </li>
+                        }
                         @if (loggedIn)
                         {
                             <li class="nav-item">
@@ -92,6 +108,7 @@
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>window.i18n = @Json.Serialize(jsKeys.ToDictionary(k => k, k => L[k].Value));</script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

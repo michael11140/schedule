@@ -156,7 +156,7 @@
    - `TimeProvider.System`：取得「今天」的來源。測試時可以換成固定日期。
    - `ScheduleGenerator`：產生班表的服務。
 3. **登入機制**：Cookie 登入。沒登入就去需要登入的頁面時，自動導到 `/Account/Login`；登入有效 8 小時。
-4. **語系**：固定 zh-TW（日期、數字格式）。
+4. **語系**：預設 zh-TW，另支援 en；只看 cookie `.AspNetCore.Culture`（不看瀏覽器語言，沒設定一律中文）。多語言做法見下方「多語言」。
 5. **錯誤處理**：正式環境發生錯誤時顯示 `/Home/Error`，開發環境則顯示詳細錯誤。
 6. **網址規則**：
    - `{area}/{controller}/{action}/{id}`：Admin 區
@@ -168,6 +168,16 @@
 - `ConnectionStrings:Default`：`Host=localhost;Port=5432;Database=schedule;Username=schedule_app`，不含密碼。
 - `Database:Password`：留空，實際值放在 User Secrets 或環境變數。
 - `Logging`：記錄等級。開發環境會顯示每一句 SQL。
+- `Features:LanguageSwitch`：`false` 時右上角不顯示 LANGUAGE 下拉（T6 完成翻譯後改 `true`）。
+
+<a id="i18n"></a>
+### 多語言
+
+- **`L` 選 `IStringLocalizer<SharedResource>`，不用 `IViewLocalizer`**。理由：我們用中文原文當 key、全站共用一份 `Resources/SharedResource.en.resx`；`IViewLocalizer` 要每個 View 各一份 resx，同一句話（如「儲存」）會在多處重複翻譯，Controller／DataAnnotations／JS 也用不到它。`IStringLocalizer<SharedResource>` 則 View、Controller、驗證訊息都能用同一份。`_ViewImports`（`Views` 與 `Areas/Admin/Views` 各一份）注入為 `L`。
+- **新增畫面文字**：View 寫 `@L["中文原文"]`；有參數寫 `L["{0} 在 {1} 還沒有班表", a, b]`（不用 `$"..."` 當 key）。在 `SharedResource.en.resx` 補一筆 `<data name="中文原文"><value>English</value></data>`。沒補的會直接顯示中文。
+- **JS 文字**：`site.js` 用 `t('中文原文', 參數…)`（`{0}` 代入參數，找不到回傳原文）。要用的 key 先登記在 `_Layout` 的 `jsKeys`，由 `window.i18n` 輸出。
+- **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。只認 cookie，不看 `Accept-Language`。
+- **驗證**：開發環境開 `/Home/I18nCheck`，cookie 為 en 顯示 `Language test`，zh-TW 顯示 `多語言測試`。
 
 <a id="launchsettings"></a>
 ### [Properties/launchSettings.json](../src/Schedule.Web/Properties/launchSettings.json)
