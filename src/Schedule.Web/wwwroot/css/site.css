@@ -113,8 +113,6 @@ a.tv-slot:hover { background: rgba(13, 110, 253, .08); }
 .tv-bmenu { position: absolute; top: 0; right: 2px; padding: 0 .3rem; line-height: 1.1; font-size: .85rem; font-weight: 700; border-radius: .25rem; cursor: pointer; opacity: 0; background: rgba(255, 255, 255, .85); }
 .tv-break:hover .tv-bmenu, .tv-bmenu:focus { opacity: 1; }
 .tv-break.moving, .tv-break.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(13, 110, 253, .7); }
-.tv-adj { font-size: .65rem; font-weight: 600; vertical-align: middle; cursor: default; }
-button.tv-adj { cursor: pointer; }
 .tv-warn { color: #e0a800; font-weight: 700; cursor: help; }
 .tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
 /* 加班延長出來的時段：不在班內灰底；加班的人自己那段是半透明綠色斜紋、蓋在工作色塊上面（z-index 2，滑鼠穿透），一眼看出哪段工作是加班 */
