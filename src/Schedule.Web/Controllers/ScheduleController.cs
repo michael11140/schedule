@@ -104,7 +104,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
                 .Select(c => c.Code));
         }
 
-        // 點兩下的目標：休假的格子，登入後去新增加班（預填他的正常班時段和休息），其他去每日安排
+        // 點兩下的目標：休假的格子，登入後去新增加班（預填他整個班的到班～離班時間和休息，例如 07:30–19:30），其他去每日安排
         var loggedIn = User.Identity?.IsAuthenticated == true;
         var cellUrls = new Dictionary<(string, DateOnly), string>();
         foreach (var g in attendances.GroupBy(a => a.EmpNo))
@@ -120,8 +120,8 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
                     url = Url.Action("Create", "Overtime", new
                     {
                         emp = a.EmpNo, date = a.WorkDate.ToString("yyyy-MM-dd"),
-                        start = shift.RegularStart.ToString("HH:mm"), end = shift.RegularEnd.ToString("HH:mm"),
-                        @break = OvertimeCalculator.DefaultBreak(shift, shift.RegularStart, shift.RegularEnd)
+                        start = shift.AttendStart.ToString("HH:mm"), end = shift.AttendEnd.ToString("HH:mm"),
+                        @break = OvertimeCalculator.DefaultBreak(shift, shift.AttendStart, shift.AttendEnd)
                     })!;
                 }
                 cellUrls[(a.EmpNo, a.WorkDate)] = url;
