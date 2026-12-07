@@ -18,7 +18,7 @@
 <div class="card mb-4" style="max-width: 980px">
     <div class="card-body">
         <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
 
             <h3 class="ot-step">1. 哪一天、什麼時候</h3>
             <div class="row g-3 align-items-end">
@@ -32,7 +32,7 @@
                     {
                         <input type="date" id="Input_Date" value="@d" class="form-control" disabled />
                     }
-                    <div class="form-text">@(isNew ? "換日期會重新列出那天上班的人" : "日期不能改；要換天請刪掉重排")（@week[(int)date.DayOfWeek]）</div>
+                    <span asp-validation-for="Input.Date" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-2">
                     <div class="form-check mb-2">
@@ -44,17 +44,18 @@
                 <div class="col-sm-3 tk-time">
                     <label class="form-label">開始時間</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start, 5)' />
+                    <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3 tk-time">
                     <label class="form-label">結束時間</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End, 5)' />
+                    <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-12 tk-time">
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="Input_Overtime" name="Input.Overtime" value="true" checked="@Model.Input.Overtime" />
                         <label class="form-check-label" for="Input_Overtime">超出班的部分幫他報加班</label>
                         <input type="hidden" name="Input.Overtime" value="false" />
-                        <span class="form-text ms-1">（15 分鐘為單位；超過每日工時上限或每月加班上限就不能存）</span>
                     </div>
                 </div>
             </div>
@@ -70,12 +71,14 @@
                             <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@l.Name@(l.IsActive ? "" : "（停用）")</option>
                         }
                     </select>
+                    <span asp-validation-for="Input.LineCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label" for="Input_EquipmentCode">機台</label>
                     <select id="Input_EquipmentCode" name="Input.EquipmentCode" class="form-select"
                             data-value="@Model.Input.EquipmentCode"
                             data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Equipments, json)"></select>
+                    <span asp-validation-for="Input.EquipmentCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label" for="Input_ItemCode">工作項目</label>
@@ -83,6 +86,7 @@
                             data-value="@Model.Input.ItemCode"
                             data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Items, json)"></select>
                     <div class="form-text" id="tk-item-hint"></div>
+                    <span asp-validation-for="Input.ItemCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="Input_Description">說明（選填）</label>
@@ -92,9 +96,10 @@
 
             <h3 class="ot-step mt-4">3. 派給誰</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="small text-muted" id="tk-count">可複選；只列出這天上班的人</span>
+                <span class="small text-muted" id="tk-count"></span>
                 <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px" placeholder="搜尋姓名或工號" id="tk-search" />
             </div>
+            <span asp-validation-for="Input.EmpNos" class="text-danger small d-block mb-1"></span>
             <div class="tk-people">
                 @if (Model.People.Count == 0)
                 {
@@ -181,7 +186,7 @@
             groups.get(i.cat).append(opt(i.code, i.name));
         }
         item.value = [...item.options].some(o => o.value === want) ? want : '';
-        hint.textContent = type ? `只列出能用在「${e.type}」的項目（${ok.length} 個）` : (items.length ? '' : '還沒有工作項目，請到「設定 → 工作項目」新增。');
+        hint.textContent = items.length ? '' : '還沒有工作項目，請到「設定 → 工作項目」新增。';
     }
 
     function filterPeople() {
@@ -193,7 +198,7 @@
     }
     function countPeople() {
         const n = document.querySelectorAll('.tk-people input:checked').length;
-        count.textContent = n ? `已選 ${n} 人` : '可複選；只列出這天上班的人';
+        count.textContent = n ? `已選 ${n} 人` : '';
     }
 
     whole.addEventListener('change', syncTimes);

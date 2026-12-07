@@ -27,7 +27,7 @@
             }
         </p>
         <form asp-action="Edit" asp-route-id="@leave.Id" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <label class="form-label">假別</label>
             <div class="lv-types mb-3">
                 @foreach (var t in types)
@@ -38,14 +38,17 @@
                     </label>
                 }
             </div>
+            <span asp-validation-for="LeaveCode" class="text-danger small d-block mb-2"></span>
             <div class="row g-3">
                 <div class="col-sm-4">
                     <label class="form-label">開始</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Start", "Start", Model.Start)' />
+                    <span asp-validation-for="Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label">結束</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
+                    <span asp-validation-for="End" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label">時數</label>
@@ -56,9 +59,9 @@
                 <div class="col-12">
                     <label asp-for="Note" class="form-label"></label>
                     <input asp-for="Note" class="form-control" />
+                    <span asp-validation-for="Note" class="text-danger small"></span>
                 </div>
             </div>
-            <div class="form-text">以 15 分鐘為單位，要在班別的到班～離班之內。要改日期或人員，請刪掉這筆後重新登記。</div>
             <button type="submit" class="btn btn-primary mt-4">儲存</button>
         </form>
 

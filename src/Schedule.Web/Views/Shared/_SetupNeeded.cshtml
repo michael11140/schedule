@@ -1,0 +1,19 @@
+@model Schedule.Web.Services.SetupStatus
+@using Schedule.Web.Services
+@using Schedule.Web.Data.Entities
+@{
+    var loggedIn = User.Identity?.IsAuthenticated == true;
+    var next = Model.NextTarget;
+}
+<div class="alert alert-info d-flex align-items-center gap-3">
+    <span>@L["還沒有班表"]</span>
+    @if (!loggedIn)
+    {
+        <a class="btn btn-primary btn-sm" asp-area="" asp-controller="Account" asp-action="Login"
+           asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">@L["管理登入"]</a>
+    }
+    else if (User.Allows(Roles.AdminPolicy))
+    {
+        <a class="btn btn-primary btn-sm" asp-area="@next.Area" asp-controller="@next.Controller" asp-action="@next.Action">@L["前往設定"]</a>
+    }
+</div>

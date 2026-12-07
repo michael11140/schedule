@@ -13,14 +13,14 @@
 <div class="card" style="max-width: 560px">
     <div class="card-body">
         <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-4">
                     <label asp-for="Code" class="form-label"></label>
                     @if (Model.IsNew)
                     {
                         <input asp-for="Code" class="form-control" placeholder="L1" />
-                        <div class="form-text">建立後不能改</div>
+                        <span asp-validation-for="Code" class="text-danger small"></span>
                     }
                     else
                     {
@@ -30,10 +30,12 @@
                 <div class="col-sm-5">
                     <label asp-for="Name" class="form-label"></label>
                     <input asp-for="Name" class="form-control" placeholder="第一產線" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-3">
                     <label asp-for="Area" class="form-label"></label>
                     <input asp-for="Area" class="form-control" placeholder="選填" />
+                    <span asp-validation-for="Area" class="text-danger small"></span>
                 </div>
             </div>
             <div class="form-check mt-3">
@@ -48,7 +50,6 @@
             <form asp-action="DeleteLine" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
                   data-confirm="確定刪除產線 @Model.Name？">
                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除產線</button>
-                <span class="small text-muted ms-2">底下沒有機台、也沒排過工作才能刪除。</span>
             </form>
         }
     </div>

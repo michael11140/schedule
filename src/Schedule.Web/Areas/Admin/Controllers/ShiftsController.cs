@@ -132,25 +132,29 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>選填的時段要「開始、結束」都填或都不填；開始不能等於結束（跨午夜可以，例如 20:00–08:00）。</summary>
+    /// <summary>選填的時段要「開始、結束」都填或都不填；開始不能等於結束（跨午夜可以，例如 20:00–08:00）。錯誤顯示在那一列的欄位下面。</summary>
     private void Validate(ShiftInput i)
     {
-        Pair(i.AttendStart, i.AttendEnd, "到班～離班", required: true);
-        Pair(i.RegularStart, i.RegularEnd, "正常工時", required: true);
-        Pair(i.FixedOtStart, i.FixedOtEnd, "固定加班");
-        Pair(i.Break1Start, i.Break1End, "休息 1");
-        Pair(i.Break2Start, i.Break2End, "休息 2");
-        if (i.Break2Start is not null && i.Break1Start is null)
-            ModelState.AddModelError("", "請先填休息 1，再填休息 2");
+        Pair(i.AttendStart, i.AttendEnd, nameof(ShiftInput.AttendStart), nameof(ShiftInput.AttendEnd), "到班～離班", required: true);
+        Pair(i.RegularStart, i.RegularEnd, nameof(ShiftInput.RegularStart), nameof(ShiftInput.RegularEnd), "正常工時", required: true);
+        Pair(i.FixedOtStart, i.FixedOtEnd, nameof(ShiftInput.FixedOtStart), nameof(ShiftInput.FixedOtEnd), "固定加班");
+        Pair(i.Break1Start, i.Break1End, nameof(ShiftInput.Break1Start), nameof(ShiftInput.Break1End), "休息 1");
+        Pair(i.Break2Start, i.Break2End, nameof(ShiftInput.Break2Start), nameof(ShiftInput.Break2End), "休息 2");
+        if (ShiftRules.Break2NeedsBreak1(i.Break1Start, i.Break2Start))
+            ModelState.AddModelError(nameof(ShiftInput.Break1Start), "請先填休息 1，再填休息 2");
     }
 
-    private void Pair(TimeOnly? start, TimeOnly? end, string label, bool required = false)
+    private void Pair(TimeOnly? start, TimeOnly? end, string startKey, string endKey, string label, bool required = false)
     {
-        if (start is null && end is null) return;
-        if (start is null || end is null)
-            ModelState.AddModelError("", $"{label}：開始和結束要一起填" + (required ? "" : "，或兩個都留空"));
-        else if (start == end)
-            ModelState.AddModelError("", $"{label}：開始和結束不能一樣");
+        switch (ShiftRules.CheckPair(start, end))
+        {
+            case ShiftRules.PairCheck.Incomplete:
+                ModelState.AddModelError(start is null ? startKey : endKey, $"{label}：開始和結束要一起填" + (required ? "" : "，或兩個都留空"));
+                break;
+            case ShiftRules.PairCheck.Same:
+                ModelState.AddModelError(endKey, $"{label}：開始和結束不能一樣");
+                break;
+        }
     }
 
     private static void Apply(ShiftType s, ShiftInput i)

@@ -8,6 +8,14 @@ public record SetupStatus(bool HasAdmin, bool HasShifts, bool HasCrews, int Empl
 {
     public bool IsComplete => HasAdmin && HasShifts && HasCrews && Employees > 0 && HasSchedule;
 
+    /// <summary>還沒設定完時，下一個要去設定的畫面（Area, Controller, Action）。</summary>
+    public (string Area, string Controller, string Action) NextTarget =>
+        !HasAdmin ? ("", "Account", "Setup")
+        : !HasShifts ? ("Admin", "Shifts", "Index")
+        : !HasCrews ? ("Admin", "Crews", "Index")
+        : Employees == 0 ? ("Admin", "Employees", "Index")
+        : ("Admin", "Generate", "Index");
+
     public static async Task<SetupStatus> LoadAsync(AppDbContext db) => new(
         await db.Users.AnyAsync(),
         await db.ShiftTypes.AnyAsync(s => s.IsActive),

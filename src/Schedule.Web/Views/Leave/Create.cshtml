@@ -13,17 +13,17 @@
 <div class="card mb-4" style="max-width: 980px">
     <div class="card-body">
         <form asp-action="Create" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <h3 class="ot-step">1. 誰要請假</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="small text-muted" id="lv-count">可複選</span>
+                <span class="small text-muted" id="lv-count"></span>
                 <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
                        placeholder="搜尋姓名或工號" id="lv-search" />
             </div>
             <div id="lv-people" class="ot-people"
                  data-url="@Url.Action("DayInfo")"
                  data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
-            <div class="form-text">右邊色塊是這個人在下面所選（第一天）日期的班別。</div>
+            <span asp-validation-for="Input.EmpNos" class="text-danger small d-block"></span>
 
             <h3 class="ot-step mt-4">2. 假別</h3>
             <div class="lv-types">
@@ -40,36 +40,38 @@
                 }
             </div>
 
+            <span asp-validation-for="Input.LeaveCode" class="text-danger small d-block"></span>
             <h3 class="ot-step mt-4">3. 什麼時候</h3>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Input.From" class="form-label"></label>
                     <input asp-for="Input.From" type="date" class="form-control" />
+                    <span asp-validation-for="Input.From" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label class="form-label">開始時間</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
+                    <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label asp-for="Input.To" class="form-label"></label>
                     <input asp-for="Input.To" type="date" class="form-control" />
+                    <span asp-validation-for="Input.To" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label class="form-label">結束時間</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
+                    <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
             </div>
             <div class="mt-2 small">
                 <span id="lv-quick"></span>
                 <span class="ms-2 fw-semibold" id="lv-hours"></span>
             </div>
-            <div class="form-text">
-                例如 12/5 13:00 ～ 12/7 12:00，會依每天的班切成 12/5 下午、12/6 整天、12/7 上午三筆；
-                休息日、休息時間、班以外的時間不算。時間以 15 分鐘為單位。
-            </div>
 
             <h3 class="ot-step mt-4">4. 備註（選填）</h3>
             <input asp-for="Input.Note" class="form-control" placeholder="家裡有事" aria-label="備註" />
+            <span asp-validation-for="Input.Note" class="text-danger small"></span>
             <div id="lv-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
             <button type="submit" class="btn btn-primary mt-3">登記</button>
         </form>
@@ -145,7 +147,7 @@
 
     function update() {
         const checked = checkedPeople();
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
         const msgs = [];
         const single = dayDiff() === 0;
         const none = checked.filter(p => !p.hasSchedule);

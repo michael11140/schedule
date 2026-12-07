@@ -13,14 +13,14 @@
 <div class="card" style="max-width: 560px">
     <div class="card-body">
         <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-4">
                     <label asp-for="Code" class="form-label"></label>
                     @if (Model.IsNew)
                     {
                         <input asp-for="Code" class="form-control" placeholder="PM" />
-                        <div class="form-text">建立後不能改</div>
+                        <span asp-validation-for="Code" class="text-danger small"></span>
                     }
                     else
                     {
@@ -30,10 +30,12 @@
                 <div class="col-sm-5">
                     <label asp-for="Name" class="form-label"></label>
                     <input asp-for="Name" class="form-control" placeholder="保養" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-3">
                     <label asp-for="Color" class="form-label"></label>
                     <input asp-for="Color" type="color" class="form-control form-control-color" />
+                    <span asp-validation-for="Color" class="text-danger small"></span>
                 </div>
             </div>
             <div class="form-check mt-3">
@@ -48,7 +50,6 @@
             <form asp-action="DeleteCategory" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
                   data-confirm="確定刪除這個類別？">
                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除類別</button>
-                <span class="small text-muted ms-2">類別底下沒有項目才能刪除。</span>
             </form>
         }
     </div>

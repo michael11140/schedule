@@ -611,11 +611,13 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         {
             if (input.Start is null) ModelState.AddModelError("Input.Start", "請填開始時間，或勾「整個班」");
             if (input.End is null) ModelState.AddModelError("Input.End", "請填結束時間，或勾「整個班」");
-            if (input.Start is { } s && input.End is { } e)
-            {
-                if (s == e) ModelState.AddModelError("Input.End", "開始和結束不能相同");
-                if (s.Minute % 5 != 0 || e.Minute % 5 != 0) ModelState.AddModelError("Input.Start", "時間以 5 分鐘為單位");
-            }
+            foreach (var p in TimeInputRules.Check(input.Start, input.End, 5))
+                switch (p)
+                {
+                    case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError("Input.Start", "時間以 5 分鐘為單位"); break;
+                    case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError("Input.End", "時間以 5 分鐘為單位"); break;
+                    case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError("Input.End", "開始和結束不能相同"); break;
+                }
         }
 
         var item = input.ItemCode is { } ic ? await db.TaskItems.Include(i => i.EquipTypes).FirstOrDefaultAsync(i => i.Code == ic) : null;

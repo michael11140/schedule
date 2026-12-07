@@ -18,27 +18,30 @@
             　@ot.WorkDate.ToString("yyyy'/'MM'/'dd")
         </p>
         <form asp-action="Edit" asp-route-id="@ot.Id" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-4">
                     <label class="form-label">開始</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Start", "Start", Model.Start)' />
+                    <span asp-validation-for="Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label class="form-label">結束</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
+                    <span asp-validation-for="End" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
                     <label asp-for="BreakMinutes" class="form-label">@L["休息（分鐘）"]</label>
                     <input asp-for="BreakMinutes" type="number" min="0" step="15" class="form-control" />
+                    <span asp-validation-for="BreakMinutes" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-12">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
                 <div class="col-12">
                     <label asp-for="Note" class="form-label"></label>
                     <input asp-for="Note" class="form-control" />
+                    <span asp-validation-for="Note" class="text-danger small"></span>
                 </div>
             </div>
-            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜。要改日期或人員，請刪掉這筆後重新登記。</div>
             <button type="submit" class="btn btn-primary mt-4">儲存</button>
         </form>
 

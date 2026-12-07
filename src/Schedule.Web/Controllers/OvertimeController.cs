@@ -151,8 +151,6 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
     {
         if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
         CheckQuarter(input, "Input.");
-        if (input.Start is { } s0 && input.End is { } e0 && s0 == e0)
-            ModelState.AddModelError("Input.End", "開始和結束不能相同");
         CheckBreak(input, "Input.");
 
         var date = input.Date ?? Today;
@@ -235,8 +233,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         CheckBreak(input, "");
         if (input.Start is { } s0 && input.End is { } e0)
         {
-            if (s0 == e0) ModelState.AddModelError(nameof(input.End), "開始和結束不能相同");
-            else
+            if (s0 != e0)
             {
                 if (await OverlapChecker.FindOvertime(db, ot.EmpNo, ot.WorkDate, s0, e0, id) is { } hit)
                     ModelState.AddModelError(nameof(input.Start), OverlapChecker.Message(L, ot.Attendance!.Employee!.Name, ot.WorkDate, hit));
@@ -333,13 +330,16 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         return L["時段和已登記的加班重疊，請重新整理後再試"].Value;
     }
 
-    /// <summary>加班以 15 分鐘為單位：分鐘只能是 00、15、30、45。</summary>
+    /// <summary>加班以 15 分鐘為單位（分鐘只能是 00、15、30、45）；開始不能等於結束。錯誤顯示在時間欄位下面。</summary>
     private void CheckQuarter(OvertimeInput input, string prefix)
     {
-        if (input.Start is { } s && (s.Minute % 15 != 0 || s.Second != 0))
-            ModelState.AddModelError(prefix + nameof(input.Start), "開始時間的分鐘只能選 00、15、30、45");
-        if (input.End is { } e && (e.Minute % 15 != 0 || e.Second != 0))
-            ModelState.AddModelError(prefix + nameof(input.End), "結束時間的分鐘只能選 00、15、30、45");
+        foreach (var p in TimeInputRules.Check(input.Start, input.End, 15))
+            switch (p)
+            {
+                case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError(prefix + nameof(input.Start), "開始時間的分鐘只能選 00、15、30、45"); break;
+                case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError(prefix + nameof(input.End), "結束時間的分鐘只能選 00、15、30、45"); break;
+                case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError(prefix + nameof(input.End), "開始和結束不能相同"); break;
+            }
     }
 
     /// <summary>存檔後檢查：當天工時超過每日上限、當月加班超過每月上限，都只提醒不擋。</summary>

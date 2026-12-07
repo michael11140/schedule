@@ -76,7 +76,7 @@
 
 @if (!Model.Setup.IsComplete)
 {
-    <partial name="_GettingStarted" model="Model.Setup" />
+    <partial name="_SetupNeeded" model="Model.Setup" />
 }
 else if (Model.Groups.Count == 0)
 {

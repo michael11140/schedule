@@ -258,7 +258,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         {
             var (s, e) = (input.Start!.Value, input.End!.Value);
             if (!LeaveCalculator.Within(shift, s, e))
-                ModelState.AddModelError("", $"請假時間要在{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm} 之內。");
+                ModelState.AddModelError(nameof(input.Start), $"請假時間要在{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm} 之內。");
             else
             {
                 var hit = a.Leaves.FirstOrDefault(l => l.Id != id && Overlaps(shift, l.StartTime, l.EndTime, s, e))
@@ -349,12 +349,13 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
     /// <summary>以 15 分鐘為單位，開始不能等於結束。</summary>
     private void CheckTimes(TimeOnly? start, TimeOnly? end, string prefix, bool allowSame = false)
     {
-        if (start is { } s && (s.Minute % 15 != 0 || s.Second != 0))
-            ModelState.AddModelError(prefix + "Start", "開始時間的分鐘只能選 00、15、30、45");
-        if (end is { } e && (e.Minute % 15 != 0 || e.Second != 0))
-            ModelState.AddModelError(prefix + "End", "結束時間的分鐘只能選 00、15、30、45");
-        if (!allowSame && start is { } s0 && end is { } e0 && s0 == e0)
-            ModelState.AddModelError(prefix + "End", "開始和結束不能相同");
+        foreach (var p in TimeInputRules.Check(start, end, 15, allowSame))
+            switch (p)
+            {
+                case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError(prefix + "Start", "開始時間的分鐘只能選 00、15、30、45"); break;
+                case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError(prefix + "End", "結束時間的分鐘只能選 00、15、30、45"); break;
+                case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError(prefix + "End", "開始和結束不能相同"); break;
+            }
     }
 
     private Task<Leave?> Load(int id) => db.Leaves

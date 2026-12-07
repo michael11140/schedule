@@ -12,7 +12,7 @@
         <div class="card">
             <div class="card-body">
                 <form asp-action="Run" method="post">
-                    <label for="month" class="form-label">從哪個月開始（一次產生兩個月）</label>
+                    <label for="month" class="form-label">從哪個月開始</label>
                     <input type="month" id="month" name="month" class="form-control mb-3" value="@Model.ToString("yyyy-MM")" required />
                     <button type="submit" class="btn btn-primary">產生</button>
                 </form>
@@ -29,15 +29,6 @@
                 {
                     <li class="list-group-item text-danger">有 @noPeriod 位在職人員沒有班組期間，不會被排班。請到「人員」設定。</li>
                 }
-            </ul>
-        </div>
-        <div class="card mt-3">
-            <div class="card-header">重新產生時的規則</div>
-            <ul class="list-group list-group-flush small">
-                <li class="list-group-item">還沒有資料的日子：一律依規則補上。</li>
-                <li class="list-group-item">今天以前的日子：不改。</li>
-                <li class="list-group-item">手動改過的日子（加班、請假、改班別…）：不改。</li>
-                <li class="list-group-item">其餘今天以後的日子：依目前的班組期間、班組排法、國定假日重算。</li>
             </ul>
         </div>
     </div>

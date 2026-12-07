@@ -6,7 +6,6 @@
         <div class="card shadow-sm">
             <div class="card-body p-4">
                 <h1 class="h4 mb-2">建立第一組管理員</h1>
-                <p class="text-muted small mb-4">系統裡還沒有任何帳號。這個畫面只會在第一次使用時出現。</p>
                 <form asp-action="Setup" method="post">
                     @foreach (var f in new[] { "Username", "DisplayName", "Password", "ConfirmPassword" })
                     {

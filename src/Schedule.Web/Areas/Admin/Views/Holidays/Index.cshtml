@@ -14,14 +14,10 @@
     </div>
 </div>
 
-<p class="text-muted small mb-1">
-    國定假日是絕對的：新增、刪除後，那天已產生的班表馬上重算（今天以前也一樣；手動改過的日子不動，工作分配不動）。
-    那天上不上班看班別的「國定假日要出勤」：不出勤的班別改成國定假日；其他班別照常上班，整個班算加班。
-</p>
 <p class="small mb-3">
     @if (Model.OffShifts.Count == 0)
     {
-        <span class="text-danger">目前所有班別國定假日都照常上班（整班算加班）。要放假的班別請到「班別時段」取消勾選「國定假日要出勤」。</span>
+        <span class="text-danger">目前所有班別國定假日都照常上班（整班算加班）。</span>
     }
     else
     {
@@ -33,15 +29,17 @@
 <div class="card mb-3" style="max-width: 760px">
     <div class="card-body">
         <form asp-action="Create" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-2 align-items-end">
                 <div class="col-sm-4">
                     <label for="Date" class="form-label">日期</label>
                     <input type="date" id="Date" name="Date" class="form-control" value="@input.Date?.ToString("yyyy-MM-dd")" required />
+                    @Html.ValidationMessage("Date", null, new { @class = "text-danger small" })
                 </div>
                 <div class="col-sm-6">
                     <label for="Name" class="form-label">名稱</label>
                     <input id="Name" name="Name" class="form-control" value="@input.Name" maxlength="50" placeholder="元旦" required />
+                    @Html.ValidationMessage("Name", null, new { @class = "text-danger small" })
                 </div>
                 <div class="col-sm-2">
                     <button type="submit" class="btn btn-primary w-100">新增</button>
@@ -78,4 +76,3 @@
         </tbody>
     </table>
 </div>
-<p class="small text-muted mt-2">名稱打錯時，刪掉再新增一次。</p>

@@ -44,7 +44,6 @@
         <div class="card mb-4">
             <div class="card-header">調班組／換班別</div>
             <div class="card-body">
-                <p class="small text-muted">從生效日起套用新的班組和班別時段，舊期間自動結束在前一天。已產生的班表會從生效日起重算，手動改過的日子不動。</p>
                 <form asp-action="ChangeCrew" method="post" class="row g-2 align-items-end">
                     <input type="hidden" name="EmpNo" value="@change.EmpNo" />
                     <div class="col-sm-3">
@@ -70,10 +69,6 @@
 
         <div class="card">
             <div class="card-header">班組期間歷史</div>
-            <p class="small text-muted px-3 pt-2 mb-1">
-                改錯時按「修改」或「刪除」：改開始日時上一段的結束日會跟著移；刪除一段時上一段會延長補上（等於復原那次調班）。
-                改完會重算這個人已產生的班表，<b>今天以前的也會重算</b>，手動改過的日子不動。
-            </p>
             <table class="table table-sm mb-0 align-middle">
                 <thead class="table-light"><tr><th>開始日</th><th>結束日</th><th>班組</th><th>班別時段</th><th>備註</th><th></th></tr></thead>
                 <tbody>

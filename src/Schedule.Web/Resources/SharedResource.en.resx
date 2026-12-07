@@ -114,4 +114,7 @@
   <data name="班別時段" xml:space="preserve"><value>Shift</value></data>
   <data name="出勤類別" xml:space="preserve"><value>Attendance type</value></data>
   <data name="手動調整" xml:space="preserve"><value>Manually adjusted</value></data>
+  <data name="還沒有班表" xml:space="preserve"><value>No schedule yet</value></data>
+  <data name="管理登入" xml:space="preserve"><value>Admin login</value></data>
+  <data name="前往設定" xml:space="preserve"><value>Go to settings</value></data>
 </root>

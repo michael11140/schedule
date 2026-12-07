@@ -148,20 +148,8 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
 
     private void Validate(CrewInput input)
     {
-        if (input.RuleType != Codes.RuleType.Cycle && input.RuleType != Codes.RuleType.Weekly)
-            ModelState.AddModelError(nameof(input.RuleType), "請選規則");
-        if (input.Segments.Count == 0)
-            ModelState.AddModelError(nameof(input.Segments), "至少要有一段");
-        if (input.Segments.Any(s => s.Days is < 1 or > 60))
-            ModelState.AddModelError(nameof(input.Segments), "每段天數要在 1～60 天");
-        if (input.Segments.Any(s => s.Kind != Codes.SegmentKind.Work && s.Kind != Codes.SegmentKind.Off))
-            ModelState.AddModelError(nameof(input.Segments), "每段要選上班或休息");
-        if (!input.Segments.Any(s => s.Kind == Codes.SegmentKind.Work))
-            ModelState.AddModelError(nameof(input.Segments), "至少要有一段上班");
-        if (input.RuleType == Codes.RuleType.Weekly && input.Segments.Sum(s => s.Days) != 7)
-            ModelState.AddModelError(nameof(input.Segments), "照星期排：從星期一算起，各段天數加起來要剛好 7 天");
-        if (input.RuleType == Codes.RuleType.Cycle && input.AnchorDate is null)
-            ModelState.AddModelError(nameof(input.AnchorDate), "週期輪班要有起算日");
+        foreach (var p in CrewRules.Validate(input.RuleType, input.Segments.Select(s => (s.Kind, (int)s.Days)).ToList(), input.AnchorDate))
+            ModelState.AddModelError(p.Field, p.Message);
     }
 
     private static void Apply(Crew crew, CrewInput input)

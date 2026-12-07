@@ -14,14 +14,14 @@
 <div class="card" style="max-width: 760px">
     <div class="card-body">
         <form asp-action="@action" asp-route-id="@(Model.IsNew ? null : Model.Code)" method="post" id="crewForm">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Code" class="form-label"></label>
                     @if (Model.IsNew)
                     {
                         <input asp-for="Code" class="form-control" placeholder="A" />
-                        <div class="form-text">建立後不能改</div>
+                        <span asp-validation-for="Code" class="text-danger small"></span>
                     }
                     else
                     {
@@ -31,6 +31,7 @@
                 <div class="col-sm-5">
                     <label asp-for="Name" class="form-label"></label>
                     <input asp-for="Name" class="form-control" placeholder="A 班" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-4">
                     <label asp-for="RuleType" class="form-label"></label>
@@ -38,11 +39,11 @@
                         <option value="@Codes.RuleType.Cycle">週期輪班（上 N 天休 M 天）</option>
                         <option value="@Codes.RuleType.Weekly">照星期排（例如週休二日）</option>
                     </select>
+                    <span asp-validation-for="RuleType" class="text-danger small"></span>
                 </div>
             </div>
 
             <h2 class="h6 mt-4 mb-1">週期</h2>
-            <p class="small text-muted mb-2" id="segHelp"></p>
             <table class="table table-sm align-middle mb-2" style="max-width: 420px">
                 <thead><tr><th>段</th><th>上班／休息</th><th>天數</th><th></th></tr></thead>
                 <tbody id="segBody">
@@ -64,31 +65,26 @@
             </table>
             <button type="button" class="btn btn-outline-secondary btn-sm" id="segAdd">加一段</button>
             <span class="small text-muted ms-2" id="segSum"></span>
+            <span asp-validation-for="Segments" class="text-danger small d-block"></span>
 
             <div class="row g-3 mt-2">
                 <div class="col-sm-4" id="anchorBox">
                     <label asp-for="AnchorDate" class="form-label"></label>
                     <input asp-for="AnchorDate" type="date" class="form-control" id="anchor" />
-                    <div class="form-text">這天是週期的第 1 天（第 1 段的第 1 天）</div>
+                    <span asp-validation-for="AnchorDate" class="text-danger small"></span>
                 </div>
             </div>
 
             <h2 class="h6 mt-4 mb-1">預覽</h2>
-            <p class="small text-muted mb-2">從這週一起 4 週。改上面的設定，這裡會立刻跟著變（不含國定假日；國定假日上不上班由班別決定）。</p>
             <div id="preview" class="crew-preview"></div>
 
             <div class="form-check mt-4">
                 <input asp-for="IsActive" class="form-check-input" />
                 <label asp-for="IsActive" class="form-check-label"></label>
-                <div class="form-text">停用後不能再指定給人員，舊班表照樣顯示。</div>
             </div>
 
             <div class="mt-4 d-flex gap-2 align-items-center">
                 <button type="submit" class="btn btn-primary">儲存</button>
-                @if (!Model.IsNew)
-                {
-                    <span class="small text-muted">改了規則會自動從今天起重算班表，過去和手動改過的日子不動。</span>
-                }
             </div>
         </form>
 
@@ -97,7 +93,6 @@
             <form asp-action="Delete" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
                   data-confirm="確定刪除這個班組？">
                 <button type="submit" class="btn btn-outline-danger btn-sm">刪除班組</button>
-                <span class="small text-muted ms-2">只有沒人用過的班組能刪除。</span>
             </form>
         }
     </div>
@@ -129,12 +124,9 @@
     function draw() {
         const cycle = rule.value === CYCLE;
         document.getElementById('anchorBox').style.display = cycle ? '' : 'none';
-        document.getElementById('segHelp').textContent = cycle
-            ? '依序輪流，最後一段結束後回到第 1 段。例如：上班 4、休息 2。'
-            : '從星期一開始依序排，天數加起來要剛好 7。例如：上班 5、休息 2 = 週休二日。';
         const segs = segments(), total = segs.reduce((a, s) => a + s.days, 0);
         const sum = document.getElementById('segSum');
-        sum.textContent = `一輪共 ${total} 天` + (!cycle && total !== 7 ? '，照星期排必須是 7 天' : '');
+        sum.textContent = `一輪共 ${total} 天`;
         sum.className = 'small ms-2 ' + (!cycle && total !== 7 ? 'text-danger' : 'text-muted');
 
         const today = new Date(); today.setHours(0, 0, 0, 0);

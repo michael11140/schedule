@@ -20,10 +20,10 @@
        class="btn btn-outline-primary btn-sm ms-auto @(Model.Rows.Count == 0 ? "disabled" : "")">匯出 CSV</a>
 </div>
 
-<p class="small text-muted">
-    合計＝班別固定加班＋登記的加班＋國定假日上班的整個班（扣休息）。上限在「班別時段」設定，月中換班別時用月底的班別。
-    @if (over > 0) { <span class="text-danger fw-semibold">有 @over 人超過上限。</span> }
-</p>
+@if (over > 0)
+{
+    <p class="small text-danger fw-semibold">有 @over 人超過上限。</p>
+}
 
 <div class="card table-responsive" style="max-width: 56rem">
     <table class="table table-hover mb-0 align-middle stats">

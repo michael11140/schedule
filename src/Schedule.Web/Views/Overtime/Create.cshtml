@@ -13,43 +13,48 @@
 <div class="card mb-4" style="max-width: 980px">
     <div class="card-body">
         <form asp-action="Create" method="post">
-            <div asp-validation-summary="All" class="text-danger small"></div>
+            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <h3 class="ot-step">1. 誰要加班</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="small text-muted" id="ot-count">可複選</span>
+                <span class="small text-muted" id="ot-count"></span>
                 <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
                        placeholder="搜尋姓名或工號" id="ot-search" />
             </div>
             <div id="ot-people" class="ot-people"
                  data-url="@Url.Action("DayInfo")"
                  data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
-            <div class="form-text">右邊色塊是這個人在下面所選日期的班別。</div>
+            <span asp-validation-for="Input.EmpNos" class="text-danger small d-block"></span>
 
             <h3 class="ot-step mt-4">2. 哪一天、幾點到幾點</h3>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Input.Date" class="form-label"></label>
                     <input asp-for="Input.Date" type="date" class="form-control" />
+                    <span asp-validation-for="Input.Date" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label class="form-label">開始</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
                     <div id="ot-suggest" class="small mt-1"></div>
+                    <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label class="form-label">結束</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
+                    <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
                     <label asp-for="Input.BreakMinutes" class="form-label">@L["休息（分鐘）"]</label>
                     <input asp-for="Input.BreakMinutes" type="number" min="0" step="15" class="form-control" id="Input_BreakMinutes"
-                           data-manual="@(ViewContext.HttpContext.Request.Method == "POST" ? "1" : "0")" />                </div>
+                           data-manual="@(ViewContext.HttpContext.Request.Method == "POST" ? "1" : "0")" />
+                    <span asp-validation-for="Input.BreakMinutes" class="text-danger small d-block"></span>
+                </div>
             </div>
             <div class="mt-2">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
-            <div class="form-text">以 15 分鐘為單位。結束早於開始代表跨夜，例如 22:00–02:00 算 4 小時。開始時間會自動帶入勾選的人當天的下班時間。@L["休息預設是加班時間和他當天班別休息時段重疊的部分，改過就不會再自動帶入；時數＝區間－休息。"]</div>
 
             <h3 class="ot-step mt-4">3. 備註（選填）</h3>
             <input asp-for="Input.Note" class="form-control" placeholder="趕貨" aria-label="備註" />
+            <span asp-validation-for="Input.Note" class="text-danger small"></span>
             <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
             <button type="submit" class="btn btn-primary mt-3">登記</button>
         </form>
@@ -119,7 +124,7 @@
         hoursEl.textContent = h === null ? '—' : start.value === end.value ? TXT.same
             : fmt(h) + ' ' + TXT.hour + (Number(breakEl.value) ? ' ' + TXT.rest.replace('{0}', fmt((sp[1] - sp[0]) / 60)).replace('{1}', fmt(Number(breakEl.value) / 60)) : '');
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '可複選';
+        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
         const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
         const over = h ? checked.filter(p => p.total + h > p.cap) : [];
         const msgs = [];

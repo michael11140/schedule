@@ -6,10 +6,6 @@
         <div class="card shadow-sm">
             <div class="card-body p-4">
                 <h1 class="h4 mb-2">管理登入</h1>
-                @if (!string.IsNullOrEmpty(Model.ReturnUrl))
-                {
-                    <p class="text-muted small">新增人員、產生班表、設定等功能需要登入。登入後會回到剛剛的畫面。</p>
-                }
                 <div class="mb-3"></div>
                 <form asp-action="Login" method="post">
                     <input type="hidden" asp-for="ReturnUrl" />
