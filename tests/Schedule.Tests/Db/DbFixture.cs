@@ -19,13 +19,20 @@ public static class DbFixture
 
     public static bool IsAvailable => ConnectionString is not null;
 
-    public const string SkipReason = "沒有資料庫連線設定（user-secrets 的 Database:Password 或環境變數），略過資料庫測試";
+    /// <summary>連不上時的原因（不含連線字串），顯示在略過訊息裡。</summary>
+    public static string? LastError { get; private set; }
+
+    public const string SkipReason = "連不上開發資料庫（見 README 的資料庫設定），略過資料庫測試";
 
     private static string? Resolve()
     {
         var webDir = FindWebProjectDir();
         var cfg = new ConfigurationBuilder();
-        if (webDir is not null) cfg.AddJsonFile(Path.Combine(webDir, "appsettings.json"), optional: true);
+        if (webDir is not null)
+        {
+            cfg.AddJsonFile(Path.Combine(webDir, "appsettings.json"), optional: true);
+            cfg.AddJsonFile(Path.Combine(webDir, "appsettings.Development.json"), optional: true);
+        }
         cfg.AddUserSecrets(UserSecretsId, reloadOnChange: false);
         cfg.AddEnvironmentVariables();
         var root = cfg.Build();
@@ -35,7 +42,14 @@ public static class DbFixture
         var csb = new NpgsqlConnectionStringBuilder(conn);
         var pwd = root["Database:Password"];
         if (!string.IsNullOrEmpty(pwd)) csb.Password = pwd;
-        if (string.IsNullOrEmpty(csb.Password)) return null;
+        csb.Timeout = 3;
+        // 跟 Program.cs 一樣：沒有密碼也照樣試（本機可能設成不用密碼）；連得上才跑資料庫測試
+        try
+        {
+            using var c = new NpgsqlConnection(csb.ConnectionString);
+            c.Open();
+        }
+        catch (Exception ex) { LastError = ex.GetType().Name + ": " + ex.Message; return null; }
         return csb.ConnectionString;
     }
 
@@ -55,6 +69,6 @@ public sealed class DbFactAttribute : FactAttribute
 {
     public DbFactAttribute()
     {
-        if (!DbFixture.IsAvailable) Skip = DbFixture.SkipReason;
+        if (!DbFixture.IsAvailable) Skip = $"{DbFixture.SkipReason}（{DbFixture.LastError ?? "沒有連線字串"}）";
     }
 }
