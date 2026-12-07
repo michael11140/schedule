@@ -4,7 +4,7 @@ namespace Schedule.Web.Services;
 
 /// <summary>
 /// 休息規則（只提醒，不擋）：連續工作超過 4 小時要休息累計 30 分鐘。純函式，所有時間都是同一條時間軸上的分鐘（見 TaskTimeline.Span）。
-/// 這個規則只用來顯示 ⚠，不參與任何時數計算（請假、加班、統計都不讀每日休息）。
+/// 這個規則只用來在分配表上提醒，不參與任何時數計算（請假、加班、統計都不讀每日休息）。
 /// </summary>
 public static class BreakRule
 {
@@ -51,6 +51,39 @@ public static class BreakRule
             }
             if (b >= RestMinutes) { w = 0; b = 0; }
         }
+        return result;
+    }
+
+    /// <summary>
+    /// 畫面用：每一段「中間沒休息滿 30 分鐘」的連續工作，工作分鐘超過 240 的整段（起＝第一分鐘工作，迄＝最後一分鐘工作結束）
+    /// 和其中的工作分鐘數（不含中間不滿 30 分鐘的休息）。跟 Check 同一套累計規則，但不切成每 4 小時一筆。
+    /// </summary>
+    public static List<(TimeSpanOnShift Span, int WorkMinutes)> LongStretches(IEnumerable<TimeSpanOnShift> workWindows, IEnumerable<TimeSpanOnShift> breaks)
+    {
+        var work = Merge(workWindows);
+        var rest = breaks.ToList();
+        var result = new List<(TimeSpanOnShift, int)>();
+        if (work.Count == 0) return result;
+
+        int w = 0, b = 0, start = 0, last = 0;
+        void Flush()
+        {
+            if (w > MaxWorkMinutes) result.Add((new TimeSpanOnShift(start, last), w));
+            w = 0; b = 0;
+        }
+        var end = work.Max(x => x.End);
+        for (var m = work.Min(x => x.Start); m < end; m++)
+        {
+            if (rest.Any(x => x.Start <= m && m < x.End)) b++;
+            else if (work.Any(x => x.Start <= m && m < x.End))
+            {
+                if (w == 0) start = m;
+                w++;
+                last = m + 1;
+            }
+            if (b >= RestMinutes) Flush();
+        }
+        Flush();
         return result;
     }
 

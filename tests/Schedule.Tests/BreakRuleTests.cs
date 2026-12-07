@@ -10,6 +10,25 @@ public class BreakRuleTests
     private static TimeSpanOnShift S(int a, int b) => new(a, b);
 
     [Fact]
+    public void LongStretch_IsWholeStretch_WithWorkHours()
+        // 17:30–22:00 沒休息：整段一筆、4.5 小時（Check 只記到 4 小時那點）
+        => Assert.Equal([(S(1050, 1320), 270)], BreakRule.LongStretches([S(1050, 1320)], []));
+
+    [Fact]
+    public void LongStretch_ShortBreakInside_NotCountedAsWork()
+        // 08:00–13:00 中間休 15 分鐘（不夠 30）：一整段，工作 285 分鐘
+        => Assert.Equal([(S(480, 780), 285)], BreakRule.LongStretches([S(480, 780)], [S(600, 615)]));
+
+    [Fact]
+    public void LongStretch_ExactlyFourHours_None()
+        => Assert.Empty(BreakRule.LongStretches([S(480, 720)], []));
+
+    [Fact]
+    public void LongStretch_RestResets_OnlyLaterStretch()
+        // 07:30–11:30 工作 4 小時、休 11:30–12:45、12:45–17:30 工作 4.75 小時 → 只有後面那段
+        => Assert.Equal([(S(765, 1050), 285)], BreakRule.LongStretches([S(450, 1050)], [S(690, 765)]));
+
+    [Fact]
     public void ExactlyFourHours_IsNotAViolation()
         => Assert.Empty(BreakRule.Check([S(480, 720)], []));
 

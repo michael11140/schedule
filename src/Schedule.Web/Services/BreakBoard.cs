@@ -11,7 +11,7 @@ public record BreakBlock(int Id, double Top, double Height, int Start, int End, 
 
 /// <summary>
 /// 一個人這天的休息：休息塊、是否已調整（跟班別預排不同）、違反休息規則的時段（HH:mm–HH:mm，只提醒）、
-/// 同樣的違規時段畫在時間軸上的位置（ViolationBlocks，Id 固定 0）。
+/// 畫在時間軸上的「連續工作沒休息」整段（ViolationBlocks，Id 固定 0，Time 是工作時數如「4.5」）。
 /// </summary>
 public record PersonBreaks(List<BreakBlock> Blocks, bool Adjusted, List<string> Violations, List<BreakBlock> ViolationBlocks);
 
@@ -47,15 +47,17 @@ public static class BreakBoard
                     })
                     .Where(b => b.Height > 0)
                     .ToList();
-                var checks = BreakRule.Check(BreakRule.WorkWindows(shift, a.Overtimes, a.Leaves), spans.Select(x => x.Span));
-                var violations = checks
+                var work = BreakRule.WorkWindows(shift, a.Overtimes, a.Leaves);
+                var violations = BreakRule.Check(work, spans.Select(x => x.Span))
                     .Select(v => $"{TaskTimeline.At(v.Start):HH\\:mm}–{TaskTimeline.At(v.End):HH\\:mm}")
                     .ToList();
-                var violationBlocks = checks.Zip(violations)
+                // 畫面上畫整段連續沒休息的工作；Time＝工作時數（例如「4.5」），起訖放在滑鼠提示
+                var violationBlocks = BreakRule.LongStretches(work, spans.Select(x => x.Span))
                     .Select(x =>
                     {
-                        var (top, height) = TaskTimeline.Percent(window, x.First);
-                        return new BreakBlock(0, top, height, x.First.Start, x.First.End, x.Second);
+                        var (top, height) = TaskTimeline.Percent(window, x.Span);
+                        var hours = (x.WorkMinutes / 60.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                        return new BreakBlock(0, top, height, x.Span.Start, x.Span.End, hours);
                     })
                     .Where(b => b.Height > 0)
                     .ToList();

@@ -87,27 +87,6 @@ else
             </section>
         }
 
-        @if (Model.Board.Count > 0)
-        {
-            <p class="small text-muted">
-                @if (canEdit)
-                {
-                    <text>每個人一直行、每小時一橫列。在空白處按住往下拖過幾格，就新增那幾格時間的工作（點兩下空白格子是那一列起一小時）；點兩下工作色塊修改；按住色塊拖到任意一格可以改時間或轉給別人；拖色塊上緣、下緣（右上角、右下角的小把手）改開始、結束時間；色塊右上角「⋯」可以修改、複製（再點一格放下）、刪除。都以 5 分鐘為單位。</text>
-                }
-                else
-                {
-                    <text>每個人一直行、每小時一橫列，色塊是那段時間做的工作。登入後可以安排、修改。</text>
-                }
-                <span class="tl-key tl-key-break"></span> @L["休息時間"]
-                <span class="tl-key tl-key-long"></span> @L["連續工作超過 4 小時沒有休息滿 30 分鐘"]
-                <span class="tl-key tl-key-leave"></span> 請假
-                <span class="tl-key tl-key-ot"></span> 加班（有人加班時表會延長）
-                <span class="tl-key tl-key-off"></span> 不在班內
-                <span class="tl-key tl-key-clash"></span> 時間重疊
-                <span class="tl-key tl-key-outside"></span> 超出班的時間
-            </p>
-        }
-
         @if (Model.NotWorking.Count > 0)
         {
             <h2 class="h6 text-muted mt-4">沒有上班</h2>
