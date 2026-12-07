@@ -440,3 +440,4 @@ cd "D:\claude\Schedule\APP"; dotnet ef database update --project src\Schedule.We
 | `LeaveTypes` | 假別加「格子顯示字」；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `HolidayByShift` | 國定假日改由班別決定：班別時段加「國定假日要出勤」；拿掉班組的「跟國定假日」和國定假日的「補班」（原本用在跟國定假日班組的班別，自動設成國定假日放假） |
 | `SuperAdmin` | 帳號加「超級管理者」欄位；原本最早建立的那組帳號設成超級管理者 |
+| `OvertimeBreak` | 加班加「休息分鐘」欄位，加班時數改成區間扣掉休息；原本的加班都是 0，時數不變 |

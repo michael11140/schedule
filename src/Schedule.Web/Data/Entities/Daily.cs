@@ -31,6 +31,8 @@ public class Overtime
     public DateOnly WorkDate { get; set; }
     public TimeOnly StartTime { get; set; }
     public TimeOnly EndTime { get; set; }
+    /// <summary>區間裡的休息分鐘數（15 分鐘為單位）；加班時數＝區間－休息。舊資料、工作分配自動報的加班是 0。</summary>
+    public int BreakMinutes { get; set; }
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

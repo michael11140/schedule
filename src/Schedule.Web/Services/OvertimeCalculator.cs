@@ -30,6 +30,10 @@ public static class OvertimeCalculator
         return (e - s) / 60m;
     }
 
+    /// <summary>一筆加班的時數：區間扣掉休息，最少 0。所有加班時數都用這個算（清單、月班表、統計、上限）。</summary>
+    public static decimal Hours(Overtime o) =>
+        Math.Max(0, Hours(o.StartTime, o.EndTime) - o.BreakMinutes / 60m);
+
     /// <summary>同一天的兩段時間是否重疊（相接不算重疊）。</summary>
     public static bool Overlaps(TimeOnly start1, TimeOnly end1, TimeOnly start2, TimeOnly end2)
     {
@@ -55,7 +59,7 @@ public static class OvertimeCalculator
     {
         var registered = overtimes
             .GroupBy(o => o.EmpNo)
-            .ToDictionary(g => g.Key, g => g.Sum(o => Hours(o.StartTime, o.EndTime)));
+            .ToDictionary(g => g.Key, g => g.Sum(Hours));
 
         var result = new Dictionary<string, MonthOvertime>();
         foreach (var g in attendances.GroupBy(a => a.EmpNo))
@@ -99,7 +103,7 @@ public static class OvertimeCalculator
         var work = a.AttendanceCode == Codes.Attendance.Work && shift is not null
             ? Math.Max(0, ShiftWorkHours(shift) - (dayLeaves ?? []).Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime)))
             : 0;
-        var ot = dayOvertimes.Sum(o => Hours(o.StartTime, o.EndTime));
+        var ot = dayOvertimes.Sum(Hours);
         return (work + ot, shift?.DailyHourCap ?? DefaultDailyCap);
     }
 

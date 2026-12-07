@@ -193,7 +193,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Attendance).WithMany(a => a.Overtimes)
                 .HasForeignKey(x => new { x.EmpNo, x.WorkDate });
             e.HasIndex(x => new { x.EmpNo, x.WorkDate }).HasDatabaseName("ix_ot_emp_date");
-            e.ToTable(t => t.HasCheckConstraint("ck_ot_time", "start_time <> end_time"));
+            e.Property(x => x.BreakMinutes).HasDefaultValue(0);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_ot_time", "start_time <> end_time");
+                t.HasCheckConstraint("ck_ot_break", "break_minutes >= 0");
+            });
         });
 
         b.Entity<Leave>(e =>

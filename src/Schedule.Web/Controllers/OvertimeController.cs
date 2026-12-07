@@ -309,7 +309,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 byKey.TryGetValue((o.EmpNo, o.WorkDate), out var a)
                     ? DayLook.Of(a, shifts, types)
                     : new DayLook("?", "沒有班表", "#FFFFFF"),
-                OvertimeCalculator.Hours(o.StartTime, o.EndTime)))
+                OvertimeCalculator.Hours(o)))
             .ToList();
 
         var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts, await db.HolidayDatesAsync(first, last)).Values

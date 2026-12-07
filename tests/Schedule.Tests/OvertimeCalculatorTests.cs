@@ -24,6 +24,40 @@ public class OvertimeCalculatorTests
         Assert.Equal((decimal)expected, OvertimeCalculator.Hours(T(sh, sm), T(eh, em)));
     }
 
+    private static Overtime Ot(string emp, int day, TimeOnly s, TimeOnly e, int breakMinutes = 0) =>
+        new() { EmpNo = emp, WorkDate = D(day), StartTime = s, EndTime = e, BreakMinutes = breakMinutes };
+
+    [Theory]
+    [InlineData(8, 0, 17, 0, 60, 8.0)]     // 休息日整班：9 小時扣休息 1 小時
+    [InlineData(20, 0, 5, 0, 45, 8.25)]    // 跨夜扣休息
+    [InlineData(18, 0, 20, 0, 0, 2.0)]     // 舊資料、自動報的加班：休息 0
+    [InlineData(18, 0, 19, 0, 90, 0.0)]    // 休息比區間長：最少 0
+    public void HoursOfOvertime_SubtractsBreak(int sh, int sm, int eh, int em, int breakMinutes, double expected)
+    {
+        Assert.Equal((decimal)expected, OvertimeCalculator.Hours(Ot("E1", 3, T(sh, sm), T(eh, em), breakMinutes)));
+    }
+
+    [Fact]
+    public void MonthTotals_RegisteredSubtractsBreak()
+    {
+        var attendances = new[]
+        {
+            new Attendance { EmpNo = "E1", WorkDate = D(3), ShiftCode = null, AttendanceCode = Codes.Attendance.Overtime }
+        };
+        var overtimes = new[] { Ot("E1", 3, T(8), T(17), 60), Ot("E1", 3, T(18), T(19, 30)) };
+        var t = OvertimeCalculator.MonthTotals(attendances, overtimes, Shifts)["E1"];
+        Assert.Equal(9.5m, t.Registered);
+    }
+
+    [Fact]
+    public void DayHours_RestDayOvertimeSubtractsBreak()
+    {
+        var a = new Attendance { EmpNo = "E1", WorkDate = D(3), ShiftCode = null, AttendanceCode = Codes.Attendance.Overtime };
+        var (hours, cap) = OvertimeCalculator.DayHours(a, Shifts, [Ot("E1", 3, T(8), T(20), 60)]);
+        Assert.Equal(11m, hours);
+        Assert.Equal(OvertimeCalculator.DefaultDailyCap, cap);
+    }
+
     [Fact]
     public void Overlaps_TouchingIsNotOverlap()
     {

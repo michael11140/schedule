@@ -52,7 +52,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var otHours = (await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync())
             .GroupBy(o => (o.EmpNo, o.WorkDate))
-            .ToDictionary(g => g.Key, g => g.Sum(o => OvertimeCalculator.Hours(o.StartTime, o.EndTime)));
+            .ToDictionary(g => g.Key, g => g.Sum(OvertimeCalculator.Hours));
         var leaves = (await db.Leaves.Where(l => l.WorkDate >= first && l.WorkDate <= last).ToListAsync())
             .GroupBy(l => (l.EmpNo, l.WorkDate))
             .ToDictionary(g => g.Key, g => g.OrderBy(l => l.StartTime).ToList());

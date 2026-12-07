@@ -855,7 +855,7 @@
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
 | `Attendance` → `attendances` | 個人出勤，每人每天一筆，月班表的每一格 | `EmpNo`＋`WorkDate`（主鍵）；`CrewCode` 當天所屬班組；`ShiftCode` 班別（休息日為空）；`AttendanceCode` 出勤狀態；`IsManual` 手動改過（重算時不覆蓋）；`Note` |
-| `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime`（結束早於開始 = 跨夜）、`Note` |
+| `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime`（結束早於開始 = 跨夜）、`BreakMinutes` 區間裡的休息分鐘（加班時數＝區間－休息；舊資料和工作分配自動報的是 0）、`Note` |
 | `Leave` → `leaves` | 請假紀錄 | `Id`、`EmpNo`、`WorkDate`、`LeaveCode` 假別、`StartTime`、`EndTime`、`Note` |
 | `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`、`StartTime/EndTime`（都空 = 整個班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
 | `TaskAssignee` → `task_assignees` | 工作指派給誰，一個工作可以多人 | `TaskId`、`EmpNo` |
@@ -933,6 +933,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `*_HolidayByShift.cs` | `shift_types` 加 `works_on_holidays`；拿掉 `crews.follows_holidays`、`holidays.kind`（補班刪掉）。原本用在跟國定假日班組的班別自動設成國定假日放假 |
 | `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者 |
+| `*_OvertimeBreak.cs` | `overtimes` 加 `break_minutes`（預設 0、不能是負的） |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -1048,6 +1049,7 @@ EF Core 和資料庫之間的橋樑。
 | 方法 | 做什麼 |
 |---|---|
 | `Span(start, end)`、`Hours(start, end)` | 一段時間換成分鐘、算時數；結束早於（或等於）開始代表跨夜，例如 22:00–02:00 = 4 小時 |
+| `Hours(overtime)` | 一筆加班的時數：區間扣掉 `BreakMinutes`，最少 0。加班清單、月班表格子、`MonthTotals`、`DayHours` 都用它，統計、CSV、上限提醒跟著一致 |
 | `Overlaps(s1, e1, s2, e2)` | 同一天兩段時間是否重疊（相接不算） |
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
@@ -1195,6 +1197,9 @@ xUnit 測試，執行 `dotnet test`。只測純計算的部分，不需要資料
 | `SchedulePlannerTests.Plan_SkipsDaysWithoutPeriod` | 不屬於任何期間的日子不產生 |
 | `SchedulePlannerTests.Merge_KeepsPastAndManualDays_UpdatesFutureAutoDays` | 過去和手動改過的不動，未來的自動資料會更新 |
 | `OvertimeCalculatorTests.Hours_HandlesOvernight` | 一般、跨夜、半小時的時數 |
+| `OvertimeCalculatorTests.HoursOfOvertime_SubtractsBreak` | 一筆加班扣休息：整班、跨夜、休息 0、休息比區間長（最少 0） |
+| `OvertimeCalculatorTests.MonthTotals_RegisteredSubtractsBreak` | 每月的登記加班扣休息 |
+| `OvertimeCalculatorTests.DayHours_RestDayOvertimeSubtractsBreak` | 休息日加班的當天工時扣休息 |
 | `OvertimeCalculatorTests.Overlaps_TouchingIsNotOverlap` | 重疊判斷，相接不算、跨夜也算得對 |
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |

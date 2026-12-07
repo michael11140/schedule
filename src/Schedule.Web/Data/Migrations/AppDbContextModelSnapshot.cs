@@ -567,6 +567,12 @@ namespace Schedule.Web.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("BreakMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("break_minutes");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -609,6 +615,8 @@ namespace Schedule.Web.Data.Migrations
 
                     b.ToTable("overtimes", null, t =>
                         {
+                            t.HasCheckConstraint("ck_ot_break", "break_minutes >= 0");
+
                             t.HasCheckConstraint("ck_ot_time", "start_time <> end_time");
                         });
                 });
