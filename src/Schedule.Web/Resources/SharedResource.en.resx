@@ -592,7 +592,8 @@
   <data name="時間以 5 分鐘為單位，開始和結束不能相同。" xml:space="preserve"><value>Times are in 5-minute steps, and start and end cannot be the same.</value></data>
   <data name="機台要屬於所選的產線" xml:space="preserve"><value>The equipment must belong to the selected line</value></data>
   <data name="每段天數要在 1～60 天" xml:space="preserve"><value>Each segment must be 1–60 days</value></data>
-  <data name="每段要選上班或休息" xml:space="preserve"><value>Each segment must be Work or Break</value></data>
+  <data name="每段要選上班或休假" xml:space="preserve"><value>Each segment must be Work or Off</value></data>
+  <data name="休假" xml:space="preserve"><value>Off</value></data>
   <data name="產線不存在" xml:space="preserve"><value>The line does not exist</value></data>
   <data name="目前的密碼" xml:space="preserve"><value>Current password</value></data>
   <data name="目前的密碼不對" xml:space="preserve"><value>The current password is incorrect</value></data>

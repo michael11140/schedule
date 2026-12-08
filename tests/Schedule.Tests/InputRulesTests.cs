@@ -260,8 +260,8 @@ public class InputRulesTests
     }
 
     [Fact]
-    public void 班組_每段要選上班或休息()
-        => Assert.Contains("Segments:每段要選上班或休息", Fields(Codes.RuleType.Cycle, [("X", 1), Work(1)], Anchor));
+    public void 班組_每段要選上班或休假()
+        => Assert.Contains("Segments:每段要選上班或休假", Fields(Codes.RuleType.Cycle, [("X", 1), Work(1)], Anchor));
 
     [Fact]
     public void 班組_至少一段上班()

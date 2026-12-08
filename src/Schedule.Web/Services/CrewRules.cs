@@ -19,7 +19,7 @@ public static class CrewRules
         if (segments.Any(s => s.Days is < 1 or > 60))
             list.Add(new("Segments", L["每段天數要在 1～60 天"].Value));
         if (segments.Any(s => s.Kind != Codes.SegmentKind.Work && s.Kind != Codes.SegmentKind.Off))
-            list.Add(new("Segments", L["每段要選上班或休息"].Value));
+            list.Add(new("Segments", L["每段要選上班或休假"].Value));
         if (!segments.Any(s => s.Kind == Codes.SegmentKind.Work))
             list.Add(new("Segments", L["至少要有一段上班"].Value));
         if (ruleType == Codes.RuleType.Weekly && segments.Sum(s => s.Days) != 7)

@@ -55,7 +55,7 @@
                         <td>
                             <select name="Segments[@i].Kind" class="form-select form-select-sm seg-kind">
                                 <option value="@Codes.SegmentKind.Work" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Work)">@L["上班"]</option>
-                                <option value="@Codes.SegmentKind.Off" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Off)">@L["休息"]</option>
+                                <option value="@Codes.SegmentKind.Off" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Off)">@L["休假"]</option>
                             </select>
                         </td>
                         <td><input type="number" name="Segments[@i].Days" value="@Model.Segments[i].Days" min="1" max="60" class="form-control form-control-sm seg-days" style="width: 80px" /></td>
