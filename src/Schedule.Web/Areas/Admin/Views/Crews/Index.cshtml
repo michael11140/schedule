@@ -28,7 +28,7 @@
                 <td>@c.Name</td>
                 <td>@(c.RuleType == Codes.RuleType.Cycle ? L["週期輪班"] : L["照星期排"])</td>
                 <td>
-                    @string.Join(" ", c.Segments.OrderBy(s => s.Seq).Select(s => (s.Kind == Codes.SegmentKind.Work ? L["上"].Value : L["休"].Value) + s.Days))
+                    @string.Join(" ", c.Segments.OrderBy(s => s.Seq).Select(s => s.Kind == Codes.SegmentKind.Work ? L["上{0}", s.Days].Value : L["休{0}", s.Days].Value))
                 </td>
                 <td>@(c.AnchorDate is null ? "—" : DateText.Date(c.AnchorDate.Value))</td>
                 <td>@members.GetValueOrDefault(c.Code)</td>

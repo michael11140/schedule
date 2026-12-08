@@ -324,6 +324,8 @@
   <data name="人員類別" xml:space="preserve"><value>Employee type</value></data>
   <data name="代碼" xml:space="preserve"><value>Code</value></data>
   <data name="休" xml:space="preserve"><value>Off</value></data>
+  <data name="上{0}" xml:space="preserve"><value>{0} on</value></data>
+  <data name="休{0}" xml:space="preserve"><value>{0} off</value></data>
   <data name="休息 1" xml:space="preserve"><value>Break 1</value></data>
   <data name="休息 2" xml:space="preserve"><value>Break 2</value></data>
   <data name="使用中" xml:space="preserve"><value>Active</value></data>
