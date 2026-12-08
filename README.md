@@ -261,7 +261,7 @@ dotnet run --project "D:\claude\Schedule\APP\src\Schedule.Web" --launch-profile 
 
 ## 正式伺服器
 
-步驟 1、2 的做法相同（同一份 `setup-db.sql`；選用的 4-1 本機 SQL 檔要另外帶過去），差別如下，細節寫在部署手冊：
+步驟 1、2 的做法相同（同一份 `setup-db.sql`；選用的 4-1 本機 SQL 檔要另外帶過去），差別如下，完整步驟見 [docs/DEPLOY.md](docs/DEPLOY.md)：
 
 | 項目 | 開發機 | 正式伺服器 |
 |---|---|---|
