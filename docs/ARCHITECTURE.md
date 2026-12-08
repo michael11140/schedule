@@ -188,20 +188,19 @@
 - `ConnectionStrings:Default`：`Host=localhost;Port=5432;Database=schedule;Username=schedule_app`，不含密碼。
 - `Database:Password`：留空，實際值放在 User Secrets 或環境變數。
 - `Logging`：記錄等級。開發環境會顯示每一句 SQL。
-- `Features:LanguageSwitch`：目前是 `false`，右上角不顯示 LANGUAGE 下拉（翻譯完成後再改 `true`）；沒有切換時網站一律顯示中文，英文翻譯檔照常維護。
+- `Features:LanguageSwitch`：`true`，右上角顯示 LANGUAGE 下拉（中文／English）；設成 `false` 就隱藏下拉，網站一律顯示中文（沒有 cookie 時預設也是中文）。
 
 <a id="i18n"></a>
 ### 多語言
 
 - **`L` 選 `IStringLocalizer<SharedResource>`，不用 `IViewLocalizer`**。理由：我們用中文原文當 key、全站共用一份 `Resources/SharedResource.en.resx`；`IViewLocalizer` 要每個 View 各一份 resx，同一句話（如「儲存」）會在多處重複翻譯，Controller／DataAnnotations／JS 也用不到它。`IStringLocalizer<SharedResource>` 則 View、Controller、驗證訊息都能用同一份。`_ViewImports`（`Views` 與 `Areas/Admin/Views` 各一份）注入為 `L`。
 - **新增畫面文字**：View 寫 `@L["中文原文"]`；有參數寫 `L["{0} 在 {1} 還沒有班表", a, b]`（不用 `$"..."` 當 key）。Controller 和 Service 也用同一個 `IStringLocalizer<SharedResource>`（Service 以參數傳入，例如 `OverlapChecker.Message(L, …)`）。在 `SharedResource.en.resx`（key 就是中文原文）補一筆 `<data name="中文原文"><value>English</value></data>`。沒補的會直接顯示中文。
-- **JS 文字**：`site.js` 用 `t('中文原文', 參數…)`（`{0}` 代入參數，找不到回傳原文）。要用的 key 先登記在 `_Layout` 的 `jsKeys`，由 `window.i18n` 輸出。
-- **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。只認 cookie，不看 `Accept-Language`。
+- **JS 文字**：`site.js`、`breaks.js` 用 `t('中文原文', 參數…)`（`{0}` 代入參數，找不到回傳原文）。共用的 key 登記在 `_Layout` 的 `jsKeys`，由 `window.i18n` 輸出；只有單頁用的（如 `breaks.js` 在工作分配頁）由該頁的 `Scripts` 區段併入 `window.i18n`。
+- **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。cookie 有效期限一年，換頁、重新整理都維持。只認 cookie，不看 `Accept-Language`。
 - **Service 的文字**：Service 不注入 localizer，需要文字的方法多吃一個 `IStringLocalizer L` 參數（驗證訊息、`DayLook`、`TaskTimeline.TimeText`、`AuditFields.Label`…），單元測試傳 `PassThroughLocalizer`（中文原文）或 `EnglishLocalizer`（讀真的 en.resx）即可，不用 DI。畫面要判斷的狀態用明確旗標（例如 `TaskTimeline.IsWhole`），不要比對翻譯後的文字。存進資料庫的文字（修改歷史的「內容」、種子資料、自動登記的備註）維持中文、不翻，在該行加 `// i18n-skip`；修改歷史頁用 `AuditDiff.Localize` 翻固定詞。日期的 `M/d` 用 `DateText.ShortDate`／`ShortDateTime`。
-- **漏翻檢查**：`tests/Schedule.Tests/UntranslatedStringsTests.cs` 掃 `L["…"]`／`t('…')` 的 key 是否都在 `SharedResource.en.resx`，以及字串常值、HTML 文字裡沒被 `L`／`t` 包住的中文（註解不算；DataAnnotations 的 `Display`／`ErrorMessage` 視為已包但 key 要在 resx）。只對測試裡 `DoneScopes` 列的路徑失敗，每做完一批多語言就加路徑，最後改成全部。確定不用翻的行（語言名稱、日期格式等）在該行加 `@* i18n-skip *@` 或 `// i18n-skip`。
+- **漏翻檢查**：`tests/Schedule.Tests/UntranslatedStringsTests.cs` 掃 `L["…"]`／`t('…')` 的 key 是否都在 `SharedResource.en.resx`，以及字串常值、HTML 文字裡沒被 `L`／`t` 包住的中文（註解不算；DataAnnotations 的 `Display`／`ErrorMessage` 視為已包但 key 要在 resx）。掃描 `src/Schedule.Web` 全部 `.cs`／`.cshtml` 與 `wwwroot/js`（不含 `lib`），任何一筆都會失敗。確定不用翻的行（語言名稱、日期格式等）在該行加 `@* i18n-skip *@` 或 `// i18n-skip`。
 - **日期與星期**：畫面上的日期一律 `yyyy/MM/dd`（中英文相同），用 `Services/DateText`：`Date`／`DateAndTime`／`DateWithWeekday`（`2026/12/08（二）`、英文 `2026/12/08 (Tue)`）／`Weekday`（走 `L`）／`Month`（`2026 年 12 月`、英文 `December 2026`）。View 不要自己寫 `ToString("M/d")` 或星期陣列。View 內嵌 JS 的文字用 `@Json.Serialize(new { … = L["…"].Value })` 傳進去。
 - **主檔英文名稱**：班別、假別、工作類別、工作項目、產線、機台（資料庫都有 `name_en`，設定頁的「英文名稱」欄位選填）。畫面顯示一律用 `Services/LocalizedName.Of(...)`：英文介面且有英文名稱就顯示英文，否則中文名稱；人名不翻。
-- **驗證**：開發環境開 `/Home/I18nCheck`，cookie 為 en 顯示 `Language test`，zh-TW 顯示 `多語言測試`。
 
 <a id="roles"></a>
 ### 帳號等級（Roles）

@@ -9,44 +9,21 @@ namespace Schedule.Tests;
 /// 多語言檢查：
 /// (a) 程式裡 L["…"]、JS t('…') 用到的 key，en.resx 都要有。
 /// (b) 字串常值／HTML 文字裡的中文都要被 L[...]／t(...) 包住（沒包住的不會被翻譯）。
-/// 只對「已完成範圍」內的檔案失敗；每做完一批就把路徑加進 <see cref="DoneScopes"/>，T6e 改成全部。
+/// 掃描 src/Schedule.Web 全部 .cs／.cshtml 與 wwwroot/js（不含 lib）。
 /// 某一行確定不用翻（例如語言名稱、日期格式）：該行加 <c>@* i18n-skip *@</c> 或 <c>// i18n-skip</c>。
 /// </summary>
 public class UntranslatedStringsTests(ITestOutputHelper output)
 {
-    /// <summary>已完成範圍（相對於 src/Schedule.Web、用 / 分隔的路徑前綴）。T6e 改成全部。</summary>
-    static readonly string[] DoneScopes =
-    [
-        "Views/Shared/",
-        "Views/Home/",
-        "Views/Today/",
-        "Views/Account/",
-        "Views/Leave/",
-        "Views/Overtime/",
-        "Views/Tasks/",
-        "Views/Schedule/",
-        "Views/Stats/",
-        "Areas/",
-        "Controllers/",
-        "Services/",
-        "Navigation/",
-        "Data/",
-        "Program.cs",
-        "SharedResource.cs",
-        "Views/_ViewStart",
-        "Views/_ViewImports",
-    ];
-
-    static bool InScope(string rel) => DoneScopes.Any(p => rel.StartsWith(p, StringComparison.Ordinal));
+    // 全部檔案都要過（T6e 起不再有分批範圍）。
 
     // ---------- 實際檢查 ----------
 
     [Fact]
-    public void 範圍內用到的翻譯key都在en_resx()
+    public void 用到的翻譯key都在en_resx()
     {
         var resx = LoadResxKeys();
         var missing = new List<string>();
-        foreach (var (rel, text) in ScanFiles().Where(f => InScope(f.Rel)))
+        foreach (var (rel, text) in ScanFiles())
             foreach (var k in I18nScanner.FindKeys(text, I18nScanner.KindOf(rel)))
                 if (!resx.Contains(k.Text)) missing.Add($"{rel}:{k.Line}: {k.Text}");
         Assert.True(missing.Count == 0,
@@ -54,10 +31,10 @@ public class UntranslatedStringsTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void 範圍內的中文都被L或t包住()
+    public void 全部的中文都被L或t包住()
     {
         var bad = new List<string>();
-        foreach (var (rel, text) in ScanFiles().Where(f => InScope(f.Rel)))
+        foreach (var (rel, text) in ScanFiles())
             foreach (var h in I18nScanner.FindUnwrapped(text, I18nScanner.KindOf(rel)))
                 bad.Add($"{rel}:{h.Line}: {h.Text}");
         Assert.True(bad.Count == 0,

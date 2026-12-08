@@ -57,7 +57,6 @@ window.breakMath = (() => {
 // ---------- 手勢 ----------
 (() => {
     const bm = window.breakMath;
-    const tr = (key, ...args) => (window.t ? window.t(key, ...args) : key);
     const token = () => document.querySelector('#tv-token input[name="__RequestVerificationToken"]')?.value || '';
     const tvs = [...document.querySelectorAll('.tv[data-editable="1"]')];
     if (tvs.length === 0) return;
@@ -72,7 +71,7 @@ window.breakMath = (() => {
     // 拖曳存檔：成功重新載入；失敗記下訊息再重新載入（紅色訊息顯示在頁面上方）
     async function save(url, data) {
         const res = await send(url, data);
-        if (!res.ok) sessionStorage.setItem('flashError', (await res.text()) || tr('儲存失敗'));
+        if (!res.ok) sessionStorage.setItem('flashError', (await res.text()) || t('儲存失敗'));
         location.reload();
     }
     const view = (brk, tv, r) => {
@@ -98,26 +97,26 @@ window.breakMath = (() => {
                 <form class="modal-content">
                     <div class="modal-header py-2">
                         <h5 class="modal-title h6" data-title></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${tr('取消')}"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('取消')}"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-2" data-emp-row>
-                            <label class="form-label small mb-1">${tr('人員')}</label>
+                            <label class="form-label small mb-1">${t('人員')}</label>
                             <select class="form-select form-select-sm" data-emp></select>
                         </div>
                         <div class="d-flex align-items-center gap-1 mb-2">
-                            <label class="form-label small mb-0 me-1" style="width:2.5rem">${tr('開始')}</label>
+                            <label class="form-label small mb-0 me-1" style="width:2.5rem">${t('開始')}</label>
                             <select class="form-select form-select-sm w-auto" data-sh>${hours}</select>:<select class="form-select form-select-sm w-auto" data-sm>${mins}</select>
                         </div>
                         <div class="d-flex align-items-center gap-1 mb-2">
-                            <label class="form-label small mb-0 me-1" style="width:2.5rem">${tr('結束')}</label>
+                            <label class="form-label small mb-0 me-1" style="width:2.5rem">${t('結束')}</label>
                             <select class="form-select form-select-sm w-auto" data-eh>${hours}</select>:<select class="form-select form-select-sm w-auto" data-em>${mins}</select>
                         </div>
                         <div class="text-danger small" data-err hidden></div>
                     </div>
                     <div class="modal-footer py-2">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">${tr('取消')}</button>
-                        <button type="submit" class="btn btn-primary btn-sm" data-save>${tr('儲存')}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">${t('取消')}</button>
+                        <button type="submit" class="btn btn-primary btn-sm" data-save>${t('儲存')}</button>
                     </div>
                 </form>
             </div>`;
@@ -154,13 +153,13 @@ window.breakMath = (() => {
         form.onsubmit = async e => {
             e.preventDefault();
             const start = getTime(m, 's'), end = getTime(m, 'e');
-            if (start === end) { err.textContent = tr('開始和結束不能相同'); err.hidden = false; return; }
+            if (start === end) { err.textContent = t('開始和結束不能相同'); err.hidden = false; return; }
             const btn = q(m, '[data-save]');
             btn.disabled = true;
             try {
                 const res = await onSubmit(start, end, sel.value);
                 if (res.ok) { location.reload(); return; }
-                err.textContent = (await res.text()) || tr('儲存失敗');
+                err.textContent = (await res.text()) || t('儲存失敗');
                 err.hidden = false;
             } finally { btn.disabled = false; }
         };
@@ -191,12 +190,12 @@ window.breakMath = (() => {
             b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); closeMenu(); fn(); });
             menu.append(b);
         };
-        item(tr('修改'), () => edit(brk, tv));
-        item(tr('恢復預排'), () => submitForm(tv.dataset.breakRestore,
+        item(t('修改'), () => edit(brk, tv));
+        item(t('恢復預排'), () => submitForm(tv.dataset.breakRestore,
             { emp: brk.closest('.tv-col').dataset.emp, date: tv.dataset.date },
-            tr('把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。'), tr('恢復預排')));
+            t('把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。'), t('恢復預排')));
         menu.append(Object.assign(document.createElement('div'), { className: 'dropdown-divider' }));
-        item(tr('刪除'), () => submitForm(tv.dataset.breakDelete, { id: brk.dataset.breakId }, tr('確定刪除這段休息？')), 'text-danger');
+        item(t('刪除'), () => submitForm(tv.dataset.breakDelete, { id: brk.dataset.breakId }, t('確定刪除這段休息？')), 'text-danger');
         document.body.append(menu);
         const r = btn.getBoundingClientRect();
         menu.style.position = 'fixed';
@@ -208,7 +207,7 @@ window.breakMath = (() => {
 
     function edit(brk, tv) {
         open({
-            title: tr('修改休息'),
+            title: t('修改休息'),
             a: Number(brk.dataset.a), b: Number(brk.dataset.b),
             onSubmit: (start, end) => send(tv.dataset.breakUpdate, { id: brk.dataset.breakId, start, end })
         });
@@ -294,7 +293,7 @@ window.breakMath = (() => {
         const first = guess(pick[0].emp);
         const tv = cols[0].tv;
         open({
-            title: tr('新增休息'), pick, emp: pick[0].emp, a: first.a, b: first.b, onEmp: guess,
+            title: t('新增休息'), pick, emp: pick[0].emp, a: first.a, b: first.b, onEmp: guess,
             onSubmit: (start, end, emp) => send(tv.dataset.breakCreate, { emp, date: tv.dataset.date, start, end })
         });
     });

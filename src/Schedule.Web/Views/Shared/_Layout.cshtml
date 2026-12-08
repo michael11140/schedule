@@ -16,8 +16,15 @@
         if (!loggedIn && curSection is { NeedsLogin: true }) (curSection, curItem) = (null, null);
         var langSwitch = Context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Features:LanguageSwitch");
         var curLang = System.Globalization.CultureInfo.CurrentUICulture.Name == "en" ? "en" : "zh-TW";
-        // site.js 的 t(key) 用到的字串（中文原文當 key）。新增 JS 文字時在這裡加 key，並在 SharedResource.en.resx 補英文。
-        var jsKeys = new[] { L["確認刪除"], L["確定刪除"], L["確認"], L["取消"], L["儲存失敗"] };
+        // site.js、breaks.js 的 t(key) 用到的字串（中文原文當 key）。新增 JS 文字時在這裡加 key，並在 SharedResource.en.resx 補英文。
+        var jsKeys = new[]
+        {
+            L["確認刪除"], L["確定刪除"], L["確認"], L["取消"], L["儲存失敗"], L["關閉"], L["超出上班時間"], L["加班到 {0}"], L["{0} 開始加班"],
+            L["每日工時上限"], L["每月加班上限"], L["{0} 加班上限到 {1}（{2}）。"], L["{0} 加班上限從 {1}（{2}）。"], L["這次會超過上限，仍可以登記。"], L["不加班"],
+            L["不在班內"], L["修改"], L["複製"], L["刪除"], L["確定刪除這筆工作？派給的人都會一起取消。"], L["工作"],
+            L["複製「{0}」：點任意一個人的任意一格放下（Esc 或點表格外面取消）"],
+            L["年/月"], L["年/月/日"], L["格式：年/月，例如 2026/12"], L["格式：年/月/日，例如 2026/12/07（也可以打 20261207）"], L["選月份"], L["從月曆選日期"]
+        };
     }
     <header class="app-header">
         <nav class="navbar navbar-expand-md navbar-dark bg-primary py-1">

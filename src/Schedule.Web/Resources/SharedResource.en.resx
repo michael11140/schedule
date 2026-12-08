@@ -5,7 +5,6 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <!-- key 是中文原文；沒列在這裡的字串會直接顯示中文。 -->
-  <data name="多語言測試" xml:space="preserve"><value>Language test</value></data>
   <data name="確認刪除" xml:space="preserve"><value>Confirm delete</value></data>
   <data name="確定刪除" xml:space="preserve"><value>Delete</value></data>
   <data name="確認" xml:space="preserve"><value>Confirm</value></data>
@@ -640,4 +639,18 @@
   <data name="，" xml:space="preserve"><value>, </value></data>
   <data name="照星期排：從星期一算起，各段天數加起來要剛好 7 天" xml:space="preserve"><value>By weekday: counting from Monday, the segment days must add up to exactly 7</value></data>
   <data name="　" xml:space="preserve"><value> </value></data>
+  <data name="超出上班時間" xml:space="preserve"><value>Outside working hours</value></data>
+  <data name="{0} 開始加班" xml:space="preserve"><value>overtime from {0}</value></data>
+  <data name="每月加班上限" xml:space="preserve"><value>Monthly overtime limit</value></data>
+  <data name="這次會超過上限，仍可以登記。" xml:space="preserve"><value>This would exceed the limit; you can still register it.</value></data>
+  <data name="不加班" xml:space="preserve"><value>No overtime</value></data>
+  <data name="複製「{0}」：點任意一個人的任意一格放下（Esc 或點表格外面取消）" xml:space="preserve"><value>Copying "{0}": click any cell of anyone to drop it (Esc or click outside the table to cancel)</value></data>
+  <data name="{0} 加班上限到 {1}（{2}）。" xml:space="preserve"><value>{0}: overtime limit reaches {1} ({2}).</value></data>
+  <data name="{0} 加班上限從 {1}（{2}）。" xml:space="preserve"><value>{0}: overtime limit starts from {1} ({2}).</value></data>
+  <data name="年/月" xml:space="preserve"><value>Year/Month</value></data>
+  <data name="年/月/日" xml:space="preserve"><value>Year/Month/Day</value></data>
+  <data name="格式：年/月，例如 2026/12" xml:space="preserve"><value>Format: YYYY/MM, e.g. 2026/12</value></data>
+  <data name="格式：年/月/日，例如 2026/12/07（也可以打 20261207）" xml:space="preserve"><value>Format: YYYY/MM/DD, e.g. 2026/12/07 (20261207 also works)</value></data>
+  <data name="選月份" xml:space="preserve"><value>Pick a month</value></data>
+  <data name="從月曆選日期" xml:space="preserve"><value>Pick from calendar</value></data>
 </root>

@@ -22,10 +22,6 @@ public class HomeController : Controller
         return LocalRedirect(LocalUrl.Safe(returnUrl));
     }
 
-    /// <summary>驗證多語言用（只有開發環境）：cookie 設 en 顯示英文，zh-TW 顯示中文。</summary>
-    public IActionResult I18nCheck([FromServices] IStringLocalizer<SharedResource> L, [FromServices] IHostEnvironment env)
-        => env.IsDevelopment() ? Content(L["多語言測試"].Value) : NotFound();
-
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
         => View("~/Views/Shared/Error.cshtml", new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

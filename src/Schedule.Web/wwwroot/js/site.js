@@ -47,13 +47,13 @@ window.t = (key, ...args) => {
             <div class="modal-dialog modal-dialog-centered modal-sm">
                 <div class="modal-content">
                     <div class="modal-header py-2">
-                        <h5 class="modal-title h6" data-title>確認刪除</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                        <h5 class="modal-title h6" data-title>${t('確認刪除')}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('關閉')}"></button>
                     </div>
                     <div class="modal-body" data-msg></div>
                     <div class="modal-footer py-2">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
-                        <button type="button" class="btn btn-danger btn-sm" data-ok>確定刪除</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">${t('取消')}</button>
+                        <button type="button" class="btn btn-danger btn-sm" data-ok>${t('確定刪除')}</button>
                     </div>
                 </div>
             </div>`;
@@ -78,9 +78,9 @@ window.t = (key, ...args) => {
         m.el.querySelector('[data-msg]').textContent = form.dataset.confirm;
         const ok = form.dataset.confirmOk;
         const btn = m.el.querySelector('[data-ok]');
-        btn.textContent = ok || '確定刪除';
+        btn.textContent = ok || t('確定刪除');
         btn.className = 'btn btn-sm ' + (ok ? 'btn-primary' : 'btn-danger');
-        m.el.querySelector('[data-title]').textContent = ok ? '確認' : '確認刪除';
+        m.el.querySelector('[data-title]').textContent = ok ? t('確認') : t('確認刪除');
         pending = form;
         m.show();
     });
@@ -182,12 +182,12 @@ window.t = (key, ...args) => {
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header py-2">
-                        <h5 class="modal-title fs-6">超出上班時間</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="取消"></button>
+                        <h5 class="modal-title fs-6">${t('超出上班時間')}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('取消')}"></button>
                     </div>
                     <div class="modal-body" data-msg></div>
                     <div class="modal-footer py-2">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">${t('取消')}</button>
                         <button type="button" class="btn btn-outline-primary" data-pick="no"></button>
                         <button type="button" class="btn btn-primary" data-pick="cap"></button>
                         <button type="button" class="btn btn-primary" data-pick="yes"></button>
@@ -249,19 +249,19 @@ window.t = (key, ...args) => {
         // 按鈕只寫加班到幾點（到班前的寫幾點開始）
         const otLabel = (x, y) => {
             const g = uncovered(segs, x, y);
-            return after ? `加班到 ${fmt(g[g.length - 1][1])}` : `${fmt(g[0][0])} 開始加班`;
+            return after ? t('加班到 {0}', fmt(g[g.length - 1][1])) : t('{0} 開始加班', fmt(g[0][0]));
         };
         let cap = null;
         if (need > room && room >= 15) {
             const [ca, cb] = clamp(after ? s : limit, after ? limit : e);
             if (uncovered(segs, ca, cb).length) cap = { a: ca, b: cb, label: otLabel(ca, cb) };
         }
-        const which = day <= month ? '每日工時上限' : '每月加班上限';
+        const which = day <= month ? t('每日工時上限') : t('每月加班上限');
         // 上限只提醒：超過時照樣可以「加班到」，另外給「加到上限」的選擇
         const pick = await ask(
-            `${col.dataset.name || ''} 加班上限${after ? '到' : '從'} ${fmt(limit)}（${which}）。`
-                + (need > room ? '這次會超過上限，仍可以登記。' : ''),
-            { yes: otLabel(a, b), cap: cap?.label, no: '不加班' });
+            (after ? t('{0} 加班上限到 {1}（{2}）。', col.dataset.name || '', fmt(limit), which) : t('{0} 加班上限從 {1}（{2}）。', col.dataset.name || '', fmt(limit), which))
+                + (need > room ? t('這次會超過上限，仍可以登記。') : ''),
+            { yes: otLabel(a, b), cap: cap?.label, no: t('不加班') });
         if (pick === 'yes') return { a, b, overtime: true };
         if (pick === 'cap' && cap) return { a: cap.a, b: cap.b, overtime: true };
         if (pick === 'no') return { a: na, b: nb, overtime: false };
@@ -291,7 +291,7 @@ window.t = (key, ...args) => {
             const slot = Object.assign(document.createElement('div'), { className: 'tv-slot' });
             const slots = col.querySelectorAll('.tv-slot');
             if (before) slots[0].before(slot); else slots[slots.length - 1].after(slot);
-            const off = Object.assign(document.createElement('div'), { className: 'tv-off', title: '不在班內' });
+            const off = Object.assign(document.createElement('div'), { className: 'tv-off', title: t('不在班內') });
             off.style.top = `${(row - s2) / n2 * 100}%`;
             off.style.height = `${60 / n2 * 100}%`;
             col.append(off);
@@ -317,7 +317,7 @@ window.t = (key, ...args) => {
     async function post(url, data) {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ __RequestVerificationToken: token(), ...data }) });
         // 失敗時把訊息記下來，重新載入後顯示在頁面上方（不用 alert()，有些瀏覽器不顯示它）
-        if (!res.ok) sessionStorage.setItem('flashError', (await res.text()) || '儲存失敗');
+        if (!res.ok) sessionStorage.setItem('flashError', (await res.text()) || t('儲存失敗'));
         location.reload();
     }
 
@@ -328,7 +328,7 @@ window.t = (key, ...args) => {
         const ghost = makeGhost(bar);
         const tip = document.createElement('div');
         tip.className = 'tv-tip alert alert-primary py-2 px-3 shadow';
-        tip.textContent = `複製「${bar.querySelector('.tv-label')?.textContent || '工作'}」：點任意一個人的任意一格放下（Esc 或點表格外面取消）`;
+        tip.textContent = t('複製「{0}」：點任意一個人的任意一格放下（Esc 或點表格外面取消）', bar.querySelector('.tv-label')?.textContent || t('工作'));
         document.body.append(tip);
         document.body.classList.add('tv-copying');
         copying = { bar, info, ghost, tip, at: null, col: null };
@@ -385,14 +385,14 @@ window.t = (key, ...args) => {
             b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); closeMenu(); fn(); });
             menu.append(b);
         };
-        item('修改', () => { location.href = bar.href; });
-        item('複製', () => startCopy(bar));
+        item(t('修改'), () => { location.href = bar.href; });
+        item(t('複製'), () => startCopy(bar));
         menu.append(Object.assign(document.createElement('div'), { className: 'dropdown-divider' }));
-        item('刪除', () => {
+        item(t('刪除'), () => {
             const f = document.createElement('form');
             f.method = 'post';
             f.action = `${tv.dataset.delete}/${bar.dataset.id}`;
-            f.dataset.confirm = '確定刪除這筆工作？派給的人都會一起取消。';
+            f.dataset.confirm = t('確定刪除這筆工作？派給的人都會一起取消。');
             f.hidden = true;
             f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: '__RequestVerificationToken', value: token() }));
             document.body.append(f);
@@ -673,13 +673,13 @@ window.t = (key, ...args) => {
         }
         // 有 <label> 就沿用 label 的文字當名稱；格式放在 title 當補充說明
         if (input.getAttribute('aria-label')) text.setAttribute('aria-label', input.getAttribute('aria-label'));
-        else if (!text.id || !document.querySelector(`label[for="${text.id}"]`)) text.setAttribute('aria-label', month ? '年/月' : '年/月/日');
-        text.title = month ? '格式：年/月，例如 2026/12' : '格式：年/月/日，例如 2026/12/07（也可以打 20261207）';
+        else if (!text.id || !document.querySelector(`label[for="${text.id}"]`)) text.setAttribute('aria-label', month ? t('年/月') : t('年/月/日'));
+        text.title = month ? t('格式：年/月，例如 2026/12') : t('格式：年/月/日，例如 2026/12/07（也可以打 20261207）');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-outline-secondary date-pick';
         btn.textContent = '📅';
-        btn.title = month ? '選月份' : '從月曆選日期';
+        btn.title = month ? t('選月份') : t('從月曆選日期');
         btn.setAttribute('aria-label', btn.title);
         btn.disabled = input.disabled;
 
@@ -736,7 +736,7 @@ window.t = (key, ...args) => {
     close.type = 'button';
     close.className = 'btn-close';
     close.dataset.bsDismiss = 'alert';
-    close.setAttribute('aria-label', '關閉');
+    close.setAttribute('aria-label', t('關閉'));
     box.append(close);
     main.prepend(box);
 })();
