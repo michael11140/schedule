@@ -3,8 +3,7 @@
 @model Schedule.Web.Controllers.TodayViewModel
 @* 工作分配（首頁，原本的「今日」）：不用登入就看得到；登入時才能新增、拖曳、修改工作和編輯每日備註。 *@
 @{
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"]; // i18n-skip：星期（T6b）
-    ViewData["Title"] = Model.Date == Model.Today ? L["工作分配"].Value : $"{L["工作分配"].Value} {Model.Date:M/d}";
+    ViewData["Title"] = Model.Date == Model.Today ? L["工作分配"].Value : $"{L["工作分配"].Value} {DateText.Date(Model.Date)}";
     var total = Model.Working.Sum(g => g.People.Count);
     var canEdit = User.Identity?.IsAuthenticated == true;
     var d = Model.Date.ToString("yyyy-MM-dd");
@@ -12,7 +11,7 @@
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
     <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["前一天"]">‹</a>
-    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）@L["工作分配"]</h1> @* i18n-skip：日期與星期格式（T6b） *@
+    <h1 class="h4 mb-0 mx-1">@L["{0}工作分配", DateText.DateWithWeekday(Model.Date, L)]</h1>
     <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["後一天"]">›</a>
     @if (Model.Date != Model.Today)
     {
@@ -43,7 +42,7 @@ else
             <div class="card-body py-2">
                 <input type="hidden" name="date" value="@d" />
                 <label for="note" class="form-label small fw-semibold mb-1">@L["每日備註"]
-                    @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">@L["最後修改"] @at.ToLocalTime().ToString("M/d HH:mm")</span> }
+                    @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">@L["最後修改"] @DateText.DateAndTime(at.ToLocalTime())</span> }
                 </label>
                 <div class="d-flex gap-2 align-items-start">
                     <textarea id="note" name="content" class="form-control form-control-sm" rows="2" maxlength="2000"

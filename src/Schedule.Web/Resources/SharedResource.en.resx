@@ -161,4 +161,140 @@
   <data name="班組與輪班" xml:space="preserve"><value>Crews &amp; rotations</value></data>
   <data name="國定假日" xml:space="preserve"><value>Public holidays</value></data>
   <data name="產線與機台" xml:space="preserve"><value>Lines &amp; equipment</value></data>
+  <!-- T6b：請假、加班、工作表單、月班表、統計 -->
+  <data name="1. 哪一天、什麼時候" xml:space="preserve"><value>1. Date and time</value></data>
+  <data name="1. 誰要加班" xml:space="preserve"><value>1. Who works overtime</value></data>
+  <data name="1. 誰要請假" xml:space="preserve"><value>1. Who is on leave</value></data>
+  <data name="2. 假別" xml:space="preserve"><value>2. Leave type</value></data>
+  <data name="2. 做什麼" xml:space="preserve"><value>2. What to do</value></data>
+  <data name="2. 哪一天、幾點到幾點" xml:space="preserve"><value>2. Date and time range</value></data>
+  <data name="3. 什麼時候" xml:space="preserve"><value>3. When</value></data>
+  <data name="3. 備註（選填）" xml:space="preserve"><value>3. Note (optional)</value></data>
+  <data name="3. 派給誰" xml:space="preserve"><value>3. Assign to</value></data>
+  <data name="4. 備註（選填）" xml:space="preserve"><value>4. Note (optional)</value></data>
+  <data name="{0} {1} / {2} 小時" xml:space="preserve"><value>{0} {1} / {2} h</value></data>
+  <data name="{0} {1}　{2}{3}{4}{5}{6}{7}" xml:space="preserve"><value>{0} {1} · {2}{3}{4}{5}{6}{7}</value></data>
+  <data name="{0} 加班時數" xml:space="preserve"><value>{0} overtime hours</value></data>
+  <data name="{0} 班表" xml:space="preserve"><value>{0} schedule</value></data>
+  <data name="{0} 當天 {1} / {2} 小時" xml:space="preserve"><value>{0} that day {1} / {2} h</value></data>
+  <data name="{0} 還沒有班表。" xml:space="preserve"><value>No schedule for {0} yet.</value></data>
+  <data name="{0}加班" xml:space="preserve"><value>{0} overtime</value></data>
+  <data name="{0}工作分配" xml:space="preserve"><value>{0} task assignments</value></data>
+  <data name="{0}請假" xml:space="preserve"><value>{0} leave</value></data>
+  <data name="{0}（{1} 人）" xml:space="preserve"><value>{0} ({1} staff)</value></data>
+  <data name="{0}（{1}）" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="（{0}）" xml:space="preserve"><value> ({0})</value></data>
+  <data name="　加班 {0} 小時" xml:space="preserve"><value> · Overtime {0} h</value></data>
+  <data name="　請假 {0}" xml:space="preserve"><value> · Leave {0}</value></data>
+  <data name="、" xml:space="preserve"><value>, </value></data>
+  <data name="；" xml:space="preserve"><value>; </value></data>
+  <data name="上個月" xml:space="preserve"><value>Previous month</value></data>
+  <data name="下個月" xml:space="preserve"><value>Next month</value></data>
+  <data name="上半天" xml:space="preserve"><value>First half</value></data>
+  <data name="下半天" xml:space="preserve"><value>Second half</value></data>
+  <data name="上限" xml:space="preserve"><value>Limit</value></data>
+  <data name="例如：換模後試產 50 片" xml:space="preserve"><value>e.g. trial run of 50 pieces after a mold change</value></data>
+  <data name="修改工作" xml:space="preserve"><value>Edit task</value></data>
+  <data name="全部人員" xml:space="preserve"><value>All staff</value></data>
+  <data name="刪除這筆加班" xml:space="preserve"><value>Delete this overtime</value></data>
+  <data name="刪除這筆工作" xml:space="preserve"><value>Delete this task</value></data>
+  <data name="刪除這筆請假" xml:space="preserve"><value>Delete this leave</value></data>
+  <data name="加班時數" xml:space="preserve"><value>Overtime hours</value></data>
+  <data name="勾選的人班別不同，請自己填時間。" xml:space="preserve"><value>The selected people are on different shifts. Please enter the times yourself.</value></data>
+  <data name="匯出 CSV" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="合計" xml:space="preserve"><value>Total</value></data>
+  <data name="回加班列表" xml:space="preserve"><value>Back to overtime list</value></data>
+  <data name="回加班清單" xml:space="preserve"><value>Back to overtime list</value></data>
+  <data name="回工作分配" xml:space="preserve"><value>Back to task assignments</value></data>
+  <data name="回請假列表" xml:space="preserve"><value>Back to leave list</value></data>
+  <data name="回請假清單" xml:space="preserve"><value>Back to leave list</value></data>
+  <data name="固定 {0} ＋ 登記 {1}" xml:space="preserve"><value>Fixed {0} + registered {1}</value></data>
+  <data name=" ＋ 國定假日 {0}" xml:space="preserve"><value> + public holiday {0}</value></data>
+  <data name="固定加班" xml:space="preserve"><value>Fixed overtime</value></data>
+  <data name="家裡有事" xml:space="preserve"><value>Family matter</value></data>
+  <data name="工作分配：" xml:space="preserve"><value>Task assignments:</value></data>
+  <data name="已請：" xml:space="preserve"><value>Taken: </value></data>
+  <data name="已選 {0} 人" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="從下班 {0} 開始" xml:space="preserve"><value>Start from end of shift {0}</value></data>
+  <data name="搜尋姓名或工號" xml:space="preserve"><value>Search name or employee no.</value></data>
+  <data name="整個班" xml:space="preserve"><value>Whole shift</value></data>
+  <data name="整天" xml:space="preserve"><value>Full day</value></data>
+  <data name="新增" xml:space="preserve"><value>Add</value></data>
+  <data name="新增加班" xml:space="preserve"><value>Add overtime</value></data>
+  <data name="新增請假" xml:space="preserve"><value>Add leave</value></data>
+  <data name="有 {0} 人超過上限。" xml:space="preserve"><value>{0} staff over the limit.</value></data>
+  <data name="本月" xml:space="preserve"><value>This month</value></data>
+  <data name="本月累計" xml:space="preserve"><value>Monthly total</value></data>
+  <data name="本月請假時數" xml:space="preserve"><value>Leave hours this month</value></data>
+  <data name="沒有班表" xml:space="preserve"><value>No schedule</value></data>
+  <data name="班別顏色對照" xml:space="preserve"><value>Shift colors</value></data>
+  <data name="當天" xml:space="preserve"><value>That day</value></data>
+  <data name="登記" xml:space="preserve"><value>Register</value></data>
+  <data name="登記加班" xml:space="preserve"><value>Registered overtime</value></data>
+  <data name="登記後會超過每日工時上限（仍可登記）：" xml:space="preserve"><value>Over the daily hours limit after registering (can still register): </value></data>
+  <data name="登記後會超過每月加班上限（仍可登記）：" xml:space="preserve"><value>Over the monthly overtime limit after registering (can still register): </value></data>
+  <data name="確定刪除 {0} {1} {2}–{3} 的{4}？" xml:space="preserve"><value>Delete {4} for {0} on {1}, {2}–{3}?</value></data>
+  <data name="確定刪除 {0} {1} {2}–{3} 的加班？" xml:space="preserve"><value>Delete overtime for {0} on {1}, {2}–{3}?</value></data>
+  <data name="確定刪除這筆加班？" xml:space="preserve"><value>Delete this overtime?</value></data>
+  <data name="確定刪除這筆工作？派給的人都會一起取消。" xml:space="preserve"><value>Delete this task? It will be removed for everyone assigned.</value></data>
+  <data name="確定刪除這筆請假？" xml:space="preserve"><value>Delete this leave?</value></data>
+  <data name="篩選人員" xml:space="preserve"><value>Filter by staff</value></data>
+  <data name="結束時間" xml:space="preserve"><value>End time</value></data>
+  <data name="結束要晚於開始。" xml:space="preserve"><value>End must be after start.</value></data>
+  <data name="編輯" xml:space="preserve"><value>Edit</value></data>
+  <data name="編輯加班" xml:space="preserve"><value>Edit overtime</value></data>
+  <data name="編輯請假" xml:space="preserve"><value>Edit leave</value></data>
+  <data name="複製來的，選好要派給誰再按新增" xml:space="preserve"><value>Copied. Choose who to assign, then click Add.</value></data>
+  <data name="複製成新工作" xml:space="preserve"><value>Copy as new task</value></data>
+  <data name="說明（選填）" xml:space="preserve"><value>Description (optional)</value></data>
+  <data name="請假時數" xml:space="preserve"><value>Leave hours</value></data>
+  <data name="請選擇" xml:space="preserve"><value>Select</value></data>
+  <data name="超出班的部分幫他報加班" xml:space="preserve"><value>Register the part outside the shift as overtime</value></data>
+  <data name="超過 {0}" xml:space="preserve"><value>over by {0}</value></data>
+  <data name="超過一個班：登記時依每天的班切開計算" xml:space="preserve"><value>Spans more than one shift: calculated per day's shift when registered</value></data>
+  <data name="趕貨" xml:space="preserve"><value>Rush order</value></data>
+  <data name="載入人員中…" xml:space="preserve"><value>Loading staff…</value></data>
+  <data name="輪休班組" xml:space="preserve"><value>Crews on rest</value></data>
+  <data name="這個月沒有加班。" xml:space="preserve"><value>No overtime this month.</value></data>
+  <data name="這個月沒有請假。" xml:space="preserve"><value>No leave this month.</value></data>
+  <data name="這個月還沒有班表。" xml:space="preserve"><value>No schedule for this month yet.</value></data>
+  <data name="這個月還沒有登記加班。" xml:space="preserve"><value>No overtime registered this month.</value></data>
+  <data name="這個月還沒有登記請假。" xml:space="preserve"><value>No leave registered this month.</value></data>
+  <data name="這天不是上班日，不用請假：" xml:space="preserve"><value>Not a working day, no leave needed: </value></data>
+  <data name="這天沒有人上班。" xml:space="preserve"><value>No one is working this day.</value></data>
+  <data name="這天沒有班表，無法登記：" xml:space="preserve"><value>No schedule on this day, cannot register: </value></data>
+  <data name="還沒有使用中的假別，請到「設定 → 假別」新增。" xml:space="preserve"><value>No active leave types. Add one under Settings → Leave types.</value></data>
+  <data name="還沒有在職人員，請先到「設定 → 人員」新增。" xml:space="preserve"><value>No active staff yet. Add some under Settings → Staff.</value></data>
+  <data name="還沒有工作項目，請到「設定 → 工作項目」新增。" xml:space="preserve"><value>No task items yet. Add one under Settings → Task items.</value></data>
+  <data name="開始時間" xml:space="preserve"><value>Start time</value></data>
+  <data name="開始那天已經有請假：" xml:space="preserve"><value>Already on leave on the start day: </value></data>
+  <data name="開新增頁，帶入這筆的時間和內容；再選要派給誰（也可以換日期）" xml:space="preserve"><value>Open the add page with this task's time and details filled in; then choose who to assign (you can also change the date)</value></data>
+  <data name="顏色對照" xml:space="preserve"><value>Color legend</value></data>
+  <data name="顏色對照表" xml:space="preserve"><value>Color legend</value></data>
+  <data name="（不指定）" xml:space="preserve"><value>(Not specified)</value></data>
+  <data name="（先選產線）" xml:space="preserve"><value>(Select a line first)</value></data>
+  <data name="（手動）" xml:space="preserve"><value> (manual)</value></data>
+  <data name="（換一天，或先產生班表）" xml:space="preserve"><value> (pick another day, or generate the schedule first)</value></data>
+  <data name="＝當天下班時間" xml:space="preserve"><value>= end of shift that day</value></data>
+  <!-- 日期與星期（DateText） -->
+  <data name="日" xml:space="preserve"><value>Sun</value></data>
+  <data name="一" xml:space="preserve"><value>Mon</value></data>
+  <data name="二" xml:space="preserve"><value>Tue</value></data>
+  <data name="三" xml:space="preserve"><value>Wed</value></data>
+  <data name="四" xml:space="preserve"><value>Thu</value></data>
+  <data name="五" xml:space="preserve"><value>Fri</value></data>
+  <data name="六" xml:space="preserve"><value>Sat</value></data>
+  <data name="{0} 年 {1}" xml:space="preserve"><value>{1} {0}</value></data>
+  <data name="1 月" xml:space="preserve"><value>January</value></data>
+  <data name="2 月" xml:space="preserve"><value>February</value></data>
+  <data name="3 月" xml:space="preserve"><value>March</value></data>
+  <data name="4 月" xml:space="preserve"><value>April</value></data>
+  <data name="5 月" xml:space="preserve"><value>May</value></data>
+  <data name="6 月" xml:space="preserve"><value>June</value></data>
+  <data name="7 月" xml:space="preserve"><value>July</value></data>
+  <data name="8 月" xml:space="preserve"><value>August</value></data>
+  <data name="9 月" xml:space="preserve"><value>September</value></data>
+  <data name="10 月" xml:space="preserve"><value>October</value></data>
+  <data name="11 月" xml:space="preserve"><value>November</value></data>
+  <data name="12 月" xml:space="preserve"><value>December</value></data>
 </root>

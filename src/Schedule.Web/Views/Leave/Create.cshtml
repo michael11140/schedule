@@ -2,34 +2,34 @@
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.LeavePageModel
 @{
-    ViewData["Title"] = "新增請假";
+    ViewData["Title"] = L["新增請假"].Value;
 }
 
 <div class="d-flex align-items-center gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month" class="btn btn-outline-secondary btn-sm">‹ 回請假列表</a>
-    <h1 class="h4 mb-0">新增請假</h1>
+    <a asp-action="Index" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month" class="btn btn-outline-secondary btn-sm">‹ @L["回請假列表"]</a>
+    <h1 class="h4 mb-0">@L["新增請假"]</h1>
 </div>
 
 <div class="card mb-4" style="max-width: 980px">
     <div class="card-body">
         <form asp-action="Create" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
-            <h3 class="ot-step">1. 誰要請假</h3>
+            <h3 class="ot-step">@L["1. 誰要請假"]</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="small text-muted" id="lv-count"></span>
                 <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
-                       placeholder="搜尋姓名或工號" id="lv-search" />
+                       placeholder="@L["搜尋姓名或工號"]" id="lv-search" />
             </div>
             <div id="lv-people" class="ot-people"
                  data-url="@Url.Action("DayInfo")"
-                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
+                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">@L["載入人員中…"]</div>
             <span asp-validation-for="Input.EmpNos" class="text-danger small d-block"></span>
 
-            <h3 class="ot-step mt-4">2. 假別</h3>
+            <h3 class="ot-step mt-4">@L["2. 假別"]</h3>
             <div class="lv-types">
                 @if (Model.Types.Count == 0)
                 {
-                    <span class="text-muted small">還沒有使用中的假別，請到「設定 → 假別」新增。</span>
+                    <span class="text-muted small">@L["還沒有使用中的假別，請到「設定 → 假別」新增。"]</span>
                 }
                 @foreach (var t in Model.Types)
                 {
@@ -41,7 +41,7 @@
             </div>
 
             <span asp-validation-for="Input.LeaveCode" class="text-danger small d-block"></span>
-            <h3 class="ot-step mt-4">3. 什麼時候</h3>
+            <h3 class="ot-step mt-4">@L["3. 什麼時候"]</h3>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Input.From" class="form-label"></label>
@@ -49,7 +49,7 @@
                     <span asp-validation-for="Input.From" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
-                    <label class="form-label">開始時間</label>
+                    <label class="form-label">@L["開始時間"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
                     <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
@@ -59,7 +59,7 @@
                     <span asp-validation-for="Input.To" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
-                    <label class="form-label">結束時間</label>
+                    <label class="form-label">@L["結束時間"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
                     <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
@@ -69,11 +69,11 @@
                 <span class="ms-2 fw-semibold" id="lv-hours"></span>
             </div>
 
-            <h3 class="ot-step mt-4">4. 備註（選填）</h3>
-            <input asp-for="Input.Note" class="form-control" placeholder="家裡有事" aria-label="備註" />
+            <h3 class="ot-step mt-4">@L["4. 備註（選填）"]</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="@L["家裡有事"]" aria-label="@L["備註"]" />
             <span asp-validation-for="Input.Note" class="text-danger small"></span>
             <div id="lv-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
-            <button type="submit" class="btn btn-primary mt-3">登記</button>
+            <button type="submit" class="btn btn-primary mt-3">@L["登記"]</button>
         </form>
     </div>
 </div>
@@ -91,6 +91,26 @@
     const warn = document.getElementById('lv-warn');
     const quick = document.getElementById('lv-quick');
     const hoursEl = document.getElementById('lv-hours');
+    const TXT = @Json.Serialize(new
+    {
+        picked = L["已選 {0} 人"].Value,
+        noSchedule = L["這天沒有班表，無法登記："].Value,
+        notWorking = L["這天不是上班日，不用請假："].Value,
+        taken = L["開始那天已經有請假："].Value,
+        endAfterStart = L["結束要晚於開始。"].Value,
+        mixed = L["勾選的人班別不同，請自己填時間。"].Value,
+        firstHalf = L["上半天"].Value,
+        secondHalf = L["下半天"].Value,
+        whole = L["整個班"].Value,
+        overShift = L["超過一個班：登記時依每天的班切開計算"].Value,
+        hour = L["小時"].Value,
+        noPeople = L["還沒有在職人員，請先到「設定 → 人員」新增。"].Value,
+        alreadyTaken = L["已請："].Value,
+        sep = L["、"].Value,
+        sepSemi = L["；"].Value,
+        paren = L["{0}（{1}）"].Value,
+    });
+    const fillFmt = (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]);
     const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
     let people = [];
     let timesManual = !!start.value;
@@ -147,18 +167,18 @@
 
     function update() {
         const checked = checkedPeople();
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
+        count.textContent = checked.length ? fillFmt(TXT.picked, checked.length) : '';
         const msgs = [];
         const single = dayDiff() === 0;
         const none = checked.filter(p => !p.hasSchedule);
         const off = checked.filter(p => p.hasSchedule && !p.working);
-        if (single && none.length) msgs.push('這天沒有班表，無法登記：' + none.map(p => p.name).join('、'));
-        if (single && off.length) msgs.push('這天不是上班日，不用請假：' + off.map(p => `${p.name}（${p.label}）`).join('、'));
+        if (single && none.length) msgs.push(TXT.noSchedule + none.map(p => p.name).join(TXT.sep));
+        if (single && off.length) msgs.push(TXT.notWorking + off.map(p => fillFmt(TXT.paren, p.name, p.label)).join(TXT.sep));
         const taken = checked.filter(p => p.taken.length);
-        if (taken.length) msgs.push('開始那天已經有請假：' + taken.map(p => `${p.name} ${p.taken.join('、')}`).join('；'));
+        if (taken.length) msgs.push(TXT.taken + taken.map(p => `${p.name} ${p.taken.join(TXT.sep)}`).join(TXT.sepSemi));
         if (from.value && to.value && start.value && end.value
             && (to.value < from.value || (to.value === from.value && end.value <= start.value)))
-            msgs.push('結束要晚於開始。');
+            msgs.push(TXT.endAfterStart);
         warn.hidden = msgs.length === 0;
         warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
 
@@ -166,7 +186,7 @@
         hoursEl.textContent = '';
         const s = commonShift();
         if (!s) {
-            if (checked.filter(p => p.working).length > 1) quick.textContent = '勾選的人班別不同，請自己填時間。';
+            if (checked.filter(p => p.working).length > 1) quick.textContent = TXT.mixed;
             return;
         }
         if (!timesManual && !start.value) {
@@ -177,10 +197,10 @@
         }
         const options = [];
         if (s.breaks.length) {
-            options.push(['上半天', s.start, s.breaks[0][0]]);
-            options.push(['下半天', s.breaks[0][1], s.end]);
+            options.push([TXT.firstHalf, s.start, s.breaks[0][0]]);
+            options.push([TXT.secondHalf, s.breaks[0][1], s.end]);
         }
-        options.push(['整個班', s.start, s.end]);
+        options.push([TXT.whole, s.start, s.end]);
         for (const [label, a, b] of options) {
             const btn = document.createElement('button');
             btn.type = 'button'; btn.className = 'btn btn-outline-secondary btn-sm me-1';
@@ -190,13 +210,13 @@
         }
         if (start.value && end.value) {
             const h = leaveHours(s);
-            hoursEl.textContent = h === null ? '超過一個班：登記時依每天的班切開計算' : `= ${fmt(h)} 小時`;
+            hoursEl.textContent = h === null ? TXT.overShift : `= ${fmt(h)} ${TXT.hour}`;
         }
     }
 
     function render() {
         box.replaceChildren();
-        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
+        if (!people.length) { box.textContent = TXT.noPeople; update(); return; }
         const q = search.value.trim().toLowerCase();
         for (const p of people) {
             const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);
@@ -216,7 +236,7 @@
             pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
             if (p.hasSchedule) pill.style.background = p.color;
             pill.textContent = p.label;
-            if (p.taken.length) pill.title = '已請：' + p.taken.join('、');
+            if (p.taken.length) pill.title = TXT.alreadyTaken + p.taken.join(TXT.sep);
             label.append(cb, name, pill);
             box.append(label);
         }

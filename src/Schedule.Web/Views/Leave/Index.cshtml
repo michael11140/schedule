@@ -2,29 +2,28 @@
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.LeavePageModel
 @{
-    ViewData["Title"] = "請假";
+    ViewData["Title"] = L["請假"].Value;
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
     var typeCodes = Model.Totals.SelectMany(t => t.ByType.Keys).Distinct().ToHashSet();
     var totalTypes = Model.Types.Where(t => typeCodes.Contains(t.Code)).ToList();
     var canEdit = User.Identity?.IsAuthenticated == true;   // 沒登入只能看清單，不能新增、修改、刪除
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h4 mb-0 me-2">請假</h1>
-    @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ 新增請假</a> }
+    <h1 class="h4 mb-0 me-2">@L["請假"]</h1>
+    @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ @L["新增請假"]</a> }
 </div>
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
-    <h2 class="h5 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")請假</h2>
-    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
+    <h2 class="h5 mb-0 mx-1">@L["{0}請假", DateText.Month(Model.First, L)]</h2>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["下個月"]">›</a>
     <form method="get" asp-action="Index" class="ms-auto">
         <input type="hidden" name="year" value="@Model.First.Year" />
         <input type="hidden" name="month" value="@Model.First.Month" />
-        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="篩選人員">
-            <option value="">全部人員</option>
+        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="@L["篩選人員"]">
+            <option value="">@L["全部人員"]</option>
             @foreach (var p in Model.People)
             {
                 <option value="@p.EmpNo" selected="@(p.EmpNo == Model.Emp)">@p.Name @p.EmpNo</option>
@@ -38,22 +37,22 @@
         <div class="card table-responsive">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
-                    <tr><th>日期</th><th>人員</th><th>假別</th><th>時間</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
+                    <tr><th>@L["日期"]</th><th>@L["人員"]</th><th>@L["假別"]</th><th>@L["時間"]</th><th class="text-end">@L["時數"]</th><th>@L["備註"]</th><th></th></tr>
                 </thead>
                 <tbody>
                 @if (Model.Rows.Count == 0)
                 {
-                    <tr><td colspan="7" class="text-center text-muted py-4">這個月還沒有登記請假。</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">@L["這個月還沒有登記請假。"]</td></tr>
                 }
                 @foreach (var r in Model.Rows)
                 {
                     <tr>
-                        <td class="text-nowrap">@r.Leave.WorkDate.ToString("M/d") <span class="text-muted small">@week[(int)r.Leave.WorkDate.DayOfWeek]</span></td>
+                        <td class="text-nowrap">@DateText.Date(r.Leave.WorkDate) <span class="text-muted small">@DateText.Weekday(r.Leave.WorkDate.DayOfWeek, L)</span></td>
                         <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Leave.EmpNo</span></td>
                         <td><span class="day-pill" style="background:@(r.Type?.Color ?? "#fff")">@(r.Type?.Name ?? r.Leave.LeaveCode)</span></td>
                         <td class="text-nowrap">
                             @r.Leave.StartTime.ToString("HH:mm")–@r.Leave.EndTime.ToString("HH:mm")
-                            @if (r.FullDay) { <span class="text-muted small">整天</span> }
+                            @if (r.FullDay) { <span class="text-muted small">@L["整天"]</span> }
                             <div class="text-muted small">@r.ShiftName</div>
                         </td>
                         <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
@@ -61,10 +60,10 @@
                         <td class="text-end text-nowrap">
                             @if (canEdit)
                             {
-                                <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
+                                <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a>
                                 <form asp-action="Delete" asp-route-id="@r.Leave.Id" method="post" class="d-inline"
-                                      data-confirm="確定刪除 @r.Name @r.Leave.WorkDate.ToString("M/d") @r.Leave.StartTime.ToString("HH:mm")–@r.Leave.EndTime.ToString("HH:mm") 的@(r.Type?.Name ?? "請假")？">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                                      data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的{4}？", r.Name, DateText.Date(r.Leave.WorkDate), r.Leave.StartTime.ToString("HH:mm"), r.Leave.EndTime.ToString("HH:mm"), r.Type?.Name ?? L["請假"].Value]">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                                 </form>
                             }
                         </td>
@@ -77,19 +76,19 @@
     <div class="col-xl-4">
         <div class="card">
             <div class="card-body">
-                <h3 class="h6">本月請假時數</h3>
+                <h3 class="h6">@L["本月請假時數"]</h3>
                 @if (Model.Totals.Count == 0)
                 {
-                    <div class="text-muted small">這個月沒有請假。</div>
+                    <div class="text-muted small">@L["這個月沒有請假。"]</div>
                 }
                 else
                 {
                     <table class="table table-sm small mb-0">
                         <thead>
                             <tr>
-                                <th>人員</th>
+                                <th>@L["人員"]</th>
                                 @foreach (var t in totalTypes) { <th class="text-end"><span class="swatch" style="background:@t.Color"></span>@t.Name</th> }
-                                <th class="text-end">合計</th>
+                                <th class="text-end">@L["合計"]</th>
                             </tr>
                         </thead>
                         <tbody>

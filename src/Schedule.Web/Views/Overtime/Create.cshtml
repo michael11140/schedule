@@ -2,30 +2,30 @@
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.OvertimePageModel
 @{
-    ViewData["Title"] = "新增加班";
+    ViewData["Title"] = L["新增加班"].Value;
 }
 
 <div class="d-flex align-items-center gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month" class="btn btn-outline-secondary btn-sm">‹ 回加班列表</a>
-    <h1 class="h4 mb-0">新增加班</h1>
+    <a asp-action="Index" asp-route-year="@Model.First.Year" asp-route-month="@Model.First.Month" class="btn btn-outline-secondary btn-sm">‹ @L["回加班列表"]</a>
+    <h1 class="h4 mb-0">@L["新增加班"]</h1>
 </div>
 
 <div class="card mb-4" style="max-width: 980px">
     <div class="card-body">
         <form asp-action="Create" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
-            <h3 class="ot-step">1. 誰要加班</h3>
+            <h3 class="ot-step">@L["1. 誰要加班"]</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="small text-muted" id="ot-count"></span>
                 <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px"
-                       placeholder="搜尋姓名或工號" id="ot-search" />
+                       placeholder="@L["搜尋姓名或工號"]" id="ot-search" />
             </div>
             <div id="ot-people" class="ot-people"
                  data-url="@Url.Action("DayInfo")"
-                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">載入人員中…</div>
+                 data-selected="@System.Text.Json.JsonSerializer.Serialize(Model.Input.EmpNos)">@L["載入人員中…"]</div>
             <span asp-validation-for="Input.EmpNos" class="text-danger small d-block"></span>
 
-            <h3 class="ot-step mt-4">2. 哪一天、幾點到幾點</h3>
+            <h3 class="ot-step mt-4">@L["2. 哪一天、幾點到幾點"]</h3>
             <div class="row g-3">
                 <div class="col-sm-3">
                     <label asp-for="Input.Date" class="form-label"></label>
@@ -33,13 +33,13 @@
                     <span asp-validation-for="Input.Date" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
-                    <label class="form-label">開始</label>
+                    <label class="form-label">@L["開始"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start)' />
                     <div id="ot-suggest" class="small mt-1"></div>
                     <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3">
-                    <label class="form-label">結束</label>
+                    <label class="form-label">@L["結束"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End)' />
                     <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
@@ -52,11 +52,11 @@
             </div>
             <div class="mt-2">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
 
-            <h3 class="ot-step mt-4">3. 備註（選填）</h3>
-            <input asp-for="Input.Note" class="form-control" placeholder="趕貨" aria-label="備註" />
+            <h3 class="ot-step mt-4">@L["3. 備註（選填）"]</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="@L["趕貨"]" aria-label="@L["備註"]" />
             <span asp-validation-for="Input.Note" class="text-danger small"></span>
             <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
-            <button type="submit" class="btn btn-primary mt-3">登記</button>
+            <button type="submit" class="btn btn-primary mt-3">@L["登記"]</button>
         </form>
     </div>
 </div>
@@ -69,7 +69,24 @@
     const end = document.getElementById('Input_End');
     const breakEl = document.getElementById('Input_BreakMinutes');
     const hoursEl = document.getElementById('ot-hours');
-    const TXT = @Json.Serialize(new { same = L["開始和結束相同"].Value, hour = L["小時"].Value, rest = L["（區間 {0} － 休息 {1}）"].Value });
+    const TXT = @Json.Serialize(new
+    {
+        same = L["開始和結束相同"].Value,
+        hour = L["小時"].Value,
+        rest = L["（區間 {0} － 休息 {1}）"].Value,
+        picked = L["已選 {0} 人"].Value,
+        noSchedule = L["這天沒有班表，無法登記："].Value,
+        changeDay = L["（換一天，或先產生班表）"].Value,
+        dayOver = L["登記後會超過每日工時上限（仍可登記）："].Value,
+        dayOverItem = L["{0} 當天 {1} / {2} 小時"].Value,
+        monthOver = L["登記後會超過每月加班上限（仍可登記）："].Value,
+        monthOverItem = L["{0} {1} / {2} 小時"].Value,
+        fromEnd = L["從下班 {0} 開始"].Value,
+        isEnd = L["＝當天下班時間"].Value,
+        noPeople = L["還沒有在職人員，請先到「設定 → 人員」新增。"].Value,
+        sep = L["、"].Value,
+    });
+    const fillFmt = (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]);
     // 休息：預設＝加班區間和班別休息時段的重疊分鐘；使用者手動改過（或表單送出被退回）就不再自動帶入
     let breakManual = breakEl.dataset.manual === '1';
     breakEl.addEventListener('input', () => { breakManual = true; update(); });
@@ -124,14 +141,14 @@
         hoursEl.textContent = h === null ? '—' : start.value === end.value ? TXT.same
             : fmt(h) + ' ' + TXT.hour + (Number(breakEl.value) ? ' ' + TXT.rest.replace('{0}', fmt((sp[1] - sp[0]) / 60)).replace('{1}', fmt(Number(breakEl.value) / 60)) : '');
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
-        count.textContent = checked.length ? `已選 ${checked.length} 人` : '';
+        count.textContent = checked.length ? fillFmt(TXT.picked, checked.length) : '';
         const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
         const over = h ? checked.filter(p => p.total + h > p.cap) : [];
         const msgs = [];
         const noSchedule = checked.filter(p => !p.hasSchedule);
-        if (noSchedule.length) msgs.push('這天沒有班表，無法登記：' + noSchedule.map(p => p.name).join('、') + '（換一天，或先產生班表）');
-        if (dayOver.length) msgs.push('登記後會超過每日工時上限（仍可登記）：' + dayOver.map(p => `${p.name} 當天 ${fmt(p.dayHours + h)} / ${fmt(p.dayCap)} 小時`).join('、'));
-        if (over.length) msgs.push('登記後會超過每月加班上限（仍可登記）：' + over.map(p => `${p.name} ${fmt(p.total + h)} / ${fmt(p.cap)} 小時`).join('、'));
+        if (noSchedule.length) msgs.push(TXT.noSchedule + noSchedule.map(p => p.name).join(TXT.sep) + TXT.changeDay);
+        if (dayOver.length) msgs.push(TXT.dayOver + dayOver.map(p => fillFmt(TXT.dayOverItem, p.name, fmt(p.dayHours + h), fmt(p.dayCap))).join(TXT.sep));
+        if (over.length) msgs.push(TXT.monthOver + over.map(p => fillFmt(TXT.monthOverItem, p.name, fmt(p.total + h), fmt(p.cap))).join(TXT.sep));
         warn.hidden = msgs.length === 0;
         warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
         suggest(checked);
@@ -159,17 +176,17 @@
             if (t === start.value) continue;
             const b = document.createElement('button');
             b.type = 'button'; b.className = 'btn btn-link btn-sm p-0 me-2';
-            b.textContent = `從下班 ${t} 開始`;
+            b.textContent = fillFmt(TXT.fromEnd, t);
             b.addEventListener('click', () => qtimeSet('Input_Start', t));
             suggestEl.append(b);
         }
         if (ends.length === 1 && start.value === ends[0])
-            suggestEl.append(Object.assign(document.createElement('span'), { className: 'text-muted', textContent: '＝當天下班時間' }));
+            suggestEl.append(Object.assign(document.createElement('span'), { className: 'text-muted', textContent: TXT.isEnd }));
     }
 
     function render() {
         box.replaceChildren();
-        if (!people.length) { box.textContent = '還沒有在職人員，請先到「設定 → 人員」新增。'; update(); return; }
+        if (!people.length) { box.textContent = TXT.noPeople; update(); return; }
         const q = search.value.trim().toLowerCase();
         for (const p of people) {
             const hit = !q || p.name.toLowerCase().includes(q) || p.empNo.toLowerCase().includes(q);

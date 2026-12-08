@@ -2,17 +2,16 @@
 @model Schedule.Web.Controllers.TaskFormModel
 @{
     var isNew = Model.Id is null;
-    ViewData["Title"] = isNew ? "新增工作" : "修改工作";
+    ViewData["Title"] = isNew ? L["新增工作"].Value : L["修改工作"].Value;
     var date = Model.Input.Date ?? DateOnly.FromDateTime(DateTime.Today);
     var d = date.ToString("yyyy-MM-dd");
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
     var json = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 }
 
 <div class="d-flex align-items-center gap-2 mb-3">
-    <a asp-controller="Today" asp-action="Index" asp-route-date="@d" class="btn btn-outline-secondary btn-sm">‹ 回工作分配</a>
-    <h1 class="h4 mb-0">@(isNew ? "新增工作" : "修改工作")</h1>
-    @if (Model.CopyFrom is not null) { <span class="badge text-bg-info">複製來的，選好要派給誰再按新增</span> }
+    <a asp-controller="Today" asp-action="Index" asp-route-date="@d" class="btn btn-outline-secondary btn-sm">‹ @L["回工作分配"]</a>
+    <h1 class="h4 mb-0">@(isNew ? L["新增工作"] : L["修改工作"])</h1>
+    @if (Model.CopyFrom is not null) { <span class="badge text-bg-info">@L["複製來的，選好要派給誰再按新增"]</span> }
 </div>
 
 <div class="card mb-4" style="max-width: 980px">
@@ -20,10 +19,10 @@
         <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
 
-            <h3 class="ot-step">1. 哪一天、什麼時候</h3>
+            <h3 class="ot-step">@L["1. 哪一天、什麼時候"]</h3>
             <div class="row g-3 align-items-end">
                 <div class="col-sm-3">
-                    <label class="form-label" for="Input_Date">日期</label>
+                    <label class="form-label" for="Input_Date">@L["日期"]</label>
                     @if (isNew)
                     {
                         <input type="date" id="Input_Date" name="Input.Date" value="@d" class="form-control" />
@@ -37,51 +36,51 @@
                 <div class="col-sm-2">
                     <div class="form-check mb-2">
                         <input type="checkbox" class="form-check-input" id="Input_WholeShift" name="Input.WholeShift" value="true" checked="@Model.Input.WholeShift" />
-                        <label class="form-check-label" for="Input_WholeShift">整個班</label>
+                        <label class="form-check-label" for="Input_WholeShift">@L["整個班"]</label>
                         <input type="hidden" name="Input.WholeShift" value="false" />
                     </div>
                 </div>
                 <div class="col-sm-3 tk-time">
-                    <label class="form-label">開始時間</label>
+                    <label class="form-label">@L["開始時間"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start, 5)' />
                     <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3 tk-time">
-                    <label class="form-label">結束時間</label>
+                    <label class="form-label">@L["結束時間"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.End", "Input_End", Model.Input.End, 5)' />
                     <span asp-validation-for="Input.End" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-12 tk-time">
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="Input_Overtime" name="Input.Overtime" value="true" checked="@Model.Input.Overtime" />
-                        <label class="form-check-label" for="Input_Overtime">超出班的部分幫他報加班</label>
+                        <label class="form-check-label" for="Input_Overtime">@L["超出班的部分幫他報加班"]</label>
                         <input type="hidden" name="Input.Overtime" value="false" />
                     </div>
                 </div>
             </div>
 
-            <h3 class="ot-step mt-4">2. 做什麼</h3>
+            <h3 class="ot-step mt-4">@L["2. 做什麼"]</h3>
             <div class="row g-3">
                 <div class="col-sm-4">
-                    <label class="form-label" for="Input_LineCode">產線</label>
+                    <label class="form-label" for="Input_LineCode">@L["產線"]</label>
                     <select id="Input_LineCode" name="Input.LineCode" class="form-select">
-                        <option value="">（不指定）</option>
+                        <option value="">@L["（不指定）"]</option>
                         @foreach (var l in Model.Lines)
                         {
-                            <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@l.Name@(l.IsActive ? "" : "（停用）")</option>
+                            <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@l.Name@(l.IsActive ? "" : L["（停用）"].Value)</option>
                         }
                     </select>
                     <span asp-validation-for="Input.LineCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
-                    <label class="form-label" for="Input_EquipmentCode">機台</label>
+                    <label class="form-label" for="Input_EquipmentCode">@L["機台"]</label>
                     <select id="Input_EquipmentCode" name="Input.EquipmentCode" class="form-select"
                             data-value="@Model.Input.EquipmentCode"
                             data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Equipments, json)"></select>
                     <span asp-validation-for="Input.EquipmentCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
-                    <label class="form-label" for="Input_ItemCode">工作項目</label>
+                    <label class="form-label" for="Input_ItemCode">@L["工作項目"]</label>
                     <select id="Input_ItemCode" name="Input.ItemCode" class="form-select"
                             data-value="@Model.Input.ItemCode"
                             data-list="@System.Text.Json.JsonSerializer.Serialize(Model.Items, json)"></select>
@@ -89,21 +88,21 @@
                     <span asp-validation-for="Input.ItemCode" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-12">
-                    <label class="form-label" for="Input_Description">說明（選填）</label>
-                    <input id="Input_Description" name="Input.Description" value="@Model.Input.Description" maxlength="200" class="form-control" placeholder="例如：換模後試產 50 片" />
+                    <label class="form-label" for="Input_Description">@L["說明（選填）"]</label>
+                    <input id="Input_Description" name="Input.Description" value="@Model.Input.Description" maxlength="200" class="form-control" placeholder="@L["例如：換模後試產 50 片"]" />
                 </div>
             </div>
 
-            <h3 class="ot-step mt-4">3. 派給誰</h3>
+            <h3 class="ot-step mt-4">@L["3. 派給誰"]</h3>
             <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="small text-muted" id="tk-count"></span>
-                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px" placeholder="搜尋姓名或工號" id="tk-search" />
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px" placeholder="@L["搜尋姓名或工號"]" id="tk-search" />
             </div>
             <span asp-validation-for="Input.EmpNos" class="text-danger small d-block mb-1"></span>
             <div class="tk-people">
                 @if (Model.People.Count == 0)
                 {
-                    <div class="text-muted small p-2">這天沒有人上班。</div>
+                    <div class="text-muted small p-2">@L["這天沒有人上班。"]</div>
                 }
                 @foreach (var g in Model.People)
                 {
@@ -124,10 +123,10 @@
             </div>
 
             <div class="d-flex align-items-center gap-2 mt-4">
-                <button type="submit" class="btn btn-primary">@(isNew ? "新增" : "儲存")</button>
+                <button type="submit" class="btn btn-primary">@(isNew ? L["新增"] : L["儲存"])</button>
                 @if (!isNew)
                 {
-                    <a asp-action="Create" asp-route-copy="@Model.Id" class="btn btn-outline-secondary" title="開新增頁，帶入這筆的時間和內容；再選要派給誰（也可以換日期）">複製成新工作</a>
+                    <a asp-action="Create" asp-route-copy="@Model.Id" class="btn btn-outline-secondary" title="@L["開新增頁，帶入這筆的時間和內容；再選要派給誰（也可以換日期）"]">@L["複製成新工作"]</a>
                 }
             </div>
         </form>
@@ -135,8 +134,8 @@
         @if (!isNew)
         {
             <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="mt-4 pt-3 border-top"
-                  data-confirm="確定刪除這筆工作？派給的人都會一起取消。">
-                <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆工作</button>
+                  data-confirm="@L["確定刪除這筆工作？派給的人都會一起取消。"]">
+                <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除這筆工作"]</button>
             </form>
         }
     </div>
@@ -154,6 +153,16 @@
     const search = document.getElementById('tk-search');
     const count = document.getElementById('tk-count');
     const date = document.getElementById('Input_Date');
+    const TXT = @Json.Serialize(new
+    {
+        any = L["（不指定）"].Value,
+        pickLine = L["（先選產線）"].Value,
+        pick = L["請選擇"].Value,
+        noItems = L["還沒有工作項目，請到「設定 → 工作項目」新增。"].Value,
+        picked = L["已選 {0} 人"].Value,
+        paren = L["（{0}）"].Value,
+    });
+    const fillFmt = (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]);
     const equipments = JSON.parse(equip.dataset.list || '[]');
     const items = JSON.parse(item.dataset.list || '[]');
     const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
@@ -165,9 +174,9 @@
     // 機台：只列出所選產線的
     function fillEquip(keep) {
         const want = keep ?? equip.value;
-        equip.replaceChildren(opt('', line.value ? '（不指定）' : '（先選產線）'));
+        equip.replaceChildren(opt('', line.value ? TXT.any : TXT.pickLine));
         for (const e of equipments.filter(e => e.line === line.value))
-            equip.append(opt(e.code, e.name + (e.type ? `（${e.type}）` : '')));
+            equip.append(opt(e.code, e.name + (e.type ? fillFmt(TXT.paren, e.type) : '')));
         equip.value = [...equip.options].some(o => o.value === want) ? want : '';
         equip.disabled = !line.value;
         fillItems();
@@ -179,14 +188,14 @@
         const e = equipments.find(x => x.code === equip.value);
         const type = e && e.type ? e.type.toLowerCase() : null;
         const ok = items.filter(i => !type || i.types.length === 0 || i.types.some(t => t.toLowerCase() === type));
-        item.replaceChildren(opt('', '請選擇'));
+        item.replaceChildren(opt('', TXT.pick));
         const groups = new Map();
         for (const i of ok) {
             if (!groups.has(i.cat)) { const g = document.createElement('optgroup'); g.label = i.cat; groups.set(i.cat, g); item.append(g); }
             groups.get(i.cat).append(opt(i.code, i.name));
         }
         item.value = [...item.options].some(o => o.value === want) ? want : '';
-        hint.textContent = items.length ? '' : '還沒有工作項目，請到「設定 → 工作項目」新增。';
+        hint.textContent = items.length ? '' : TXT.noItems;
     }
 
     function filterPeople() {
@@ -198,7 +207,7 @@
     }
     function countPeople() {
         const n = document.querySelectorAll('.tk-people input:checked').length;
-        count.textContent = n ? `已選 ${n} 人` : '';
+        count.textContent = n ? fillFmt(TXT.picked, n) : '';
     }
 
     whole.addEventListener('change', syncTimes);

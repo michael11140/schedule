@@ -1,32 +1,33 @@
+@using Schedule.Web.Services
 @using Schedule.Web.Data.Entities
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.OvertimeInput
 @{
-    ViewData["Title"] = "編輯加班";
+    ViewData["Title"] = L["編輯加班"].Value;
     var ot = (Overtime)ViewBag.Ot;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">編輯加班</h1>
-    <a asp-action="Index" asp-route-year="@ot.WorkDate.Year" asp-route-month="@ot.WorkDate.Month" class="ms-auto small">回加班清單</a>
+    <h1 class="h4 mb-0">@L["編輯加班"]</h1>
+    <a asp-action="Index" asp-route-year="@ot.WorkDate.Year" asp-route-month="@ot.WorkDate.Month" class="ms-auto small">@L["回加班清單"]</a>
 </div>
 
 <div class="card" style="max-width: 640px">
     <div class="card-body">
         <p class="mb-3">
             <strong>@ot.Attendance!.Employee!.Name</strong> <span class="text-muted">@ot.EmpNo</span>
-            　@ot.WorkDate.ToString("yyyy'/'MM'/'dd")
+            　@DateText.Date(ot.WorkDate)
         </p>
         <form asp-action="Edit" asp-route-id="@ot.Id" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-3">
                 <div class="col-sm-4">
-                    <label class="form-label">開始</label>
+                    <label class="form-label">@L["開始"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Start", "Start", Model.Start)' />
                     <span asp-validation-for="Start" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-4">
-                    <label class="form-label">結束</label>
+                    <label class="form-label">@L["結束"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("End", "End", Model.End)' />
                     <span asp-validation-for="End" class="text-danger small d-block"></span>
                 </div>
@@ -42,12 +43,12 @@
                     <span asp-validation-for="Note" class="text-danger small"></span>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+            <button type="submit" class="btn btn-primary mt-4">@L["儲存"]</button>
         </form>
 
         <form asp-action="Delete" asp-route-id="@ot.Id" method="post" class="mt-4 pt-3 border-top"
-              data-confirm="確定刪除這筆加班？">
-            <button type="submit" class="btn btn-outline-danger btn-sm">刪除這筆加班</button>
+              data-confirm="@L["確定刪除這筆加班？"]">
+            <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除這筆加班"]</button>
         </form>
     </div>
 </div>

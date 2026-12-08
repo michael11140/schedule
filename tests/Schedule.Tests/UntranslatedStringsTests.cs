@@ -21,6 +21,11 @@ public class UntranslatedStringsTests(ITestOutputHelper output)
         "Views/Home/",
         "Views/Today/",
         "Views/Account/",
+        "Views/Leave/",
+        "Views/Overtime/",
+        "Views/Tasks/",
+        "Views/Schedule/",
+        "Views/Stats/",
         "Views/_ViewStart",
         "Views/_ViewImports",
     ];

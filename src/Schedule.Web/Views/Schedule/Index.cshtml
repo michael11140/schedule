@@ -2,10 +2,9 @@
 @using Schedule.Web.Services
 @model Schedule.Web.Controllers.MonthViewModel
 @{
-    ViewData["Title"] = $"{Model.First:yyyy 年 M 月} 班表";
+    ViewData["Title"] = L["{0} 班表", DateText.Month(Model.First, L)].Value;
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
 
     DayLook Look(Attendance a) => DayLook.Of(a, Model.Shifts, Model.Types);
 
@@ -18,7 +17,7 @@
         if (leaves is not { Count: > 0 } || shift is null) return (look.Short, look.Color, null, "");
 
         var hours = leaves.Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime));
-        var text = string.Join("、", leaves.Select(l =>
+        var text = string.Join(L["、"].Value, leaves.Select(l =>
             $"{Model.LeaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? l.LeaveCode} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
         var bands = LeaveCalculator.Bands(shift, leaves, Model.LeaveTypes);
         if (a.AttendanceCode == Codes.Attendance.Leave)
@@ -38,10 +37,10 @@
         var look = Look(a);
         var shift = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Leave && a.ShiftCode is { } s && Model.Shifts.TryGetValue(s, out var st)
             ? $" {st.AttendStart:HH\\:mm}–{st.AttendEnd:HH\\:mm}" : "";
-        var otText = ot is { } h ? $"　加班 {OvertimeCalculator.Format(h)} 小時" : "";
-        var lvText = leaveText.Length > 0 ? $"　請假 {leaveText}" : "";
-        var tkText = Model.Tasks.TryGetValue((e.EmpNo, a.WorkDate), out var tk) ? "\n工作分配：\n" + string.Join("\n", tk) : "";
-        return $"{e.Name} {a.WorkDate:M/d}　{look.Name}{shift}{lvText}{otText}{(a.IsManual ? "（手動）" : "")}{tkText}";
+        var otText = ot is { } h ? L["　加班 {0} 小時", OvertimeCalculator.Format(h)].Value : "";
+        var lvText = leaveText.Length > 0 ? L["　請假 {0}", leaveText].Value : "";
+        var tkText = Model.Tasks.TryGetValue((e.EmpNo, a.WorkDate), out var tk) ? "\n" + L["工作分配："].Value + "\n" + string.Join("\n", tk) : "";
+        return L["{0} {1}　{2}{3}{4}{5}{6}{7}", e.Name, DateText.Date(a.WorkDate), look.Name, shift, lvText, otText, a.IsManual ? L["（手動）"].Value : "", tkText].Value;
     }
     // 圖例：使用中的班別時段 + 上班、請假以外的出勤狀態 + 使用中的假別
     var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (s.Name, s.Color))
@@ -51,25 +50,25 @@
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
-    <h1 class="h4 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")</h1>
-    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
-    <a asp-action="Index" class="btn btn-link btn-sm">本月</a>
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-outline-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
+    <h1 class="h4 mb-0 mx-1">@DateText.Month(Model.First, L)</h1>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="@L["下個月"]">›</a>
+    <a asp-action="Index" class="btn btn-link btn-sm">@L["本月"]</a>
     @* 顏色對照表：平常收起來，按右上角的小圖示才展開 *@
     <div class="dropdown ms-auto">
         <button type="button" class="btn btn-outline-secondary btn-sm legend-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
-                aria-expanded="false" title="顏色對照表" aria-label="顏色對照表">
+                aria-expanded="false" title="@L["顏色對照表"]" aria-label="@L["顏色對照表"]">
             <span class="legend-dots" aria-hidden="true">@foreach (var (_, color) in legend.Take(4)) {<i style="background:@color"></i>}</span>
-            <span class="ms-1 align-middle">班別顏色對照</span>
+            <span class="ms-1 align-middle">@L["班別顏色對照"]</span>
         </button>
         <div class="dropdown-menu dropdown-menu-end legend small p-2">
-            <div class="fw-semibold mb-1">顏色對照</div>
+            <div class="fw-semibold mb-1">@L["顏色對照"]</div>
             @foreach (var (name, color) in legend)
             {
                 <div class="legend-row"><span style="background:@color">&nbsp;</span>@name</div>
             }
-            <div class="legend-row"><span class="ot-legend">+2</span>加班時數</div>
-            <div class="legend-row"><span class="lv-legend">-4</span>請假時數</div>
+            <div class="legend-row"><span class="ot-legend">+2</span>@L["加班時數"]</div>
+            <div class="legend-row"><span class="lv-legend">-4</span>@L["請假時數"]</div>
         </div>
     </div>
 </div>
@@ -81,8 +80,8 @@
 else if (Model.Groups.Count == 0)
 {
     <div class="alert alert-info d-flex align-items-center gap-3">
-        <span>@Model.First.ToString("yyyy 年 M 月") 還沒有班表。</span>
-        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a>
+        <span>@L["{0} 還沒有班表。", DateText.Month(Model.First, L)]</span>
+        <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">@L["產生班表"]</a>
     </div>
 }
 else
@@ -92,18 +91,18 @@ else
         <table class="sched">
             <thead>
                 <tr>
-                    <th class="name">人員</th>
+                    <th class="name">@L["人員"]</th>
                     @foreach (var d in Model.Dates)
                     {
                         var wk = (int)d.DayOfWeek;
                         var holiday = Model.Holidays.GetValueOrDefault(d);
                         <th class="@(wk is 0 or 6 ? "weekend" : "") @(holiday is null ? "" : "holiday") @(d == Model.Today ? "today" : "")" title="@holiday">
-                            @d.Day<br /><small>@week[wk]</small>
+                            @d.Day<br /><small>@DateText.Weekday(d.DayOfWeek, L)</small>
                         </th>
                     }
                 </tr>
                 <tr class="rest-row">
-                    <th class="name">輪休班組</th>
+                    <th class="name">@L["輪休班組"]</th>
                     @foreach (var d in Model.Dates)
                     {
                         <th>@Model.RestingCrews.GetValueOrDefault(d)</th>
@@ -113,7 +112,7 @@ else
             <tbody>
             @foreach (var g in Model.Groups)
             {
-                <tr class="group"><td colspan="@(Model.Last.Day + 1)">@g.Title（@g.Rows.Count 人）</td></tr>
+                <tr class="group"><td colspan="@(Model.Last.Day + 1)">@L["{0}（{1} 人）", g.Title, g.Rows.Count]</td></tr>
                 @foreach (var r in g.Rows)
                 {
                     <tr>
@@ -128,7 +127,7 @@ else
                             }
                             else
                             {
-                                <td class="cell empty" title="沒有班表"></td>
+                                <td class="cell empty" title="@L["沒有班表"]"></td>
                             }
                         }
                     </tr>

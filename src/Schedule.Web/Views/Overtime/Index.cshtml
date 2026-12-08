@@ -2,27 +2,26 @@
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.OvertimePageModel
 @{
-    ViewData["Title"] = "加班";
+    ViewData["Title"] = L["加班"].Value;
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
     var canEdit = User.Identity?.IsAuthenticated == true;   // 沒登入只能看清單，不能新增、修改、刪除
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h4 mb-0 me-2">加班</h1>
-    @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ 新增加班</a> }
+    <h1 class="h4 mb-0 me-2">@L["加班"]</h1>
+    @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ @L["新增加班"]</a> }
 </div>
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="上個月">‹</a>
-    <h2 class="h5 mb-0 mx-1">@Model.First.ToString("yyyy 年 M 月")加班</h2>
-    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="下個月">›</a>
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
+    <h2 class="h5 mb-0 mx-1">@L["{0}加班", DateText.Month(Model.First, L)]</h2>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["下個月"]">›</a>
     <form method="get" asp-action="Index" class="ms-auto">
         <input type="hidden" name="year" value="@Model.First.Year" />
         <input type="hidden" name="month" value="@Model.First.Month" />
-        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()">
-            <option value="">全部人員</option>
+        <select name="emp" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="@L["篩選人員"]">
+            <option value="">@L["全部人員"]</option>
             @foreach (var p in Model.People)
             {
                 <option value="@p.EmpNo" selected="@(p.EmpNo == Model.Emp)">@p.Name @p.EmpNo</option>
@@ -36,17 +35,17 @@
         <div class="card table-responsive">
             <table class="table table-hover mb-0 align-middle">
                 <thead class="table-light">
-                    <tr><th>日期</th><th>人員</th><th>當天</th><th>時間</th><th class="text-end">@L["休息"]</th><th class="text-end">時數</th><th>備註</th><th></th></tr>
+                    <tr><th>@L["日期"]</th><th>@L["人員"]</th><th>@L["當天"]</th><th>@L["時間"]</th><th class="text-end">@L["休息"]</th><th class="text-end">@L["時數"]</th><th>@L["備註"]</th><th></th></tr>
                 </thead>
                 <tbody>
                 @if (Model.Rows.Count == 0)
                 {
-                    <tr><td colspan="8" class="text-center text-muted py-4">這個月還沒有登記加班。</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">@L["這個月還沒有登記加班。"]</td></tr>
                 }
                 @foreach (var r in Model.Rows)
                 {
                     <tr>
-                        <td class="text-nowrap">@r.Ot.WorkDate.ToString("M/d") <span class="text-muted small">@week[(int)r.Ot.WorkDate.DayOfWeek]</span></td>
+                        <td class="text-nowrap">@DateText.Date(r.Ot.WorkDate) <span class="text-muted small">@DateText.Weekday(r.Ot.WorkDate.DayOfWeek, L)</span></td>
                         <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Ot.EmpNo</span></td>
                         <td><span class="day-pill" style="background:@r.Day.Color">@r.Day.Name</span></td>
                         <td class="text-nowrap">@r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm")</td>
@@ -56,10 +55,10 @@
                         <td class="text-end text-nowrap">
                             @if (canEdit)
                             {
-                                <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">編輯</a>
+                                <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a>
                                 <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
-                                      data-confirm="確定刪除 @r.Name @r.Ot.WorkDate.ToString("M/d") @r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm") 的加班？">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                                      data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的加班？", r.Name, DateText.Date(r.Ot.WorkDate), r.Ot.StartTime.ToString("HH:mm"), r.Ot.EndTime.ToString("HH:mm")]">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                                 </form>
                             }
                         </td>
@@ -72,17 +71,17 @@
     <div class="col-xl-4">
         <div class="card">
             <div class="card-body">
-                <h3 class="h6">本月累計</h3>
+                <h3 class="h6">@L["本月累計"]</h3>
                 @if (Model.Totals.Count == 0)
                 {
-                    <div class="text-muted small">這個月沒有加班。</div>
+                    <div class="text-muted small">@L["這個月沒有加班。"]</div>
                 }
                 @foreach (var t in Model.Totals)
                 {
                     var pct = t.Total.Cap > 0 ? Math.Min(100, (double)(t.Total.Total / t.Total.Cap) * 100) : 100;
-                    <div class="ot-total" title="固定 @OvertimeCalculator.Format(t.Total.Fixed) ＋ 登記 @OvertimeCalculator.Format(t.Total.Registered)@(t.Total.Holiday > 0 ? $" ＋ 國定假日 {OvertimeCalculator.Format(t.Total.Holiday)}" : "") 小時">
+                    <div class="ot-total" title="@L["固定 {0} ＋ 登記 {1}", OvertimeCalculator.Format(t.Total.Fixed), OvertimeCalculator.Format(t.Total.Registered)]@(t.Total.Holiday > 0 ? L[" ＋ 國定假日 {0}", OvertimeCalculator.Format(t.Total.Holiday)].Value : "") @L["小時"]">
                         <span class="text-truncate">@t.Name</span>
-                        <div class="progress" role="progressbar" aria-label="@t.Name 加班時數">
+                        <div class="progress" role="progressbar" aria-label="@L["{0} 加班時數", t.Name]">
                             <div class="progress-bar @(t.Total.IsOver ? "bg-danger" : "bg-success")" style="width:@pct.ToString("0")%"></div>
                         </div>
                         <span class="@(t.Total.IsOver ? "text-danger fw-semibold" : "")">
