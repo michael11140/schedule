@@ -1,11 +1,11 @@
 @model Schedule.Web.Controllers.SetupInput
-@{ ViewData["Title"] = "建立管理員"; }
+@{ ViewData["Title"] = L["建立管理員"].Value; }
 
 <div class="row justify-content-center mt-5">
     <div class="col-sm-8 col-md-5 col-lg-4">
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                <h1 class="h4 mb-2">建立第一組管理員</h1>
+                <h1 class="h4 mb-2">@L["建立第一組管理員"]</h1>
                 <form asp-action="Setup" method="post">
                     @foreach (var f in new[] { "Username", "DisplayName", "Password", "ConfirmPassword" })
                     {
@@ -16,7 +16,7 @@
                             @Html.ValidationMessage(f, null, new { @class = "text-danger small" })
                         </div>
                     }
-                    <button type="submit" class="btn btn-primary w-100 mt-2">建立並登入</button>
+                    <button type="submit" class="btn btn-primary w-100 mt-2">@L["建立並登入"]</button>
                 </form>
             </div>
         </div>

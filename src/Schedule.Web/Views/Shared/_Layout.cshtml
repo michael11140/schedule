@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - 排班系統</title>
+    <title>@ViewData["Title"] - @L["排班系統"]</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
@@ -17,14 +17,14 @@
         var langSwitch = Context.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("Features:LanguageSwitch");
         var curLang = System.Globalization.CultureInfo.CurrentUICulture.Name == "en" ? "en" : "zh-TW";
         // site.js 的 t(key) 用到的字串（中文原文當 key）。新增 JS 文字時在這裡加 key，並在 SharedResource.en.resx 補英文。
-        string[] jsKeys = ["確認刪除", "確定刪除", "確認", "取消", "儲存失敗"];
+        var jsKeys = new[] { L["確認刪除"], L["確定刪除"], L["確認"], L["取消"], L["儲存失敗"] };
     }
     <header class="app-header">
         <nav class="navbar navbar-expand-md navbar-dark bg-primary py-1">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Today" asp-action="Index">排班系統</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Today" asp-action="Index">@L["排班系統"]</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"
-                        aria-controls="nav" aria-expanded="false" aria-label="切換選單">
+                        aria-controls="nav" aria-expanded="false" aria-label="@L["切換選單"]">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="nav">
@@ -35,7 +35,7 @@
                             <li class="nav-item">
                                 <a class="nav-link @(on ? "active" : "")" aria-current="@(on ? "page" : null)"
                                    asp-area="@NavMenu.VisibleItems(s, User)[0].Area" asp-controller="@NavMenu.VisibleItems(s, User)[0].Controller" asp-action="@NavMenu.VisibleItems(s, User)[0].Action"
-                                   title="@(s.NeedsLogin && !loggedIn ? "需要管理登入" : null)">@s.Title@if (s.NeedsLogin && !loggedIn) {<span class="lock" aria-label="需要登入">🔒</span>}</a>
+                                   title="@(s.NeedsLogin && !loggedIn ? L["需要管理登入"].Value : null)">@L[s.Title]@if (s.NeedsLogin && !loggedIn) {<span class="lock" aria-label="@L["需要登入"]">🔒</span>}</a>
                             </li>
                         }
                     </ul>
@@ -46,7 +46,7 @@
                                 <form asp-area="" asp-controller="Home" asp-action="SetLanguage" method="post" class="d-inline">
                                     <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
                                     <select name="culture" class="form-select form-select-sm d-inline-block w-auto my-1" aria-label="LANGUAGE" onchange="this.form.submit()">
-                                        <option value="zh-TW" selected="@(curLang == "zh-TW")">中文</option>
+                                        <option value="zh-TW" selected="@(curLang == "zh-TW")">中文</option> @* i18n-skip：語言名稱不翻譯 *@
                                         <option value="en" selected="@(curLang == "en")">English</option>
                                     </select>
                                 </form>
@@ -56,13 +56,13 @@
                         {
                             <li class="nav-item">
                                 <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-link nav-link">登出（@User.Identity!.Name）</button>
+                                    <button type="submit" class="btn btn-link nav-link">@L["登出（{0}）", User.Identity!.Name!]</button>
                                 </form>
                             </li>
                         }
                         else
                         {
-                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">管理登入</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">@L["管理登入"]</a></li>
                         }
                     </ul>
                 </div>
@@ -70,13 +70,13 @@
         </nav>
         @if (curSection is not null && NavMenu.VisibleItems(curSection, User) is { Length: > 1 } subItems)
         {
-            <nav class="sub-nav" aria-label="@curSection.Title">
+            <nav class="sub-nav" aria-label="@L[curSection.Title]">
                 <div class="container-fluid px-4">
                     @foreach (var i in subItems)
                     {
                         var on = i == curItem;
                         <a class="@(on ? "active" : "")" aria-current="@(on ? "page" : null)"
-                           asp-area="@i.Area" asp-controller="@i.Controller" asp-action="@i.Action">@i.Title@if (i.NeedsLogin && !loggedIn) {<span class="lock">🔒</span>}</a>
+                           asp-area="@i.Area" asp-controller="@i.Controller" asp-action="@i.Action">@L[i.Title]@if (i.NeedsLogin && !loggedIn) {<span class="lock">🔒</span>}</a>
                     }
                 </div>
             </nav>
@@ -88,21 +88,21 @@
             {
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                     @msg
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@L["關閉"]"></button>
                 </div>
             }
             @if (TempData["Warning"] is string warn)
             {
                 <div class="alert alert-warning alert-dismissible fade show" role="alert">
                     @warn
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@L["關閉"]"></button>
                 </div>
             }
             @if (TempData["Error"] is string err)
             {
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                     @err
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@L["關閉"]"></button>
                 </div>
             }
             @RenderBody()
@@ -110,7 +110,7 @@
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script>window.i18n = @Json.Serialize(jsKeys.ToDictionary(k => k, k => L[k].Value));</script>
+    <script>window.i18n = @Json.Serialize(jsKeys.ToDictionary(k => k.Name, k => k.Value));</script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

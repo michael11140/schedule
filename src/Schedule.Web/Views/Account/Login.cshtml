@@ -1,11 +1,11 @@
 @model Schedule.Web.Controllers.LoginInput
-@{ ViewData["Title"] = "管理登入"; }
+@{ ViewData["Title"] = L["管理登入"].Value; }
 
 <div class="row justify-content-center mt-5">
     <div class="col-sm-8 col-md-5 col-lg-4">
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                <h1 class="h4 mb-2">管理登入</h1>
+                <h1 class="h4 mb-2">@L["管理登入"]</h1>
                 <div class="mb-3"></div>
                 <form asp-action="Login" method="post">
                     <input type="hidden" asp-for="ReturnUrl" />
@@ -20,7 +20,7 @@
                         <input asp-for="Password" class="form-control" autocomplete="current-password" />
                         <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
-                    <button type="submit" class="btn btn-primary w-100">登入</button>
+                    <button type="submit" class="btn btn-primary w-100">@L["登入"]</button>
                 </form>
             </div>
         </div>

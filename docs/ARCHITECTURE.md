@@ -197,6 +197,7 @@
 - **新增畫面文字**：View 寫 `@L["中文原文"]`；有參數寫 `L["{0} 在 {1} 還沒有班表", a, b]`（不用 `$"..."` 當 key）。Controller 和 Service 也用同一個 `IStringLocalizer<SharedResource>`（Service 以參數傳入，例如 `OverlapChecker.Message(L, …)`）。在 `SharedResource.en.resx`（key 就是中文原文）補一筆 `<data name="中文原文"><value>English</value></data>`。沒補的會直接顯示中文。
 - **JS 文字**：`site.js` 用 `t('中文原文', 參數…)`（`{0}` 代入參數，找不到回傳原文）。要用的 key 先登記在 `_Layout` 的 `jsKeys`，由 `window.i18n` 輸出。
 - **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。只認 cookie，不看 `Accept-Language`。
+- **漏翻檢查**：`tests/Schedule.Tests/UntranslatedStringsTests.cs` 掃 `L["…"]`／`t('…')` 的 key 是否都在 `SharedResource.en.resx`，以及字串常值、HTML 文字裡沒被 `L`／`t` 包住的中文（註解不算；DataAnnotations 的 `Display`／`ErrorMessage` 視為已包但 key 要在 resx）。只對測試裡 `DoneScopes` 列的路徑失敗，每做完一批多語言就加路徑，最後改成全部。確定不用翻的行（語言名稱、日期格式等）在該行加 `@* i18n-skip *@` 或 `// i18n-skip`。
 - **驗證**：開發環境開 `/Home/I18nCheck`，cookie 為 en 顯示 `Language test`，zh-TW 顯示 `多語言測試`。
 
 <a id="roles"></a>

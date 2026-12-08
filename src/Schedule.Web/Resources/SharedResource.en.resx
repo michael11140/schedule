@@ -117,4 +117,48 @@
   <data name="還沒有班表" xml:space="preserve"><value>No schedule yet</value></data>
   <data name="管理登入" xml:space="preserve"><value>Admin login</value></data>
   <data name="前往設定" xml:space="preserve"><value>Go to settings</value></data>
+  <!-- T6a：共用畫面（版頭、功能列、工作分配、帳號） -->
+  <data name="排班系統" xml:space="preserve"><value>Shift Scheduling</value></data>
+  <data name="切換選單" xml:space="preserve"><value>Toggle menu</value></data>
+  <data name="需要管理登入" xml:space="preserve"><value>Admin login required</value></data>
+  <data name="需要登入" xml:space="preserve"><value>Login required</value></data>
+  <data name="登出（{0}）" xml:space="preserve"><value>Log out ({0})</value></data>
+  <data name="關閉" xml:space="preserve"><value>Close</value></data>
+  <data name="時" xml:space="preserve"><value>Hour</value></data>
+  <data name="分" xml:space="preserve"><value>Minute</value></data>
+  <data name="{0} 人" xml:space="preserve"><value>{0} staff</value></data>
+  <data name="未分配 {0} 人" xml:space="preserve"><value>{0} unassigned</value></data>
+  <data name="{0} {1}（{2} 班）" xml:space="preserve"><value>{0} {1} (Crew {2})</value></data>
+  <data name="{0} 班・{1}" xml:space="preserve"><value>Crew {0} · {1}</value></data>
+  <data name="{0} 班" xml:space="preserve"><value>Crew {0}</value></data>
+  <data name="新增 {0} {1} 起的工作" xml:space="preserve"><value>Add task for {0} from {1}</value></data>
+  <data name="更多：修改、複製、刪除" xml:space="preserve"><value>More: edit, copy, delete</value></data>
+  <data name="工作分配" xml:space="preserve"><value>Task assignments</value></data>
+  <data name="前一天" xml:space="preserve"><value>Previous day</value></data>
+  <data name="後一天" xml:space="preserve"><value>Next day</value></data>
+  <data name="回到今天" xml:space="preserve"><value>Back to today</value></data>
+  <data name="選擇日期" xml:space="preserve"><value>Select date</value></data>
+  <data name="新增工作" xml:space="preserve"><value>Add task</value></data>
+  <data name="最後修改" xml:space="preserve"><value>Last edited</value></data>
+  <data name="交接事項、注意事項…（沒登入的人也看得到）" xml:space="preserve"><value>Handover notes, cautions… (visible without logging in)</value></data>
+  <data name="儲存備註" xml:space="preserve"><value>Save note</value></data>
+  <data name="這一天還沒有班表。" xml:space="preserve"><value>No schedule for this day yet.</value></data>
+  <data name="產生班表" xml:space="preserve"><value>Generate schedule</value></data>
+  <data name="上班 {0} 人" xml:space="preserve"><value>{0} working</value></data>
+  <data name="沒有顯示在上面的工作" xml:space="preserve"><value>Tasks not shown above</value></data>
+  <data name="沒有上班" xml:space="preserve"><value>Not working</value></data>
+  <data name="更新密碼" xml:space="preserve"><value>Update password</value></data>
+  <data name="帳號：{0}" xml:space="preserve"><value>Username: {0}</value></data>
+  <data name="登入" xml:space="preserve"><value>Log in</value></data>
+  <data name="建立管理員" xml:space="preserve"><value>Create admin</value></data>
+  <data name="建立第一組管理員" xml:space="preserve"><value>Create the first admin</value></data>
+  <data name="建立並登入" xml:space="preserve"><value>Create and log in</value></data>
+  <data name="班表" xml:space="preserve"><value>Schedule</value></data>
+  <data name="月班表" xml:space="preserve"><value>Monthly schedule</value></data>
+  <data name="加班請假" xml:space="preserve"><value>Overtime &amp; leave</value></data>
+  <data name="統計" xml:space="preserve"><value>Statistics</value></data>
+  <data name="設定" xml:space="preserve"><value>Settings</value></data>
+  <data name="班組與輪班" xml:space="preserve"><value>Crews &amp; rotations</value></data>
+  <data name="國定假日" xml:space="preserve"><value>Public holidays</value></data>
+  <data name="產線與機台" xml:space="preserve"><value>Lines &amp; equipment</value></data>
 </root>

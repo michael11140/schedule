@@ -3,27 +3,27 @@
 @model Schedule.Web.Controllers.TodayViewModel
 @* 工作分配（首頁，原本的「今日」）：不用登入就看得到；登入時才能新增、拖曳、修改工作和編輯每日備註。 *@
 @{
-    string[] week = ["日", "一", "二", "三", "四", "五", "六"];
-    ViewData["Title"] = Model.Date == Model.Today ? "工作分配" : $"工作分配 {Model.Date:M/d}";
+    string[] week = ["日", "一", "二", "三", "四", "五", "六"]; // i18n-skip：星期（T6b）
+    ViewData["Title"] = Model.Date == Model.Today ? L["工作分配"].Value : $"{L["工作分配"].Value} {Model.Date:M/d}";
     var total = Model.Working.Sum(g => g.People.Count);
     var canEdit = User.Identity?.IsAuthenticated == true;
     var d = Model.Date.ToString("yyyy-MM-dd");
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="前一天">‹</a>
-    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）工作分配</h1>
-    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="後一天">›</a>
+    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["前一天"]">‹</a>
+    <h1 class="h4 mb-0 mx-1">@Model.Date.ToString("yyyy 年 M 月 d 日")（@week[(int)Model.Date.DayOfWeek]）@L["工作分配"]</h1> @* i18n-skip：日期與星期格式（T6b） *@
+    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["後一天"]">›</a>
     @if (Model.Date != Model.Today)
     {
-        <a asp-action="Index" class="btn btn-link btn-sm">回到今天</a>
+        <a asp-action="Index" class="btn btn-link btn-sm">@L["回到今天"]</a>
     }
     <form method="get" class="d-flex gap-2">
-        <input type="date" name="date" value="@d" class="form-control form-control-sm" aria-label="選擇日期" onchange="this.form.submit()" />
+        <input type="date" name="date" value="@d" class="form-control form-control-sm" aria-label="@L["選擇日期"]" onchange="this.form.submit()" />
     </form>
     @if (canEdit && Model.Setup.IsComplete)
     {
-        <a asp-controller="Tasks" asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ 新增工作</a>
+        <a asp-controller="Tasks" asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ @L["新增工作"]</a>
         @if (Model.Board.Count > 0)
         {
             <button type="button" id="break-add" class="btn btn-outline-primary btn-sm">＋ @L["新增休息"]</button>
@@ -42,39 +42,39 @@ else
         <form asp-controller="Tasks" asp-action="SaveNote" method="post" class="card mb-3">
             <div class="card-body py-2">
                 <input type="hidden" name="date" value="@d" />
-                <label for="note" class="form-label small fw-semibold mb-1">每日備註
-                    @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">最後修改 @at.ToLocalTime().ToString("M/d HH:mm")</span> }
+                <label for="note" class="form-label small fw-semibold mb-1">@L["每日備註"]
+                    @if (Model.NoteUpdatedAt is { } at) { <span class="text-muted fw-normal ms-1">@L["最後修改"] @at.ToLocalTime().ToString("M/d HH:mm")</span> }
                 </label>
                 <div class="d-flex gap-2 align-items-start">
                     <textarea id="note" name="content" class="form-control form-control-sm" rows="2" maxlength="2000"
-                              placeholder="交接事項、注意事項…（沒登入的人也看得到）">@Model.Note</textarea>
-                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">儲存備註</button>
+                              placeholder="@L["交接事項、注意事項…（沒登入的人也看得到）"]">@Model.Note</textarea>
+                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">@L["儲存備註"]</button>
                 </div>
             </div>
         </form>
     }
     else if (!string.IsNullOrWhiteSpace(Model.Note))
     {
-        <div class="alert alert-light border today-note small"><span class="fw-semibold">備註　</span>@Model.Note</div>
+        <div class="alert alert-light border today-note small"><span class="fw-semibold">@L["備註"]　</span>@Model.Note</div>
     }
 
     @if (Model.Working.Count == 0 && Model.NotWorking.Count == 0)
     {
         <div class="alert alert-info d-flex align-items-center gap-3">
-            <span>這一天還沒有班表。</span>
-            @if (canEdit) { <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">產生班表</a> }
+            <span>@L["這一天還沒有班表。"]</span>
+            @if (canEdit) { <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">@L["產生班表"]</a> }
         </div>
     }
     else
     {
-        <p class="text-muted">上班 @total 人</p>
+        <p class="text-muted">@L["上班 {0} 人", total]</p>
         ViewData["Breaks"] = Model.Breaks;
         <partial name="_TaskBoard" model="new TaskBoardModel(Model.Date, Model.Board, canEdit)" />
 
         @if (canEdit && Model.Orphans.Count > 0)
         {
             <section class="today-group">
-                <h2>沒有顯示在上面的工作</h2>
+                <h2>@L["沒有顯示在上面的工作"]</h2>
                 <ul class="list-unstyled mb-0 px-3 py-2">
                     @foreach (var (t, label, people) in Model.Orphans)
                     {
@@ -89,15 +89,15 @@ else
 
         @if (Model.NotWorking.Count > 0)
         {
-            <h2 class="h6 text-muted mt-4">沒有上班</h2>
+            <h2 class="h6 text-muted mt-4">@L["沒有上班"]</h2>
             @foreach (var g in Model.NotWorking)
             {
                 <section class="today-group">
-                    <h2>@g.Title<span class="badge text-bg-secondary ms-2">@g.People.Count 人</span></h2>
+                    <h2>@g.Title<span class="badge text-bg-secondary ms-2">@L["{0} 人", g.People.Count]</span></h2>
                     <div class="people">
                         @foreach (var a in g.People)
                         {
-                            <span class="person">@a.Employee!.Name <small class="text-muted">@a.CrewCode 班</small></span>
+                            <span class="person">@a.Employee!.Name <small class="text-muted">@L["{0} 班", a.CrewCode]</small></span>
                         }
                     </div>
                 </section>
@@ -113,9 +113,9 @@ else
         <script>
             window.i18n = Object.assign(window.i18n || {}, @Json.Serialize(new[]
             {
-                "人員", "開始", "結束", "儲存", "修改", "刪除", "修改休息", "新增休息", "恢復預排", "確定刪除這段休息？",
-                "開始和結束不能相同", "把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。"
-            }.ToDictionary(k => k, k => L[k].Value)));
+                L["人員"], L["開始"], L["結束"], L["儲存"], L["修改"], L["刪除"], L["修改休息"], L["新增休息"], L["恢復預排"], L["確定刪除這段休息？"],
+                L["開始和結束不能相同"], L["把這個人這天的休息恢復成班別預排的時間？調整過的休息會被取代。"]
+            }.ToDictionary(k => k.Name, k => k.Value)));
         </script>
         <script src="~/js/breaks.js" asp-append-version="true"></script>
     }

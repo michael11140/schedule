@@ -20,20 +20,20 @@
     <section class="today-group">
         <h2>
             @g.Title <span class="text-muted fw-normal ms-2">@g.Time</span>
-            <span class="badge text-bg-secondary ms-2">@g.People.Count 人</span>
-            @if (Model.Editable && g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">未分配 @g.Unassigned 人</span> }
+            <span class="badge text-bg-secondary ms-2">@L["{0} 人", g.People.Count]</span>
+            @if (Model.Editable && g.Unassigned > 0) { <span class="badge text-bg-warning ms-1">@L["未分配 {0} 人", g.Unassigned]</span> }
         </h2>
         <div class="tv-scroll">
             <div class="tv" style="--people:@g.People.Count;--hours:@g.Hours.Count"
                  data-start="@g.Start" data-grow-min="@g.GrowMin" data-grow-max="@g.GrowMax" data-total="@(g.Hours.Count * 60)" data-date="@d"
                  data-editable="@(Model.Editable ? "1" : "0")" data-create="@Url.Action("Create", "Tasks")" data-resize="@Url.Action("Resize", "Tasks")" data-copy="@Url.Action("Copy", "Tasks")" data-move="@Url.Action("Move", "Tasks")" data-delete="@Url.Action("Delete", "Tasks")"
                  data-break-create="@Url.Action("Create", "Breaks")" data-break-update="@Url.Action("Update", "Breaks")" data-break-delete="@Url.Action("Delete", "Breaks")" data-break-restore="@Url.Action("Restore", "Breaks")">
-                <div class="tv-corner">時間</div>
+                <div class="tv-corner">@L["時間"]</div>
                 @foreach (var p in g.People)
                 {
                     var pb = breaks?.GetValueOrDefault(p.EmpNo);
-                    <div class="tv-name" title="@p.Name @p.EmpNo（@p.Crew 班）">@p.Name
-                        <small class="d-block text-muted fw-normal">@p.Crew 班・@p.EmpNo</small></div>
+                    <div class="tv-name" title="@L["{0} {1}（{2} 班）", p.Name, p.EmpNo, p.Crew]">@p.Name
+                        <small class="d-block text-muted fw-normal">@L["{0} 班・{1}", p.Crew, p.EmpNo]</small></div>
                 }
                 <div class="tv-hours">
                     @foreach (var h in g.Hours) { <div class="tv-hour">@h.ToString("HH:mm")</div> }
@@ -47,7 +47,7 @@
                             if (Model.Editable)
                             {
                                 <a class="tv-slot" asp-controller="Tasks" asp-action="Create" asp-route-date="@d" asp-route-emp="@p.EmpNo" asp-route-start="@h.ToString("HH:mm")"
-                                   title="新增 @p.Name @h.ToString("HH:mm") 起的工作" aria-label="新增 @p.Name @h.ToString("HH:mm") 起的工作"></a>
+                                   title="@L["新增 {0} {1} 起的工作", p.Name, h.ToString("HH:mm")]" aria-label="@L["新增 {0} {1} 起的工作", p.Name, h.ToString("HH:mm")]"></a>
                             }
                             else
                             {
@@ -60,7 +60,7 @@
                         }
                         @foreach (var o in p.Overtimes)
                         {
-                            <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>加班</span></div>
+                            <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>@L["加班"]</span></div>
                         }
                         @* 連續工作超過 4 小時沒休息滿 30 分鐘的整段：右緣一條琥珀細線＋「N 小時未休息」，只提醒、滑鼠穿透 *@
                         @foreach (var v in breaks?.GetValueOrDefault(p.EmpNo)?.ViolationBlocks ?? [])
@@ -91,7 +91,7 @@
                             var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
                             if (Model.Editable)
                             {
-                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" data-whole="@(b.Time == "整個班" ? "1" : null)" draggable="false"><span class="tv-grip top" title="上下拖曳改開始時間"></span><span class="tv-grip bottom" title="上下拖曳改結束時間"></span><span class="tv-menu" role="button" tabindex="0" title="更多：修改、複製、刪除" aria-label="更多">⋯</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
+                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" data-whole="@(b.Time == Schedule.Web.Services.TaskTimeline.TimeText(null, null) ? "1" : null)" draggable="false"><span class="tv-grip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-grip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-menu" role="button" tabindex="0" title="@L["更多：修改、複製、刪除"]" aria-label="@L["更多"]">⋯</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
                             }
                             else
                             {
