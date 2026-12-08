@@ -54,11 +54,13 @@
                 </div>
                 <div class="col-sm-6">
                     <label asp-for="EquipType" class="form-label"></label>
-                    <input asp-for="EquipType" class="form-control" list="equip-types" placeholder="@L["選填"]" />
+                    <select id="equip-type-select" class="form-select">
+                        <option value="">@L["（不填）"]</option>
+                        @foreach (var t in types) { <option value="@t">@t</option> }
+                        <option value="__new__">@L["＋新增類型"]</option>
+                    </select>
+                    <input asp-for="EquipType" class="form-control mt-2 d-none" placeholder="@L["選填"]" />
                     <span asp-validation-for="EquipType" class="text-danger small"></span>
-                    <datalist id="equip-types">
-                        @foreach (var t in types) { <option value="@t"></option> }
-                    </datalist>
                 </div>
             </div>
             <div class="form-check mt-3">
@@ -77,3 +79,27 @@
         }
     </div>
 </div>
+
+@section Scripts {
+<script>
+    (function () {
+        const sel = document.getElementById('equip-type-select');
+        const input = document.getElementById('EquipType');
+        const cur = (input.value || '').trim();
+        const match = Array.from(sel.options).find(o => o.value !== '__new__' && o.value.toLowerCase() === cur.toLowerCase());
+        if (cur === '') { sel.value = ''; }
+        else if (match) { sel.value = match.value; input.value = match.value; }
+        else { sel.value = '__new__'; input.classList.remove('d-none'); }
+        sel.addEventListener('change', function () {
+            if (sel.value === '__new__') {
+                input.value = '';
+                input.classList.remove('d-none');
+                input.focus();
+            } else {
+                input.value = sel.value;
+                input.classList.add('d-none');
+            }
+        });
+    })();
+</script>
+}
