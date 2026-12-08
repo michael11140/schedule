@@ -8,7 +8,14 @@ using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+// 以 Windows 服務執行時，工作目錄是 System32，所以 ContentRoot 要指定成程式所在資料夾（見 docs/DEPLOY.md）
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : default
+});
+// 不是以服務執行（開發、dotnet run）時不會有任何作用
+builder.Host.UseWindowsService(o => o.ServiceName = "ScheduleWeb");
 
 // 連線字串不含密碼（appsettings.json）；密碼另外放在 Database:Password（User Secrets 或環境變數 Database__Password）
 var csb = new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Default")
