@@ -81,7 +81,7 @@
 
 ## 1. 安裝 PostgreSQL 17（正式機）
 
-**這一步在做什麼**：裝資料庫軟體。版本要和開發機一樣是 17。
+裝資料庫軟體。版本要和開發機一樣是 17。
 
 安裝畫面的選擇和 README「1. 安裝 PostgreSQL 17」相同（Locale 選 **C**、Port 保留 5432、postgres 密碼自己記住）。
 
@@ -142,7 +142,7 @@ New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Proto
 
 ## 2. 建資料庫與帳號（正式機）
 
-**這一步在做什麼**：和 README 步驟 2 一樣，用同一份 `setup-db.sql`。把開發機的 `D:\claude\Schedule\APP\docs\setup-db.sql` 複製到正式機的 `D:\Schedule\deploy\`。
+和 README 步驟 2 一樣，用同一份 `setup-db.sql`。把開發機的 `D:\claude\Schedule\APP\docs\setup-db.sql` 複製到正式機的 `D:\Schedule\deploy\`。
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -f "D:\Schedule\deploy\setup-db.sql"
@@ -168,7 +168,7 @@ New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Proto
 
 ## 3. 打包程式（開發機）
 
-**這一步在做什麼**：把網站編譯成正式機能直接執行的檔案（自帶 .NET，正式機不用另外裝），並產生建資料表的 SQL 檔。先停掉開發機正在跑的網站。
+把網站編譯成正式機能直接執行的檔案（自帶 .NET，正式機不用另外裝），並產生建資料表的 SQL 檔。先停掉開發機正在跑的網站。
 
 3-1. 產生 `migrate.sql`：
 
@@ -217,7 +217,7 @@ cd "D:\claude\Schedule\APP"; dotnet restore src\Schedule.Web -r win-x64; dotnet 
 
 ## 5. 建資料表（正式機）
 
-**這一步在做什麼**：在空的 schedule 資料庫建 22 張資料表和初始資料（出勤狀態、假別）。之後每次更新都跑同一份檔案，只會做新的部分。
+在空的 schedule 資料庫建 22 張資料表和初始資料（出勤狀態、假別）。之後每次更新都跑同一份檔案，只會做新的部分。
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U schedule_app -d schedule -v ON_ERROR_STOP=1 -f "D:\Schedule\deploy\migrate.sql"
@@ -235,7 +235,7 @@ cd "D:\claude\Schedule\APP"; dotnet restore src\Schedule.Web -r win-x64; dotnet 
 
 ## 6. 建 Windows 服務（正式機）
 
-**這一步在做什麼**：讓網站變成 Windows 服務：開機自己啟動、當掉自己重開、不用一直開著視窗。服務名稱固定叫 `ScheduleWeb`（程式裡寫死，下面的指令都用這個名稱）。錯誤會寫進 Windows 事件檢視器的「應用程式」記錄，來源是 `Schedule.Web`。
+讓網站變成 Windows 服務：開機自己啟動、當掉自己重開、不用一直開著視窗。服務名稱固定叫 `ScheduleWeb`（程式裡寫死，下面的指令都用這個名稱）。錯誤會寫進 Windows 事件檢視器的「應用程式」記錄，來源是 `Schedule.Web`。
 
 6-1. 系統管理員 PowerShell 建服務：
 

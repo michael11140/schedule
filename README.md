@@ -41,7 +41,7 @@ Schedule.slnx
 
 ### 1. 安裝 PostgreSQL 17
 
-**這一步在做什麼**：PostgreSQL 是存放所有班表資料的資料庫軟體。開發機和正式伺服器要用同一個大版本（這裡用 17），避免開發機能用、伺服器不能用的情況。
+PostgreSQL 是存放所有班表資料的資料庫軟體。開發機和正式伺服器要用同一個大版本（這裡用 17），避免開發機能用、伺服器不能用的情況。
 
 到 <https://www.postgresql.org/download/windows/> 下載 EDB 的 17.x 安裝程式，安裝過程：
 
@@ -102,7 +102,7 @@ Get-NetFirewallRule -Direction Inbound -Enabled True | Where-Object { $_.Display
 
 ### 2. 建立資料庫與帳號
 
-**這一步在做什麼**：用超級管理員 postgres 登入，執行 `docs\setup-db.sql`，內容是：
+用超級管理員 postgres 登入，執行 `docs\setup-db.sql`，內容是：
 
 1. 建立兩個帳號 `schedule_app`、`schedule_readonly`
 2. 建立空的資料庫 `schedule`（UTF8 編碼，擁有者是 `schedule_app`，所以程式能在裡面建資料表）
@@ -143,7 +143,7 @@ Get-NetFirewallRule -Direction Inbound -Enabled True | Where-Object { $_.Display
 
 ### 3. 把 schedule_app 的密碼告訴程式
 
-**這一步在做什麼**：步驟 2 在 PostgreSQL 那邊設了 schedule_app 的密碼（裝鎖），這一步把**同一個密碼**交給程式（給鑰匙），程式連資料庫時才開得了鎖。
+步驟 2 在 PostgreSQL 那邊設了 schedule_app 的密碼（裝鎖），這一步把**同一個密碼**交給程式（給鑰匙），程式連資料庫時才開得了鎖。
 
 密碼不寫在專案檔案裡（會進 Git），而是存在 Windows 使用者資料夾的 User Secrets：
 `%APPDATA%\Microsoft\UserSecrets\e591775c-537c-4111-85a9-6851956c5542\secrets.json`
@@ -176,7 +176,7 @@ powershell -ExecutionPolicy Bypass -File "D:\claude\Schedule\APP\docs\set-db-pas
 
 ### 4. 建立資料表
 
-**這一步在做什麼**：在步驟 2 建好的空資料庫 `schedule` 裡，依照程式裡的資料表定義（`src\Schedule.Web\Data\Migrations`）建立資料表。指令有三段，用 `;` 串成一行：
+在步驟 2 建好的空資料庫 `schedule` 裡，依照程式裡的資料表定義（`src\Schedule.Web\Data\Migrations`）建立資料表。指令有三段，用 `;` 串成一行：
 
 | 指令 | 作用 |
 |---|---|
@@ -218,7 +218,7 @@ cd "D:\claude\Schedule\APP"; dotnet tool restore; dotnet ef database update --pr
 
 ### 4-1. （選用）一次匯入自己單位的班別、班組、工作項目
 
-**這一步在做什麼**：步驟 4 只建立了通用的出勤狀態。班別時段（幾點到幾點）、班組和輪班規則、工作項目是各單位自己的資料，**不寫在程式碼裡、也不進 Git**。
+步驟 4 只建立了通用的出勤狀態。班別時段（幾點到幾點）、班組和輪班規則、工作項目是各單位自己的資料，**不寫在程式碼裡、也不進 Git**。
 
 - **一般做法**：跳過這一步。網站開起來後，到「設定 → 班別時段」「設定 → 班組與輪班」「設定 → 工作項目」用畫面新增。
 - **要一次搬很多筆時**（例如把開發機的設定搬到正式伺服器）：寫成本機的 SQL 檔 `docs\company-seed.local.sql`，用 schedule_app 帳號執行。這個檔名結尾是 `.local.sql`，`.gitignore` 會排除它，不會被提交。已經有的資料不會重複新增。
@@ -237,7 +237,7 @@ cd "D:\claude\Schedule\APP"; dotnet tool restore; dotnet ef database update --pr
 
 ### 5. 執行
 
-**這一步在做什麼**：編譯並啟動網站。網站啟動後會連到資料庫，用瀏覽器就能操作。
+編譯並啟動網站。網站啟動後會連到資料庫，用瀏覽器就能操作。
 
 ```powershell
 dotnet run --project "D:\claude\Schedule\APP\src\Schedule.Web" --launch-profile http
