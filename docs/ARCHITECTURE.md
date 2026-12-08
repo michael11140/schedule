@@ -557,7 +557,9 @@
 | `CreateItem(string? cat)` GET／POST | `/Admin/TaskItems/CreateItem?cat=...` | 新增項目，類別預設為目前選的類別 | [TaskItems/Item.cshtml](#v-tasks-item) |
 | `EditItem(string id)` GET／POST | `/Admin/TaskItems/EditItem/{代碼}` | 編輯項目，可以換類別 | [TaskItems/Item.cshtml](#v-tasks-item) |
 | `DeleteItem(string id)` POST | `/Admin/TaskItems/DeleteItem/{代碼}` | 還沒排過工作的項目才刪除 | 回清單／回編輯頁顯示錯誤 |
-| `ParseEquipTypes(string?)` | （內部用） | 把「適用機台類型」的文字用逗號（`,`、`，`、`、`）拆開，去空白、去重複 | — |
+| `ParseEquipTypes(string?)` | （內部用） | 把「＋新增類型」框的文字用逗號（`,`、`，`、`、`）拆開，去空白、去重複 | — |
+| `CombineEquipTypes(checked, newText)`（static） | （內部用） | 勾選的類型＋新增框拆出的類型，不分大小寫去重複；都沒有＝不限 | — |
+| `FillChoices()` | （內部用） | 類別下拉，以及所有已有的機台類型（機台上的＋工作項目設定的），給勾選框用 | — |
 
 適用機台類型存在 `task_item_equip_types`，一個項目可以有多筆；一筆都沒有表示不限。
 
@@ -577,9 +579,9 @@
 | `CreateEquipment(string? line)` GET／POST | `/Admin/Lines/CreateEquipment?line=...` | 新增機台，產線預設為目前選的產線。機台代碼在所有產線之間不能重複 | [Lines/Equipment.cshtml](#v-lines-equipment) |
 | `EditEquipment(string id)` GET／POST | `/Admin/Lines/EditEquipment/{代碼}` | 編輯機台（名稱、機台類型、使用中）。**產線建立後不能改**：`equipments` 的 (line_code, code) 是 `tasks` 複合外鍵參照的鍵 | [Lines/Equipment.cshtml](#v-lines-equipment) |
 | `DeleteEquipment(string id)` POST | `/Admin/Lines/DeleteEquipment/{代碼}` | 還沒排過工作的機台才刪除 | 回清單／回編輯頁顯示錯誤 |
-| `FillChoices()` | （內部用） | 產線下拉，以及機台類型的建議清單（機台上已用過的＋工作項目設定的適用機台類型） | — |
+| `FillChoices()` | （內部用） | 產線下拉，以及機台類型下拉的選項（機台上已用過的＋工作項目設定的適用機台類型） | — |
 
-機台類型是文字，要和工作項目的「適用機台類型」寫法一樣（不分大小寫），工作分配時才篩得出能做的項目。
+機台類型是文字，和工作項目的「適用機台類型」比對（不分大小寫），工作分配時才篩得出能做的項目；兩邊都從同一份已有類型清單選，避免寫法不同。
 
 同一個檔案裡的資料類別：`LineInput`、`EquipmentInput`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -898,7 +900,7 @@
 <a id="v-tasks-item"></a>
 ### [Areas/Admin/Views/TaskItems/Item.cshtml](../src/Schedule.Web/Areas/Admin/Views/TaskItems/Item.cshtml)
 
-新增和編輯工作項目共用。Model 是 `TaskItemInput`。代碼、類別（下拉選單）、名稱、適用機台類型（逗號分開，留空 = 不限）、使用中；編輯時另有「刪除項目」。
+新增和編輯工作項目共用。Model 是 `TaskItemInput`。代碼、類別（下拉選單）、名稱、適用機台類型（列出所有已有類型的勾選框，加一個「＋新增類型」輸入框，可用逗號分開打多個；都不勾＝不限）、使用中；編輯時另有「刪除項目」。
 
 <a id="v-lines-index"></a>
 ### [Areas/Admin/Views/Lines/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Lines/Index.cshtml)
@@ -916,7 +918,7 @@
 <a id="v-lines-equipment"></a>
 ### [Areas/Admin/Views/Lines/Equipment.cshtml](../src/Schedule.Web/Areas/Admin/Views/Lines/Equipment.cshtml)
 
-新增和編輯機台共用。Model 是 `EquipmentInput`。代碼、產線（建立後不能改）、名稱、機台類型（輸入時會建議已用過的類型）、使用中；編輯時另有「刪除機台」。
+新增和編輯機台共用。Model 是 `EquipmentInput`。代碼、產線（建立後不能改）、名稱、機台類型（下拉：（不填）、已有的類型、「＋新增類型」，選最後一項才出現輸入框；頁尾小段 JS 把選到的值寫進 `EquipType`）、使用中；編輯時另有「刪除機台」。
 
 <a id="v-imports"></a>
 ### _ViewImports.cshtml、_ViewStart.cshtml
@@ -1084,7 +1086,7 @@ EF Core 和資料庫之間的橋樑。
 | `SettingsRules` | 同上 | 各設定頁 | 代碼格式規則和錯誤訊息 |
 | `ShiftInput` | [ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs) | 新增、編輯班別 | 代碼、名稱、格子顯示字、5 組時段的開始結束、月加班上限、每日工時上限、顏色、使用中 |
 | `TaskCategoryInput` | [TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs) | 新增、編輯工作類別 | 代碼、名稱、顏色、使用中 |
-| `TaskItemInput` | 同上 | 新增、編輯工作項目 | 代碼、類別、名稱、適用機台類型（逗號分開的文字）、使用中 |
+| `TaskItemInput` | 同上 | 新增、編輯工作項目 | 代碼、類別、名稱、`EquipTypeChoices`（勾選的類型）、`NewEquipTypes`（新增類型，逗號分開）、使用中 |
 | `LineInput` | [LinesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LinesController.cs) | 新增、編輯產線 | 代碼、名稱、區域、使用中 |
 | `EquipmentInput` | 同上 | 新增、編輯機台 | 代碼、產線、名稱、機台類型、使用中 |
 
