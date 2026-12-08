@@ -199,6 +199,7 @@
 - **語言選擇**：`POST /Home/SetLanguage`（culture＝`zh-TW`／`en`，`returnUrl` 只接受站內網址，邏輯在 `Services/LocalUrl.cs`）寫 cookie。只認 cookie，不看 `Accept-Language`。
 - **漏翻檢查**：`tests/Schedule.Tests/UntranslatedStringsTests.cs` 掃 `L["…"]`／`t('…')` 的 key 是否都在 `SharedResource.en.resx`，以及字串常值、HTML 文字裡沒被 `L`／`t` 包住的中文（註解不算；DataAnnotations 的 `Display`／`ErrorMessage` 視為已包但 key 要在 resx）。只對測試裡 `DoneScopes` 列的路徑失敗，每做完一批多語言就加路徑，最後改成全部。確定不用翻的行（語言名稱、日期格式等）在該行加 `@* i18n-skip *@` 或 `// i18n-skip`。
 - **日期與星期**：畫面上的日期一律 `yyyy/MM/dd`（中英文相同），用 `Services/DateText`：`Date`／`DateAndTime`／`DateWithWeekday`（`2026/12/08（二）`、英文 `2026/12/08 (Tue)`）／`Weekday`（走 `L`）／`Month`（`2026 年 12 月`、英文 `December 2026`）。View 不要自己寫 `ToString("M/d")` 或星期陣列。View 內嵌 JS 的文字用 `@Json.Serialize(new { … = L["…"].Value })` 傳進去。
+- **主檔英文名稱**：班別、假別、工作類別、工作項目、產線、機台（資料庫都有 `name_en`，設定頁的「英文名稱」欄位選填）。畫面顯示一律用 `Services/LocalizedName.Of(...)`：英文介面且有英文名稱就顯示英文，否則中文名稱；人名不翻。
 - **驗證**：開發環境開 `/Home/I18nCheck`，cookie 為 en 顯示 `Language test`，zh-TW 顯示 `多語言測試`。
 
 <a id="roles"></a>

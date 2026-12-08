@@ -14,11 +14,14 @@ public record DayLook(string Short, string Name, string Color)
         IReadOnlyDictionary<string, AttendanceType> types)
     {
         if (a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } s && shifts.TryGetValue(s, out var shift))
-            return new DayLook(string.IsNullOrWhiteSpace(shift.ShortName) ? First(shift.Name) : shift.ShortName,
-                shift.Name, shift.Color);
+        {
+            var shiftName = LocalizedName.Of(shift);
+            return new DayLook(string.IsNullOrWhiteSpace(shift.ShortName) ? First(shiftName) : shift.ShortName,
+                shiftName, shift.Color);
+        }
 
         var type = types.GetValueOrDefault(a.AttendanceCode);
-        var name = type?.Name ?? a.AttendanceCode;
+        var name = LocalizedName.Of(type, a.AttendanceCode);
         var text = a.AttendanceCode switch
         {
             Codes.Attendance.Off => "休",

@@ -90,7 +90,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             .GroupBy(x => x.Key)
             .OrderBy(g => g.Key.Crew).ThenBy(g => g.Key.Shift)
             .Select(g => new MonthGroup(
-                $"{g.Key.Crew} 班　{(shifts.TryGetValue(g.Key.Shift, out var s) ? s.Name : "")}",
+                $"{g.Key.Crew} 班　{(shifts.TryGetValue(g.Key.Shift, out var s) ? LocalizedName.Of(s) : "")}",
                 g.Select(x => x.Row).OrderBy(r => r.Employee.EmpNo).ToList()))
             .ToList();
 

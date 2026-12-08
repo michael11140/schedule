@@ -1,3 +1,4 @@
+@using Schedule.Web.Services
 @using Schedule.Web.Controllers
 @model Schedule.Web.Controllers.TaskFormModel
 @{
@@ -67,7 +68,7 @@
                         <option value="">@L["（不指定）"]</option>
                         @foreach (var l in Model.Lines)
                         {
-                            <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@l.Name@(l.IsActive ? "" : L["（停用）"].Value)</option>
+                            <option value="@l.Code" selected="@(l.Code == Model.Input.LineCode)">@LocalizedName.Of(l)@(l.IsActive ? "" : L["（停用）"].Value)</option>
                         }
                     </select>
                     <span asp-validation-for="Input.LineCode" class="text-danger small d-block"></span>

@@ -54,7 +54,7 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g =>
             {
                 shifts.TryGetValue(g.Key.Shift, out var s);
-                return new TodayGroup($"{g.Key.CrewCode} 班　{s?.Name ?? g.Key.Shift}",
+                return new TodayGroup($"{g.Key.CrewCode} 班　{LocalizedName.Of(s, g.Key.Shift)}",
                     s is null ? null : $"{s.AttendStart:HH\\:mm}–{s.AttendEnd:HH\\:mm}", g.ToList());
             })
             .ToList();
@@ -63,7 +63,7 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
         var notWorking = rows
             .Where(a => !working.Any(g => g.People.Contains(a)))
             .GroupBy(a => a.AttendanceCode)
-            .Select(g => new TodayGroup(types.TryGetValue(g.Key, out var t) ? t.Name : g.Key, null, g.ToList()))
+            .Select(g => new TodayGroup(types.TryGetValue(g.Key, out var t) ? LocalizedName.Of(t) : g.Key, null, g.ToList()))
             .ToList();
 
         var (board, orphans) = await TasksController.BuildBoard(db, day);

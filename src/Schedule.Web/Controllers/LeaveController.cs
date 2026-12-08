@@ -113,7 +113,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
                 end = canLeave ? T(shift!.AttendEnd) : null,
                 breaks = canLeave ? Breaks(shift!) : [],
                 taken = a.Leaves.OrderBy(l => l.StartTime).Select(l =>
-                    $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? l.LeaveCode} {T(l.StartTime)}–{T(l.EndTime)}").ToArray()
+                    $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), l.LeaveCode)} {T(l.StartTime)}–{T(l.EndTime)}").ToArray()
             };
         }));
     }
@@ -221,7 +221,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
 
         var hours = plan.Sum(p => LeaveCalculator.Hours(p.Shift, p.Start, p.End));
         var people = plan.Select(p => p.A.EmpNo).Distinct().Count();
-        TempData["Message"] = $"已登記{type!.Name} {startAt:M/d HH\\:mm}～{endAt:M/d HH\\:mm}：{people} 人、"
+        TempData["Message"] = $"已登記{LocalizedName.Of(type!)} {startAt:M/d HH\\:mm}～{endAt:M/d HH\\:mm}：{people} 人、"
             + $"依每天的班切成 {plan.Count} 筆，共 {OvertimeCalculator.Format(hours)} 小時（休息日和休息時間不算）。";
         return RedirectToAction(nameof(Index), new { year = from.Year, month = from.Month });
     }
@@ -393,7 +393,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             {
                 var shift = l.Attendance?.ShiftCode is { } sc ? shifts.GetValueOrDefault(sc) : null;
                 return new LeaveRow(l, l.Attendance?.Employee?.Name ?? l.EmpNo, leaveTypes.GetValueOrDefault(l.LeaveCode),
-                    shift?.Name ?? "", HoursOf(l), l.Attendance?.AttendanceCode == Codes.Attendance.Leave);
+                    LocalizedName.Of(shift, ""), HoursOf(l), l.Attendance?.AttendanceCode == Codes.Attendance.Leave);
             })
             .ToList();
 

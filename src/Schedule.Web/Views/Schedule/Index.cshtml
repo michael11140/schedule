@@ -18,7 +18,7 @@
 
         var hours = leaves.Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime));
         var text = string.Join(L["、"].Value, leaves.Select(l =>
-            $"{Model.LeaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? l.LeaveCode} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
+            $"{LocalizedName.Of(Model.LeaveTypes.GetValueOrDefault(l.LeaveCode), l.LeaveCode)} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
         var bands = LeaveCalculator.Bands(shift, leaves, Model.LeaveTypes);
         if (a.AttendanceCode == Codes.Attendance.Leave)
         {
@@ -43,9 +43,9 @@
         return L["{0} {1}　{2}{3}{4}{5}{6}{7}", e.Name, DateText.Date(a.WorkDate), look.Name, shift, lvText, otText, a.IsManual ? L["（手動）"].Value : "", tkText].Value;
     }
     // 圖例：使用中的班別時段 + 上班、請假以外的出勤狀態 + 使用中的假別
-    var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (s.Name, s.Color))
-        .Concat(Model.Types.Values.Where(t => t.Code is not (Codes.Attendance.Work or Codes.Attendance.Leave)).Select(t => (t.Name, t.Color)))
-        .Concat(Model.LeaveTypes.Values.Where(t => t.IsActive).OrderBy(t => t.Code == Codes.Attendance.Leave).ThenBy(t => t.Code).Select(t => (t.Name, t.Color)))
+    var legend = Model.Shifts.Values.Where(s => s.IsActive).OrderBy(s => s.Code).Select(s => (LocalizedName.Of(s), s.Color))
+        .Concat(Model.Types.Values.Where(t => t.Code is not (Codes.Attendance.Work or Codes.Attendance.Leave)).Select(t => (LocalizedName.Of(t), t.Color)))
+        .Concat(Model.LeaveTypes.Values.Where(t => t.IsActive).OrderBy(t => t.Code == Codes.Attendance.Leave).ThenBy(t => t.Code).Select(t => (LocalizedName.Of(t), t.Color)))
         .ToList();
 }
 

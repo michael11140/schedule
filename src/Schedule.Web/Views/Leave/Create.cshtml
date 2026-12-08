@@ -35,7 +35,7 @@
                 {
                     <label class="lv-type">
                         <input type="radio" name="Input.LeaveCode" value="@t.Code" checked="@(t.Code == Model.Input.LeaveCode)" />
-                        <span style="background:@t.Color">@t.Name</span>
+                        <span style="background:@t.Color">@LocalizedName.Of(t)</span>
                     </label>
                 }
             </div>

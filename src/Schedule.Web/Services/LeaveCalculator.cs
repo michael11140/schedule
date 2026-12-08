@@ -115,7 +115,7 @@ public static class LeaveCalculator
 
     /// <summary>整天請假時格子顯示的字。</summary>
     public static string Short(LeaveType t) =>
-        string.IsNullOrWhiteSpace(t.ShortName) ? (t.Name.Length > 0 ? t.Name[..1] : "假") : t.ShortName;
+        string.IsNullOrWhiteSpace(t.ShortName) ? (LocalizedName.Of(t) is { Length: > 0 } n ? n[..1] : "假") : t.ShortName;
 
     private static IEnumerable<(int, int)> Breaks(ShiftType s)
     {

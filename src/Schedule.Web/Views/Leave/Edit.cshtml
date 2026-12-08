@@ -24,7 +24,7 @@
             　@DateText.Date(leave.WorkDate)
             @if (shift is not null)
             {
-                <span class="day-pill ms-2" style="background:@shift.Color">@shift.Name @shift.AttendStart.ToString("HH:mm")–@shift.AttendEnd.ToString("HH:mm")</span>
+                <span class="day-pill ms-2" style="background:@shift.Color">@LocalizedName.Of(shift) @shift.AttendStart.ToString("HH:mm")–@shift.AttendEnd.ToString("HH:mm")</span>
             }
         </p>
         <form asp-action="Edit" asp-route-id="@leave.Id" method="post">
@@ -35,7 +35,7 @@
                 {
                     <label class="lv-type">
                         <input type="radio" name="LeaveCode" value="@t.Code" checked="@(t.Code == Model.LeaveCode)" />
-                        <span style="background:@t.Color">@t.Name</span>
+                        <span style="background:@t.Color">@LocalizedName.Of(t)</span>
                     </label>
                 }
             </div>

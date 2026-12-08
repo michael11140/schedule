@@ -197,7 +197,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (t is null) return NotFound();
         db.Tasks.Remove(t);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{t.Item?.Name ?? "工作"}。";
+        TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{LocalizedName.Of(t.Item, "工作")}。";
         return BackToDay(t.WorkDate);
     }
 
@@ -553,7 +553,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                     var leaves = a.Leaves
                         .Select(l => Mark(TaskTimeline.Span(shift, l.StartTime, l.EndTime),
                             leaveTypes.GetValueOrDefault(l.LeaveCode)?.Color ?? "#F4B084",
-                            $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? "請假"} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"))
+                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), "請假")} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"))
                         .Where(m => m.Height > 0).ToList();
                     var otMarks = myOts.Select(x => Mark(x.Span, "", $"加班 {x.Ot.StartTime:HH\\:mm}–{x.Ot.EndTime:HH\\:mm}")).ToList();
                     return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves, otMarks, allowed, rooms[a.EmpNo]);
@@ -573,7 +573,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 // 拖曳超過表的上下緣時，表可以再長出來，最多到某個人的每日工時上限（JavaScript 一次長一列）
                 var growMin = g.Min(a => ots[a.EmpNo].Select(x => x.Span.Start).Append(shiftSpan.Start).Min() - Math.Max(0, rooms[a.EmpNo].Day));
                 var growMax = g.Max(a => ots[a.EmpNo].Select(x => x.Span.End).Append(shiftSpan.End).Max() + Math.Max(0, rooms[a.EmpNo].Day));
-                return new TaskShiftGroup(shift.Name, $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}", window.Start, growMin, growMax,
+                return new TaskShiftGroup(LocalizedName.Of(shift), $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}", window.Start, growMin, growMax,
                     TaskTimeline.Hours(window), breaks, off, people);
             })
             .ToList();
@@ -587,7 +587,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// <summary>色塊上的字：「產線・機台・工作項目」，有填的才寫（例如只選產線就是「產線・工作項目」）。</summary>
     public static string Label(WorkTask t)
     {
-        string?[] parts = [t.Line?.Name ?? t.LineCode, t.Equipment?.Name ?? t.EquipmentCode, t.Item?.Name ?? t.ItemCode];
+        string?[] parts = [LocalizedName.Of(t.Line, t.LineCode!), LocalizedName.Of(t.Equipment, t.EquipmentCode!), LocalizedName.Of(t.Item, t.ItemCode!)];
         return string.Join("・", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 
@@ -632,7 +632,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             if (eq is null || eq.LineCode != input.LineCode)
                 ModelState.AddModelError("Input.EquipmentCode", "機台要屬於所選的產線");
             else if (item is not null && !TaskTimeline.Fits(item.EquipTypes.Select(t => t.EquipType).ToList(), eq.EquipType))
-                ModelState.AddModelError("Input.ItemCode", $"{item.Name} 不能用在 {eq.Name}（機台類型 {eq.EquipType}）");
+                ModelState.AddModelError("Input.ItemCode", $"{LocalizedName.Of(item)} 不能用在 {LocalizedName.Of(eq)}（機台類型 {eq.EquipType}）");
         }
 
         if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
@@ -709,12 +709,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g =>
             {
                 var shift = shifts[g.Key.Shift];
-                return new TaskPeopleGroup($"{g.Key.CrewCode} 班　{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                return new TaskPeopleGroup($"{g.Key.CrewCode} 班　{LocalizedName.Of(shift)} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
                     g.Select(a =>
                     {
                         var info = new List<string>();
                         info.AddRange(a.Leaves.OrderBy(l => l.StartTime).Select(l =>
-                            $"{leaveTypes.GetValueOrDefault(l.LeaveCode)?.Name ?? "請假"} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
+                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), "請假")} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
                         var n = otherTasks.Count(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo));
                         if (n > 0) info.Add($"已有 {n} 筆工作");
                         return new TaskPerson(a.EmpNo, a.Employee!.Name, true, string.Join("，", info));
@@ -733,7 +733,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var lines = await db.Lines.Where(l => l.IsActive || l.Code == input.LineCode).OrderBy(l => l.Code).ToListAsync();
         var equipments = await db.Equipments.Where(e => e.IsActive || e.Code == input.EquipmentCode)
             .OrderBy(e => e.Code)
-            .Select(e => new { code = e.Code, line = e.LineCode, name = e.Name, type = e.EquipType })
+            .Select(e => new { e.Code, e.LineCode, e.Name, e.NameEn, e.EquipType })
             .ToListAsync();
         var items = await db.TaskItems.Where(i => i.IsActive || i.Code == input.ItemCode)
             .Include(i => i.Category).Include(i => i.EquipTypes)
@@ -742,10 +742,11 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
 
         return new TaskFormModel
         {
-            Id = id, Input = input, People = groups, Lines = lines, Equipments = equipments,
+            Id = id, Input = input, People = groups, Lines = lines,
+            Equipments = equipments.Select(e => (object)new { code = e.Code, line = e.LineCode, name = LocalizedName.Of(e.Name, e.NameEn), type = e.EquipType }).ToList(),
             Items = items.Select(i => new
             {
-                code = i.Code, name = i.Name, cat = i.Category?.Name ?? i.CategoryCode,
+                code = i.Code, name = LocalizedName.Of(i), cat = LocalizedName.Of(i.Category, i.CategoryCode),
                 types = i.EquipTypes.Select(t => t.EquipType).ToArray()
             }).ToList()
         };

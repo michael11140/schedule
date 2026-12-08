@@ -1,4 +1,5 @@
 using System.Globalization;
+using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
 
 namespace Schedule.Tests;
@@ -38,6 +39,25 @@ public class LocalizedNameTests
             Assert.Equal("Line 1", LocalizedName.Of("第一線", "Line 1"));
             CultureInfo.CurrentUICulture = Zh;
             Assert.Equal("第一線", LocalizedName.Of("第一線", "Line 1"));
+        }
+        finally { CultureInfo.CurrentUICulture = old; }
+    }
+
+    [Fact]
+    public void 主檔物件_依介面語言取名稱_找不到用代碼()
+    {
+        var old = CultureInfo.CurrentUICulture;
+        try
+        {
+            var shift = new ShiftType { Code = "DAY", Name = "日班", NameEn = "Day shift" };
+            var leave = new LeaveType { Code = "SICK", Name = "病假" };
+            CultureInfo.CurrentUICulture = En;
+            Assert.Equal("Day shift", LocalizedName.Of(shift));
+            Assert.Equal("病假", LocalizedName.Of(leave));
+            Assert.Equal("Day shift", LocalizedName.Of(shift, "DAY"));
+            Assert.Equal("X", LocalizedName.Of((LeaveType?)null, "X"));
+            CultureInfo.CurrentUICulture = Zh;
+            Assert.Equal("日班", LocalizedName.Of(shift));
         }
         finally { CultureInfo.CurrentUICulture = old; }
     }

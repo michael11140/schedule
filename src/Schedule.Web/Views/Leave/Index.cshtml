@@ -49,7 +49,7 @@
                     <tr>
                         <td class="text-nowrap">@DateText.Date(r.Leave.WorkDate) <span class="text-muted small">@DateText.Weekday(r.Leave.WorkDate.DayOfWeek, L)</span></td>
                         <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Leave.EmpNo</span></td>
-                        <td><span class="day-pill" style="background:@(r.Type?.Color ?? "#fff")">@(r.Type?.Name ?? r.Leave.LeaveCode)</span></td>
+                        <td><span class="day-pill" style="background:@(r.Type?.Color ?? "#fff")">@LocalizedName.Of(r.Type, r.Leave.LeaveCode)</span></td>
                         <td class="text-nowrap">
                             @r.Leave.StartTime.ToString("HH:mm")–@r.Leave.EndTime.ToString("HH:mm")
                             @if (r.FullDay) { <span class="text-muted small">@L["整天"]</span> }
@@ -62,7 +62,7 @@
                             {
                                 <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a>
                                 <form asp-action="Delete" asp-route-id="@r.Leave.Id" method="post" class="d-inline"
-                                      data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的{4}？", r.Name, DateText.Date(r.Leave.WorkDate), r.Leave.StartTime.ToString("HH:mm"), r.Leave.EndTime.ToString("HH:mm"), r.Type?.Name ?? L["請假"].Value]">
+                                      data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的{4}？", r.Name, DateText.Date(r.Leave.WorkDate), r.Leave.StartTime.ToString("HH:mm"), r.Leave.EndTime.ToString("HH:mm"), LocalizedName.Of(r.Type, L["請假"].Value)]">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                                 </form>
                             }
@@ -87,7 +87,7 @@
                         <thead>
                             <tr>
                                 <th>@L["人員"]</th>
-                                @foreach (var t in totalTypes) { <th class="text-end"><span class="swatch" style="background:@t.Color"></span>@t.Name</th> }
+                                @foreach (var t in totalTypes) { <th class="text-end"><span class="swatch" style="background:@t.Color"></span>@LocalizedName.Of(t)</th> }
                                 <th class="text-end">@L["合計"]</th>
                             </tr>
                         </thead>
