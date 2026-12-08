@@ -26,6 +26,7 @@ public class UntranslatedStringsTests(ITestOutputHelper output)
         "Views/Tasks/",
         "Views/Schedule/",
         "Views/Stats/",
+        "Areas/",
         "Views/_ViewStart",
         "Views/_ViewImports",
     ];

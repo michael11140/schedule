@@ -1,20 +1,21 @@
 @using Schedule.Web.Areas.Admin.Controllers
+@using Schedule.Web.Services
 @model EmployeeInput
 @{
-    ViewData["Title"] = "編輯人員";
+    ViewData["Title"] = L["編輯人員"].Value;
     var periods = (List<Schedule.Web.Data.Entities.EmployeeCrew>)ViewBag.Periods;
     var change = (CrewChangeInput)ViewBag.CrewChange;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
     <h1 class="h4 mb-0">@Model.EmpNo　@Model.Name</h1>
-    <a asp-action="Index" class="ms-auto small">回人員清單</a>
+    <a asp-action="Index" class="ms-auto small">@L["回人員清單"]</a>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-5">
         <div class="card h-100">
-            <div class="card-header">基本資料</div>
+            <div class="card-header">@L["基本資料"]</div>
             <div class="card-body">
                 <form asp-action="Edit" asp-route-id="@Model.EmpNo" method="post">
                     <div class="mb-3">
@@ -34,7 +35,7 @@
                         <input asp-for="IsActive" class="form-check-input" />
                         <label asp-for="IsActive" class="form-check-label"></label>
                     </div>
-                    <button type="submit" class="btn btn-primary">儲存</button>
+                    <button type="submit" class="btn btn-primary">@L["儲存"]</button>
                 </form>
             </div>
         </div>
@@ -42,54 +43,54 @@
 
     <div class="col-lg-7">
         <div class="card mb-4">
-            <div class="card-header">調班組／換班別</div>
+            <div class="card-header">@L["調班組／換班別"]</div>
             <div class="card-body">
                 <form asp-action="ChangeCrew" method="post" class="row g-2 align-items-end">
                     <input type="hidden" name="EmpNo" value="@change.EmpNo" />
                     <div class="col-sm-3">
-                        <label class="form-label">新班組</label>
+                        <label class="form-label">@L["新班組"]</label>
                         <select name="CrewCode" class="form-select" asp-items="@(new SelectList(((SelectList)ViewBag.Crews).Items, "Code", "Name", change.CrewCode))"></select>
                     </div>
                     <div class="col-sm-3">
-                        <label class="form-label">新班別時段</label>
+                        <label class="form-label">@L["新班別時段"]</label>
                         <select name="ShiftCode" class="form-select" asp-items="@(new SelectList(((SelectList)ViewBag.Shifts).Items, "Code", "Label", change.ShiftCode))"></select>
                     </div>
                     <div class="col-sm-3">
-                        <label class="form-label">生效日</label>
+                        <label class="form-label">@L["生效日"]</label>
                         <input type="date" name="EffectiveDate" class="form-control" value="@change.EffectiveDate?.ToString("yyyy-MM-dd")" />
                     </div>
                     <div class="col-sm-3">
-                        <label class="form-label">異動原因</label>
+                        <label class="form-label">@L["異動原因"]</label>
                         <input name="Note" class="form-control" />
                     </div>
-                    <div class="col-12 mt-3"><button type="submit" class="btn btn-warning">套用</button></div>
+                    <div class="col-12 mt-3"><button type="submit" class="btn btn-warning">@L["套用"]</button></div>
                 </form>
             </div>
         </div>
 
         <div class="card">
-            <div class="card-header">班組期間歷史</div>
+            <div class="card-header">@L["班組期間歷史"]</div>
             <table class="table table-sm mb-0 align-middle">
-                <thead class="table-light"><tr><th>開始日</th><th>結束日</th><th>班組</th><th>班別時段</th><th>備註</th><th></th></tr></thead>
+                <thead class="table-light"><tr><th>@L["開始日"]</th><th>@L["結束日"]</th><th>@L["班組"]</th><th>@L["班別時段"]</th><th>@L["備註"]</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var p in periods)
                 {
                     var key = "p" + p.StartDate.ToString("yyyyMMdd");
-                    var label = p.StartDate.ToString("yyyy'/'MM'/'dd") + " 起的 " + p.CrewCode + " 班／" + p.ShiftCode;
+                    var label = L["{0} 起的 {1} 班／{2}", DateText.Date(p.StartDate), p.CrewCode, p.ShiftCode].Value;
                     <tr>
-                        <td>@p.StartDate.ToString("yyyy'/'MM'/'dd")</td>
-                        <td>@(p.EndDate?.ToString("yyyy'/'MM'/'dd") ?? "至今")</td>
+                        <td>@DateText.Date(p.StartDate)</td>
+                        <td>@(p.EndDate is null ? L["至今"].Value : DateText.Date(p.EndDate.Value))</td>
                         <td>@p.CrewCode</td>
                         <td>@p.ShiftCode</td>
                         <td>@p.Note</td>
                         <td class="text-end text-nowrap">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">修改</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["修改"]</button>
                             @if (periods.Count > 1)
                             {
                                 <form asp-action="DeletePeriod" asp-route-id="@Model.EmpNo" method="post" class="d-inline"
-                                      data-confirm="確定刪除 @label？上一段會延長補上，已產生的班表會重算（今天以前也算）。">
+                                      data-confirm="@L["確定刪除 {0}？上一段會延長補上，已產生的班表會重算（今天以前也算）。", label]">
                                     <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                                 </form>
                             }
                         </td>
@@ -97,25 +98,25 @@
                     <tr class="collapse" id="@key">
                         <td colspan="6" class="bg-light">
                             <form asp-action="UpdatePeriod" asp-route-id="@Model.EmpNo" method="post" class="row g-2 align-items-end"
-                                  data-confirm="確定修改 @label？已產生的班表會重算（今天以前也算）。" data-confirm-ok="確定修改">
+                                  data-confirm="@L["確定修改 {0}？已產生的班表會重算（今天以前也算）。", label]" data-confirm-ok="@L["確定修改"]">
                                 <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
                                 <div class="col-sm-3">
-                                    <label class="form-label small mb-0">開始日</label>
+                                    <label class="form-label small mb-0">@L["開始日"]</label>
                                     <input type="date" name="newStart" class="form-control form-control-sm" value="@p.StartDate.ToString("yyyy-MM-dd")" required />
                                 </div>
                                 <div class="col-sm-2">
-                                    <label class="form-label small mb-0">班組</label>
+                                    <label class="form-label small mb-0">@L["班組"]</label>
                                     <select name="crewCode" class="form-select form-select-sm" asp-items="@(new SelectList(((SelectList)ViewBag.Crews).Items, "Code", "Name", p.CrewCode))"></select>
                                 </div>
                                 <div class="col-sm-3">
-                                    <label class="form-label small mb-0">班別時段</label>
+                                    <label class="form-label small mb-0">@L["班別時段"]</label>
                                     <select name="shiftCode" class="form-select form-select-sm" asp-items="@(new SelectList(((SelectList)ViewBag.Shifts).Items, "Code", "Label", p.ShiftCode))"></select>
                                 </div>
                                 <div class="col-sm-2">
-                                    <label class="form-label small mb-0">備註</label>
+                                    <label class="form-label small mb-0">@L["備註"]</label>
                                     <input name="note" class="form-control form-control-sm" value="@p.Note" maxlength="200" />
                                 </div>
-                                <div class="col-sm-2"><button type="submit" class="btn btn-primary btn-sm w-100">儲存</button></div>
+                                <div class="col-sm-2"><button type="submit" class="btn btn-primary btn-sm w-100">@L["儲存"]</button></div>
                             </form>
                         </td>
                     </tr>

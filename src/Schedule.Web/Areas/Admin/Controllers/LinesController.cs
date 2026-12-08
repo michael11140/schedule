@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
@@ -18,6 +20,9 @@ public class LineInput
 
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
+
+    [StringLength(50)] [Display(Name = "英文名稱")]
+    public string? NameEn { get; set; }
 
     [StringLength(20)] [Display(Name = "區域")]
     public string? Area { get; set; }
@@ -40,6 +45,9 @@ public class EquipmentInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
+    [StringLength(50)] [Display(Name = "英文名稱")]
+    public string? NameEn { get; set; }
+
     [StringLength(30)] [Display(Name = "機台類型")]
     public string? EquipType { get; set; }
 
@@ -49,7 +57,7 @@ public class EquipmentInput
 
 /// <summary>設定 › 產線與機台：左邊產線、右邊該產線的機台。工作分配時先選產線、再選機台。</summary>
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class LinesController(AppDbContext db) : Controller
+public class LinesController(AppDbContext db, IStringLocalizer<SharedResource> L) : Controller
 {
     public async Task<IActionResult> Index(string? line)
     {
@@ -69,12 +77,12 @@ public class LinesController(AppDbContext db) : Controller
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.Lines.AnyAsync(l => l.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         if (!ModelState.IsValid) return View("Line", input);
 
-        db.Lines.Add(new Line { Code = input.Code, Name = input.Name.Trim(), Area = Clean(input.Area), IsActive = input.IsActive });
+        db.Lines.Add(new Line { Code = input.Code, Name = input.Name.Trim(), NameEn = Clean(input.NameEn), Area = Clean(input.Area), IsActive = input.IsActive });
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增產線 {input.Name}";
+        TempData["Message"] = L["已新增產線 {0}", input.Name].Value;
         return RedirectToAction(nameof(Index), new { line = input.Code });
     }
 
@@ -83,7 +91,7 @@ public class LinesController(AppDbContext db) : Controller
     {
         var l = await db.Lines.FindAsync(id);
         if (l is null) return NotFound();
-        return View("Line", new LineInput { Code = l.Code, Name = l.Name, Area = l.Area, IsActive = l.IsActive });
+        return View("Line", new LineInput { Code = l.Code, Name = l.Name, NameEn = l.NameEn, Area = l.Area, IsActive = l.IsActive });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -96,10 +104,11 @@ public class LinesController(AppDbContext db) : Controller
         if (!ModelState.IsValid) return View("Line", input);
 
         l.Name = input.Name.Trim();
+        l.NameEn = Clean(input.NameEn);
         l.Area = Clean(input.Area);
         l.IsActive = input.IsActive;
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存產線 {l.Name}";
+        TempData["Message"] = L["已儲存產線 {0}", l.Name].Value;
         return RedirectToAction(nameof(Index), new { line = id });
     }
 
@@ -110,17 +119,17 @@ public class LinesController(AppDbContext db) : Controller
         if (l is null) return NotFound();
         if (await db.Equipments.AnyAsync(e => e.LineCode == id))
         {
-            TempData["Error"] = $"產線 {l.Name} 底下還有機台，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["產線 {0} 底下還有機台，不能刪除；不再使用請取消「使用中」。", l.Name].Value;
             return RedirectToAction(nameof(EditLine), new { id });
         }
         if (await db.Tasks.AnyAsync(t => t.LineCode == id))
         {
-            TempData["Error"] = $"產線 {l.Name} 已經排過工作，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["產線 {0} 已經排過工作，不能刪除；不再使用請取消「使用中」。", l.Name].Value;
             return RedirectToAction(nameof(EditLine), new { id });
         }
         db.Lines.Remove(l);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除產線 {l.Name}";
+        TempData["Message"] = L["已刪除產線 {0}", l.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -139,16 +148,16 @@ public class LinesController(AppDbContext db) : Controller
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.Equipments.AnyAsync(e => e.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在（機台代碼在所有產線之間不能重複）");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在（機台代碼在所有產線之間不能重複）"].Value);
         if (!await db.Lines.AnyAsync(l => l.Code == input.LineCode))
-            ModelState.AddModelError(nameof(input.LineCode), "請選產線");
+            ModelState.AddModelError(nameof(input.LineCode), L["請選產線"].Value);
         if (!ModelState.IsValid) { await FillChoices(); return View("Equipment", input); }
 
         var e = new Equipment { Code = input.Code, LineCode = input.LineCode };
         Apply(e, input);
         db.Equipments.Add(e);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增機台 {e.Name}";
+        TempData["Message"] = L["已新增機台 {0}", e.Name].Value;
         return RedirectToAction(nameof(Index), new { line = e.LineCode });
     }
 
@@ -160,7 +169,7 @@ public class LinesController(AppDbContext db) : Controller
         await FillChoices();
         return View("Equipment", new EquipmentInput
         {
-            Code = e.Code, LineCode = e.LineCode, Name = e.Name, EquipType = e.EquipType, IsActive = e.IsActive
+            Code = e.Code, LineCode = e.LineCode, Name = e.Name, NameEn = e.NameEn, EquipType = e.EquipType, IsActive = e.IsActive
         });
     }
 
@@ -178,7 +187,7 @@ public class LinesController(AppDbContext db) : Controller
 
         Apply(e, input);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存機台 {e.Name}";
+        TempData["Message"] = L["已儲存機台 {0}", e.Name].Value;
         return RedirectToAction(nameof(Index), new { line = e.LineCode });
     }
 
@@ -189,12 +198,12 @@ public class LinesController(AppDbContext db) : Controller
         if (e is null) return NotFound();
         if (await db.Tasks.AnyAsync(t => t.EquipmentCode == id))
         {
-            TempData["Error"] = $"{e.Name} 已經排過工作，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["{0} 已經排過工作，不能刪除；不再使用請取消「使用中」。", e.Name].Value;
             return RedirectToAction(nameof(EditEquipment), new { id });
         }
         db.Equipments.Remove(e);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除機台 {e.Name}";
+        TempData["Message"] = L["已刪除機台 {0}", e.Name].Value;
         return RedirectToAction(nameof(Index), new { line = e.LineCode });
     }
 
@@ -203,6 +212,7 @@ public class LinesController(AppDbContext db) : Controller
     private static void Apply(Equipment e, EquipmentInput input)
     {
         e.Name = input.Name.Trim();
+        e.NameEn = Clean(input.NameEn);
         e.EquipType = Clean(input.EquipType);
         e.IsActive = input.IsActive;
     }
@@ -210,8 +220,8 @@ public class LinesController(AppDbContext db) : Controller
     /// <summary>產線下拉，和機台類型的建議清單（已經用過的類型：機台上的、工作項目設定的）。</summary>
     private async Task FillChoices()
     {
-        ViewBag.Lines = new SelectList(await db.Lines.OrderBy(l => l.Code)
-            .Select(l => new { l.Code, Label = l.Name + (l.IsActive ? "" : "（停用）") }).ToListAsync(), "Code", "Label");
+        var lines = await db.Lines.OrderBy(l => l.Code).Select(l => new { l.Code, l.Name, l.NameEn, l.IsActive }).ToListAsync();
+        ViewBag.Lines = new SelectList(lines.Select(l => new { l.Code, Label = LocalizedName.Of(l.Name, l.NameEn) + (l.IsActive ? "" : L["（停用）"].Value) }).ToList(), "Code", "Label");
         var used = await db.Equipments.Where(e => e.EquipType != null).Select(e => e.EquipType!).ToListAsync();
         var fromItems = await db.TaskItemEquipTypes.Select(t => t.EquipType).ToListAsync();
         ViewBag.EquipTypes = used.Concat(fromItems).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();

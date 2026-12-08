@@ -23,11 +23,11 @@
     <div class="card-body">
         <form asp-action="Create" method="post">
             <div class="row g-2 align-items-start">
-                @foreach (var (f, label, type) in new[] { ("Username", "帳號", "text"), ("DisplayName", "顯示名稱", "text"),
-                                                          ("Password", "初始密碼", "password"), ("ConfirmPassword", "再輸入一次", "password") })
+                @foreach (var (f, label, type) in new[] { ("Username", L["帳號"].Value, "text"), ("DisplayName", L["顯示名稱"].Value, "text"),
+                                                          ("Password", L["初始密碼"].Value, "password"), ("ConfirmPassword", L["再輸入一次"].Value, "password") })
                 {
                     <div class="col-sm-3">
-                        <label for="@f" class="form-label">@L[label]</label>
+                        <label for="@f" class="form-label">@label</label>
                         <input id="@f" name="@f" type="@type" class="form-control" autocomplete="@(type == "password" ? "new-password" : "off")"
                                value="@(type == "text" ? (f == "Username" ? input.Username : input.DisplayName) : "")" />
                         @Html.ValidationMessage(f, null, new { @class = "text-danger small" })

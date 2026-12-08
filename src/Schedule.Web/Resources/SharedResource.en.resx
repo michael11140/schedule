@@ -297,4 +297,233 @@
   <data name="10 月" xml:space="preserve"><value>October</value></data>
   <data name="11 月" xml:space="preserve"><value>November</value></data>
   <data name="12 月" xml:space="preserve"><value>December</value></data>
+  <data name="1 號機" xml:space="preserve"><value>Equipment 1</value></data>
+  <data name="A 班" xml:space="preserve"><value>Crew A</value></data>
+  <data name="{0} 已經排過工作，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>{0} already has tasks assigned and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="{0} 已經有人員或班表使用，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>{0} is used by staff or schedules and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="{0} 已經有請假紀錄，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>{0} has leave records and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="{0} 已經設定過了；要改請先刪掉" xml:space="preserve"><value>{0} is already set. Delete it first to change it.</value></data>
+  <data name="{0} 年" xml:space="preserve"><value>{0}</value></data>
+  <data name="{0} 年還沒有設定任何國定假日。" xml:space="preserve"><value>No public holidays set for {0} yet.</value></data>
+  <data name="{0} 筆" xml:space="preserve"><value>{0}</value></data>
+  <data name="{0} 起改為 {1} 班／{2}" xml:space="preserve"><value>From {0}: changed to Crew {1} / {2}</value></data>
+  <data name="{0} 起的 {1} 班／{2}" xml:space="preserve"><value>Crew {1} / {2} from {0}</value></data>
+  <data name="{0} ～ {1}" xml:space="preserve"><value>{0} – {1}</value></data>
+  <data name="{0}：開始和結束不能一樣" xml:space="preserve"><value>{0}: start and end cannot be the same</value></data>
+  <data name="{0}：開始和結束要一起填" xml:space="preserve"><value>{0}: fill in both start and end</value></data>
+  <data name="{0}：開始和結束要一起填，或兩個都留空" xml:space="preserve"><value>{0}: fill in both start and end, or leave both empty</value></data>
+  <data name="「{0}」底下的項目" xml:space="preserve"><value>Items under "{0}"</value></data>
+  <data name="「{0}」的機台" xml:space="preserve"><value>Equipment of "{0}"</value></data>
+  <data name="一輪共 {0} 天" xml:space="preserve"><value>{0} days per cycle</value></data>
+  <data name="上" xml:space="preserve"><value>On</value></data>
+  <data name="上班" xml:space="preserve"><value>Work</value></data>
+  <data name="上班／休息" xml:space="preserve"><value>Work / Break</value></data>
+  <data name="不能重設超級管理者的密碼；自己的密碼請到「改密碼」" xml:space="preserve"><value>Cannot reset a super administrator's password. To change your own, go to "Change password".</value></data>
+  <data name="不限" xml:space="preserve"><value>Any</value></data>
+  <data name="也顯示離職人員" xml:space="preserve"><value>Also show inactive employees</value></data>
+  <data name="人員類別" xml:space="preserve"><value>Employee type</value></data>
+  <data name="代碼" xml:space="preserve"><value>Code</value></data>
+  <data name="休" xml:space="preserve"><value>Off</value></data>
+  <data name="休息 1" xml:space="preserve"><value>Break 1</value></data>
+  <data name="休息 2" xml:space="preserve"><value>Break 2</value></data>
+  <data name="使用中" xml:space="preserve"><value>Active</value></data>
+  <data name="保養" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="停用" xml:space="preserve"><value>Inactive</value></data>
+  <data name="備註最多 200 個字" xml:space="preserve"><value>The note can be at most 200 characters</value></data>
+  <data name="元旦" xml:space="preserve"><value>New Year's Day</value></data>
+  <data name="兩次密碼不一致" xml:space="preserve"><value>The two passwords do not match</value></data>
+  <data name="出勤（算加班）" xml:space="preserve"><value>Works (counts as overtime)</value></data>
+  <data name="刪除假別" xml:space="preserve"><value>Delete leave type</value></data>
+  <data name="刪除機台" xml:space="preserve"><value>Delete equipment</value></data>
+  <data name="刪除班別" xml:space="preserve"><value>Delete shift</value></data>
+  <data name="刪除班組" xml:space="preserve"><value>Delete crew</value></data>
+  <data name="刪除產線" xml:space="preserve"><value>Delete line</value></data>
+  <data name="刪除項目" xml:space="preserve"><value>Delete item</value></data>
+  <data name="刪除類別" xml:space="preserve"><value>Delete category</value></data>
+  <data name="到班～離班" xml:space="preserve"><value>Arrival – departure</value></data>
+  <data name="加一段" xml:space="preserve"><value>Add segment</value></data>
+  <data name="區域" xml:space="preserve"><value>Area</value></data>
+  <data name="只看在職" xml:space="preserve"><value>Active employees only</value></data>
+  <data name="名稱" xml:space="preserve"><value>Name</value></data>
+  <data name="和" xml:space="preserve"><value>and</value></data>
+  <data name="回人員清單" xml:space="preserve"><value>Back to employee list</value></data>
+  <data name="回假別清單" xml:space="preserve"><value>Back to leave types</value></data>
+  <data name="回工作項目" xml:space="preserve"><value>Back to task items</value></data>
+  <data name="回班別清單" xml:space="preserve"><value>Back to shifts</value></data>
+  <data name="回班組清單" xml:space="preserve"><value>Back to crews</value></data>
+  <data name="回產線與機台" xml:space="preserve"><value>Back to lines &amp; equipment</value></data>
+  <data name="國定假日放假的班別：{0}；其他班別照常上班、整班算加班。" xml:space="preserve"><value>Shifts off on public holidays: {0}. Other shifts work as usual and the whole shift counts as overtime.</value></data>
+  <data name="國定假日要出勤" xml:space="preserve"><value>Works on public holidays</value></data>
+  <data name="在職" xml:space="preserve"><value>Active</value></data>
+  <data name="在職人員：{0} 人" xml:space="preserve"><value>Active employees: {0}</value></data>
+  <data name="基本資料" xml:space="preserve"><value>Basic info</value></data>
+  <data name="天數" xml:space="preserve"><value>Days</value></data>
+  <data name="套用" xml:space="preserve"><value>Apply</value></data>
+  <data name="姓名" xml:space="preserve"><value>Name</value></data>
+  <data name="婚" xml:space="preserve"><value>M</value></data>
+  <data name="婚假" xml:space="preserve"><value>Marriage leave</value></data>
+  <data name="密碼至少 8 個字" xml:space="preserve"><value>The password must be at least 8 characters</value></data>
+  <data name="尚未產生" xml:space="preserve"><value>Not generated yet</value></data>
+  <data name="已修改 {0} 起的期間：{1} 班／{2}" xml:space="preserve"><value>Updated the period from {0}: Crew {1} / {2}</value></data>
+  <data name="已儲存 {0}" xml:space="preserve"><value>Saved {0}</value></data>
+  <data name="已儲存機台 {0}" xml:space="preserve"><value>Saved equipment {0}</value></data>
+  <data name="已儲存產線 {0}" xml:space="preserve"><value>Saved line {0}</value></data>
+  <data name="已儲存項目 {0}" xml:space="preserve"><value>Saved item {0}</value></data>
+  <data name="已儲存類別 {0}" xml:space="preserve"><value>Saved category {0}</value></data>
+  <data name="已刪除 {0}" xml:space="preserve"><value>Deleted {0}</value></data>
+  <data name="已刪除 {0} {1}" xml:space="preserve"><value>Deleted {0} {1}</value></data>
+  <data name="已刪除 {0} 起的期間" xml:space="preserve"><value>Deleted the period from {0}</value></data>
+  <data name="已刪除機台 {0}" xml:space="preserve"><value>Deleted equipment {0}</value></data>
+  <data name="已刪除產線 {0}" xml:space="preserve"><value>Deleted line {0}</value></data>
+  <data name="已刪除項目 {0}" xml:space="preserve"><value>Deleted item {0}</value></data>
+  <data name="已刪除類別 {0}" xml:space="preserve"><value>Deleted category {0}</value></data>
+  <data name="已新增 {0}" xml:space="preserve"><value>Added {0}</value></data>
+  <data name="已新增 {0} {1}" xml:space="preserve"><value>Added {0} {1}</value></data>
+  <data name="已新增帳號 {0}（{1}），請把初始密碼告訴他，登入後到「設定 → 改密碼」自己改掉" xml:space="preserve"><value>Added account {0} ({1}). Give them the initial password; after logging in they should change it under Settings → Change password.</value></data>
+  <data name="已新增機台 {0}" xml:space="preserve"><value>Added equipment {0}</value></data>
+  <data name="已新增產線 {0}" xml:space="preserve"><value>Added line {0}</value></data>
+  <data name="已新增項目 {0}" xml:space="preserve"><value>Added item {0}</value></data>
+  <data name="已新增類別 {0}" xml:space="preserve"><value>Added category {0}</value></data>
+  <data name="已產生 {0} ～ {1} 的班表：新增 {2}、更新 {3}、刪除 {4} 天。" xml:space="preserve"><value>Generated the schedule for {0} – {1}: {2} added, {3} updated, {4} deleted (days).</value></data>
+  <data name="已重設 {0} 的密碼，請把新密碼告訴他，登入後自己改掉" xml:space="preserve"><value>Reset the password of {0}. Give them the new password; they should change it after logging in.</value></data>
+  <data name="從哪個月開始" xml:space="preserve"><value>Start from month</value></data>
+  <data name="放假" xml:space="preserve"><value>Off</value></data>
+  <data name="新增人員" xml:space="preserve"><value>Add employee</value></data>
+  <data name="新增人員前，要先有" xml:space="preserve"><value>Before adding an employee, you first need</value></data>
+  <data name="新增假別" xml:space="preserve"><value>Add leave type</value></data>
+  <data name="新增工作項目" xml:space="preserve"><value>Add task item</value></data>
+  <data name="新增工作類別" xml:space="preserve"><value>Add task category</value></data>
+  <data name="新增機台" xml:space="preserve"><value>Add equipment</value></data>
+  <data name="新增班別" xml:space="preserve"><value>Add shift</value></data>
+  <data name="新增班組" xml:space="preserve"><value>Add crew</value></data>
+  <data name="新增產線" xml:space="preserve"><value>Add line</value></data>
+  <data name="新增項目" xml:space="preserve"><value>Add item</value></data>
+  <data name="新增類別" xml:space="preserve"><value>Add category</value></data>
+  <data name="新密碼至少 8 個字" xml:space="preserve"><value>The new password must be at least 8 characters</value></data>
+  <data name="新班別時段" xml:space="preserve"><value>New shift</value></data>
+  <data name="新班組" xml:space="preserve"><value>New crew</value></data>
+  <data name="日班" xml:space="preserve"><value>Day shift</value></data>
+  <data name="星期" xml:space="preserve"><value>Weekday</value></data>
+  <data name="月份格式不正確" xml:space="preserve"><value>Invalid month format</value></data>
+  <data name="月加班上限" xml:space="preserve"><value>Monthly overtime limit</value></data>
+  <data name="月加班上限要在 0～999 小時" xml:space="preserve"><value>The monthly overtime limit must be between 0 and 999 hours</value></data>
+  <data name="有 {0} 位在職人員沒有班組期間，不會被排班。請到「人員」設定。" xml:space="preserve"><value>{0} active employees have no crew period and will not be scheduled. Go to Employees in Settings.</value></data>
+  <data name="期間" xml:space="preserve"><value>Period</value></data>
+  <data name="格子" xml:space="preserve"><value>Cell</value></data>
+  <data name="格子顯示字" xml:space="preserve"><value>Cell label</value></data>
+  <data name="格子顯示字最多 2 個字" xml:space="preserve"><value>The cell label can be at most 2 characters</value></data>
+  <data name="機台類型" xml:space="preserve"><value>Equipment type</value></data>
+  <data name="正常工時" xml:space="preserve"><value>Regular hours</value></data>
+  <data name="段" xml:space="preserve"><value>Segment</value></data>
+  <data name="每日工時上限" xml:space="preserve"><value>Daily hours limit</value></data>
+  <data name="每日工時上限要在 1～24 小時" xml:space="preserve"><value>The daily hours limit must be between 1 and 24 hours</value></data>
+  <data name="每日工時上限（小時）" xml:space="preserve"><value>Daily hours limit (h)</value></data>
+  <data name="每月加班上限（小時）" xml:space="preserve"><value>Monthly overtime limit (h)</value></data>
+  <data name="照星期排" xml:space="preserve"><value>By weekday</value></data>
+  <data name="照星期排（例如週休二日）" xml:space="preserve"><value>By weekday (e.g. two days off per week)</value></data>
+  <data name="狀態" xml:space="preserve"><value>Status</value></data>
+  <data name="班組期間歷史" xml:space="preserve"><value>Crew period history</value></data>
+  <data name="班表已產生到：{0}" xml:space="preserve"><value>Schedule generated through: {0}</value></data>
+  <data name="生效日" xml:space="preserve"><value>Effective date</value></data>
+  <data name="生效日之後已經有其他期間，請先確認期間歷史" xml:space="preserve"><value>There are already later periods after the effective date. Check the period history first.</value></data>
+  <data name="產生" xml:space="preserve"><value>Generate</value></data>
+  <data name="產線 {0} 已經排過工作，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Line {0} already has tasks and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="產線 {0} 底下還有機台，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Line {0} still has equipment and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="留空 = 不限" xml:space="preserve"><value>Leave empty = any</value></data>
+  <data name="異動原因" xml:space="preserve"><value>Reason for change</value></data>
+  <data name="目前人數" xml:space="preserve"><value>Current staff</value></data>
+  <data name="目前所有班別國定假日都照常上班（整班算加班）。" xml:space="preserve"><value>All shifts currently work on public holidays (the whole shift counts as overtime).</value></data>
+  <data name="目前狀態" xml:space="preserve"><value>Current status</value></data>
+  <data name="目前班組" xml:space="preserve"><value>Current crew</value></data>
+  <data name="確定修改" xml:space="preserve"><value>Confirm change</value></data>
+  <data name="確定修改 {0}？已產生的班表會重算（今天以前也算）。" xml:space="preserve"><value>Change {0}? The generated schedule will be recalculated (including past days).</value></data>
+  <data name="確定刪除 {0} {1}？" xml:space="preserve"><value>Delete {0} {1}?</value></data>
+  <data name="確定刪除 {0}？上一段會延長補上，已產生的班表會重算（今天以前也算）。" xml:space="preserve"><value>Delete {0}? The previous period will be extended to fill the gap, and the generated schedule will be recalculated (including past days).</value></data>
+  <data name="確定刪除機台 {0}？" xml:space="preserve"><value>Delete equipment {0}?</value></data>
+  <data name="確定刪除產線 {0}？" xml:space="preserve"><value>Delete line {0}?</value></data>
+  <data name="確定刪除這個假別？" xml:space="preserve"><value>Delete this leave type?</value></data>
+  <data name="確定刪除這個班別？" xml:space="preserve"><value>Delete this shift?</value></data>
+  <data name="確定刪除這個班組？" xml:space="preserve"><value>Delete this crew?</value></data>
+  <data name="確定刪除這個項目？" xml:space="preserve"><value>Delete this item?</value></data>
+  <data name="確定刪除這個類別？" xml:space="preserve"><value>Delete this category?</value></data>
+  <data name="移除" xml:space="preserve"><value>Remove</value></data>
+  <data name="第一段班組期間" xml:space="preserve"><value>First crew period</value></data>
+  <data name="第一產線" xml:space="preserve"><value>Line 1</value></data>
+  <data name="結束日" xml:space="preserve"><value>End date</value></data>
+  <data name="編輯人員" xml:space="preserve"><value>Edit employee</value></data>
+  <data name="編輯假別" xml:space="preserve"><value>Edit leave type</value></data>
+  <data name="編輯工作項目" xml:space="preserve"><value>Edit task item</value></data>
+  <data name="編輯工作類別" xml:space="preserve"><value>Edit task category</value></data>
+  <data name="編輯機台" xml:space="preserve"><value>Edit equipment</value></data>
+  <data name="編輯機台：{0}" xml:space="preserve"><value>Edit equipment: {0}</value></data>
+  <data name="編輯班別" xml:space="preserve"><value>Edit shift</value></data>
+  <data name="編輯班組" xml:space="preserve"><value>Edit crew</value></data>
+  <data name="編輯產線" xml:space="preserve"><value>Edit line</value></data>
+  <data name="編輯產線：{0}" xml:space="preserve"><value>Edit line: {0}</value></data>
+  <data name="編輯項目：{0}" xml:space="preserve"><value>Edit item: {0}</value></data>
+  <data name="編輯類別" xml:space="preserve"><value>Edit category</value></data>
+  <data name="編輯類別：{0}" xml:space="preserve"><value>Edit category: {0}</value></data>
+  <data name="編輯／調班組" xml:space="preserve"><value>Edit / change crew</value></data>
+  <data name="編輯：{0}" xml:space="preserve"><value>Edit: {0}</value></data>
+  <data name="至今" xml:space="preserve"><value>present</value></data>
+  <data name="至少要留一段班組期間；要改內容請按「修改」" xml:space="preserve"><value>Keep at least one crew period. To change its details, click Edit.</value></data>
+  <data name="英文名稱" xml:space="preserve"><value>English name</value></data>
+  <data name="規則" xml:space="preserve"><value>Rule</value></data>
+  <data name="調班組／換班別" xml:space="preserve"><value>Change crew / shift</value></data>
+  <data name="請假紀錄" xml:space="preserve"><value>Leave records</value></data>
+  <data name="請先填休息 1，再填休息 2" xml:space="preserve"><value>Fill in Break 1 before Break 2</value></data>
+  <data name="請輸入代碼" xml:space="preserve"><value>Enter a code</value></data>
+  <data name="請輸入到班時間" xml:space="preserve"><value>Enter the arrival time</value></data>
+  <data name="請輸入名稱" xml:space="preserve"><value>Enter a name</value></data>
+  <data name="請輸入姓名" xml:space="preserve"><value>Enter a name</value></data>
+  <data name="請輸入密碼" xml:space="preserve"><value>Enter a password</value></data>
+  <data name="請輸入工號" xml:space="preserve"><value>Enter an employee no.</value></data>
+  <data name="請輸入帳號" xml:space="preserve"><value>Enter a username</value></data>
+  <data name="請輸入正常工時結束" xml:space="preserve"><value>Enter the end of regular hours</value></data>
+  <data name="請輸入正常工時開始" xml:space="preserve"><value>Enter the start of regular hours</value></data>
+  <data name="請輸入生效日" xml:space="preserve"><value>Enter an effective date</value></data>
+  <data name="請輸入開始日" xml:space="preserve"><value>Enter a start date</value></data>
+  <data name="請輸入離班時間" xml:space="preserve"><value>Enter the departure time</value></data>
+  <data name="請輸入顯示名稱" xml:space="preserve"><value>Enter a display name</value></data>
+  <data name="請選帳號等級" xml:space="preserve"><value>Select an account level</value></data>
+  <data name="請選日期" xml:space="preserve"><value>Select a date</value></data>
+  <data name="請選班別時段" xml:space="preserve"><value>Select a shift</value></data>
+  <data name="請選班組" xml:space="preserve"><value>Select a crew</value></data>
+  <data name="請選產線" xml:space="preserve"><value>Select a line</value></data>
+  <data name="請選類別" xml:space="preserve"><value>Select a category</value></data>
+  <data name="起算日" xml:space="preserve"><value>Cycle start date</value></data>
+  <data name="這個代碼已經存在" xml:space="preserve"><value>This code already exists</value></data>
+  <data name="這個代碼已經存在（機台代碼在所有產線之間不能重複）" xml:space="preserve"><value>This code already exists (equipment codes must be unique across all lines)</value></data>
+  <data name="這個工號已經存在" xml:space="preserve"><value>This employee no. already exists</value></data>
+  <data name="這個帳號已經存在" xml:space="preserve"><value>This username already exists</value></data>
+  <data name="這個類別還沒有項目。" xml:space="preserve"><value>This category has no items yet.</value></data>
+  <data name="這條產線還沒有機台。" xml:space="preserve"><value>This line has no equipment yet.</value></data>
+  <data name="週{0}" xml:space="preserve"><value>{0}</value></data>
+  <data name="週保養" xml:space="preserve"><value>Weekly maintenance</value></data>
+  <data name="週期" xml:space="preserve"><value>Cycle</value></data>
+  <data name="週期輪班" xml:space="preserve"><value>Cycle rotation</value></data>
+  <data name="週期輪班（上 N 天休 M 天）" xml:space="preserve"><value>Cycle rotation (N days on, M days off)</value></data>
+  <data name="適用機台類型" xml:space="preserve"><value>Applicable equipment types</value></data>
+  <data name="選填" xml:space="preserve"><value>Optional</value></data>
+  <data name="還沒有人員，請按「新增人員」。" xml:space="preserve"><value>No employees yet. Click Add employee.</value></data>
+  <data name="還沒有班別時段，請按「新增班別」。" xml:space="preserve"><value>No shifts yet. Click Add shift.</value></data>
+  <data name="還沒有班組，請按「新增班組」。" xml:space="preserve"><value>No crews yet. Click Add crew.</value></data>
+  <data name="還沒有產線，請按「新增產線」。" xml:space="preserve"><value>No lines yet. Click Add line.</value></data>
+  <data name="還沒有類別，請按「新增類別」。" xml:space="preserve"><value>No categories yet. Click Add category.</value></data>
+  <data name="開始日" xml:space="preserve"><value>Start date</value></data>
+  <data name="離職" xml:space="preserve"><value>Left</value></data>
+  <data name="預覽" xml:space="preserve"><value>Preview</value></data>
+  <data name="顏色" xml:space="preserve"><value>Color</value></data>
+  <data name="顏色格式錯誤" xml:space="preserve"><value>Invalid color format</value></data>
+  <data name="代碼只能用英文字母、數字、- 或 _" xml:space="preserve"><value>The code can only use letters, numbers, - or _</value></data>
+  <data name="類別" xml:space="preserve"><value>Category</value></data>
+  <data name="類別 {0} 底下還有項目，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Category {0} still has items and cannot be deleted. To stop using it, clear "Active".</value></data>
+  <data name="，{0} 起的 {1} 班延長到 {2}" xml:space="preserve"><value>; the period from {0} (Crew {1}) was extended to {2}</value></data>
+  <data name="，{0} 起的 {1} 班延長到現在" xml:space="preserve"><value>; the period from {0} (Crew {1}) was extended to the present</value></data>
+  <data name="，下面才選得到。" xml:space="preserve"><value>, so they can be chosen below.</value></data>
+  <data name="；休息時間改了，已重寫 {0} 人天的每日休息（調整過的不動）" xml:space="preserve"><value>; break times changed, rewrote the daily breaks for {0} person-days (adjusted ones untouched)</value></data>
+  <data name="；國定假日出勤改了，已重算所有國定假日的班表（{0} 人天有變動，手動改過的不動）" xml:space="preserve"><value>; public holiday attendance changed, recalculated the schedule for all public holidays ({0} person-days changed; manual edits untouched)</value></data>
+  <data name="；已重算班表（新增 {0}、更新 {1}、刪除 {2} 天）" xml:space="preserve"><value>; schedule recalculated ({0} added, {1} updated, {2} deleted days)</value></data>
+  <data name="；已重算那天的班表（{0} 人有變動，手動改過的不動）" xml:space="preserve"><value>; recalculated the schedule for that day ({0} people changed; manual edits untouched)</value></data>
+  <data name="；規則有變，已從今天起重算班表（新增 {0}、更新 {1}、刪除 {2} 天）" xml:space="preserve"><value>; the rule changed, so the schedule was recalculated from today ({0} added, {1} updated, {2} deleted days)</value></data>
 </root>

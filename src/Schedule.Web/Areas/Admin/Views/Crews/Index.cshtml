@@ -1,38 +1,39 @@
 @using Schedule.Web.Data.Entities
+@using Schedule.Web.Services
 @model List<Crew>
 @{
-    ViewData["Title"] = "班組與輪班";
+    ViewData["Title"] = L["班組與輪班"].Value;
     var members = (Dictionary<string, int>)ViewBag.Members;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">班組與輪班</h1>
-    <a asp-action="Create" class="btn btn-primary btn-sm">新增班組</a>
+    <h1 class="h4 mb-0">@L["班組與輪班"]</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增班組"]</a>
 </div>
 
 <div class="card">
     <table class="table table-hover mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>代碼</th><th>名稱</th><th>規則</th><th>週期</th><th>起算日</th><th>目前人數</th><th>狀態</th><th></th></tr>
+            <tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["規則"]</th><th>@L["週期"]</th><th>@L["起算日"]</th><th>@L["目前人數"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
         @if (Model.Count == 0)
         {
-            <tr><td colspan="8" class="text-center text-muted py-4">還沒有班組，請按「新增班組」。</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">@L["還沒有班組，請按「新增班組」。"]</td></tr>
         }
         @foreach (var c in Model)
         {
             <tr class="@(c.IsActive ? "" : "text-muted")">
                 <td>@c.Code</td>
                 <td>@c.Name</td>
-                <td>@(c.RuleType == Codes.RuleType.Cycle ? "週期輪班" : "照星期排")</td>
+                <td>@(c.RuleType == Codes.RuleType.Cycle ? L["週期輪班"] : L["照星期排"])</td>
                 <td>
-                    @string.Join(" ", c.Segments.OrderBy(s => s.Seq).Select(s => (s.Kind == Codes.SegmentKind.Work ? "上" : "休") + s.Days))
+                    @string.Join(" ", c.Segments.OrderBy(s => s.Seq).Select(s => (s.Kind == Codes.SegmentKind.Work ? L["上"].Value : L["休"].Value) + s.Days))
                 </td>
-                <td>@(c.AnchorDate?.ToString("yyyy'/'MM'/'dd") ?? "—")</td>
+                <td>@(c.AnchorDate is null ? "—" : DateText.Date(c.AnchorDate.Value))</td>
                 <td>@members.GetValueOrDefault(c.Code)</td>
-                <td>@(c.IsActive ? "使用中" : "停用")</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@c.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                <td>@(c.IsActive ? L["使用中"] : L["停用"])</td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@c.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
             </tr>
         }
         </tbody>

@@ -1,14 +1,15 @@
+@using Schedule.Web.Services
 @using Schedule.Web.Data.Entities
 @using Schedule.Web.Areas.Admin.Controllers
 @model CrewInput
 @{
-    ViewData["Title"] = Model.IsNew ? "新增班組" : "編輯班組";
+    ViewData["Title"] = Model.IsNew ? L["新增班組"].Value : L["編輯班組"].Value;
     var action = Model.IsNew ? "Create" : "Edit";
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@(Model.IsNew ? "新增班組" : $"編輯：{Model.Name}")</h1>
-    <a asp-action="Index" class="ms-auto small">回班組清單</a>
+    <h1 class="h4 mb-0">@(Model.IsNew ? L["新增班組"].Value : L["編輯：{0}", Model.Name].Value)</h1>
+    <a asp-action="Index" class="ms-auto small">@L["回班組清單"]</a>
 </div>
 
 <div class="card" style="max-width: 760px">
@@ -30,22 +31,22 @@
                 </div>
                 <div class="col-sm-5">
                     <label asp-for="Name" class="form-label"></label>
-                    <input asp-for="Name" class="form-control" placeholder="A 班" />
+                    <input asp-for="Name" class="form-control" placeholder="@L["A 班"]" />
                     <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-4">
                     <label asp-for="RuleType" class="form-label"></label>
                     <select asp-for="RuleType" class="form-select" id="ruleType">
-                        <option value="@Codes.RuleType.Cycle">週期輪班（上 N 天休 M 天）</option>
-                        <option value="@Codes.RuleType.Weekly">照星期排（例如週休二日）</option>
+                        <option value="@Codes.RuleType.Cycle">@L["週期輪班（上 N 天休 M 天）"]</option>
+                        <option value="@Codes.RuleType.Weekly">@L["照星期排（例如週休二日）"]</option>
                     </select>
                     <span asp-validation-for="RuleType" class="text-danger small"></span>
                 </div>
             </div>
 
-            <h2 class="h6 mt-4 mb-1">週期</h2>
+            <h2 class="h6 mt-4 mb-1">@L["週期"]</h2>
             <table class="table table-sm align-middle mb-2" style="max-width: 420px">
-                <thead><tr><th>段</th><th>上班／休息</th><th>天數</th><th></th></tr></thead>
+                <thead><tr><th>@L["段"]</th><th>@L["上班／休息"]</th><th>@L["天數"]</th><th></th></tr></thead>
                 <tbody id="segBody">
                 @for (var i = 0; i < Model.Segments.Count; i++)
                 {
@@ -53,17 +54,17 @@
                         <td class="seg-no">@(i + 1)</td>
                         <td>
                             <select name="Segments[@i].Kind" class="form-select form-select-sm seg-kind">
-                                <option value="@Codes.SegmentKind.Work" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Work)">上班</option>
-                                <option value="@Codes.SegmentKind.Off" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Off)">休息</option>
+                                <option value="@Codes.SegmentKind.Work" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Work)">@L["上班"]</option>
+                                <option value="@Codes.SegmentKind.Off" selected="@(Model.Segments[i].Kind == Codes.SegmentKind.Off)">@L["休息"]</option>
                             </select>
                         </td>
                         <td><input type="number" name="Segments[@i].Days" value="@Model.Segments[i].Days" min="1" max="60" class="form-control form-control-sm seg-days" style="width: 80px" /></td>
-                        <td><button type="button" class="btn btn-link btn-sm text-danger seg-del">移除</button></td>
+                        <td><button type="button" class="btn btn-link btn-sm text-danger seg-del">@L["移除"]</button></td>
                     </tr>
                 }
                 </tbody>
             </table>
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="segAdd">加一段</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="segAdd">@L["加一段"]</button>
             <span class="small text-muted ms-2" id="segSum"></span>
             <span asp-validation-for="Segments" class="text-danger small d-block"></span>
 
@@ -75,7 +76,7 @@
                 </div>
             </div>
 
-            <h2 class="h6 mt-4 mb-1">預覽</h2>
+            <h2 class="h6 mt-4 mb-1">@L["預覽"]</h2>
             <div id="preview" class="crew-preview"></div>
 
             <div class="form-check mt-4">
@@ -84,15 +85,15 @@
             </div>
 
             <div class="mt-4 d-flex gap-2 align-items-center">
-                <button type="submit" class="btn btn-primary">儲存</button>
+                <button type="submit" class="btn btn-primary">@L["儲存"]</button>
             </div>
         </form>
 
         @if (!Model.IsNew)
         {
             <form asp-action="Delete" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
-                  data-confirm="確定刪除這個班組？">
-                <button type="submit" class="btn btn-outline-danger btn-sm">刪除班組</button>
+                  data-confirm="@L["確定刪除這個班組？"]">
+                <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除班組"]</button>
             </form>
         }
     </div>
@@ -105,6 +106,11 @@
     const rule = document.getElementById('ruleType');
     const anchor = document.getElementById('anchor');
     const WORK = '@Codes.SegmentKind.Work', CYCLE = '@Codes.RuleType.Cycle';
+    const TXT = @Json.Serialize(new
+    {
+        total = L["一輪共 {0} 天"].Value, work = L["上"].Value, off = L["休"].Value,
+        weekdays = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday }.Select(d => DateText.Weekday(d, L)).ToArray()
+    });
 
     function rows() { return [...body.querySelectorAll('tr.seg')]; }
     function renumber() {
@@ -126,13 +132,13 @@
         document.getElementById('anchorBox').style.display = cycle ? '' : 'none';
         const segs = segments(), total = segs.reduce((a, s) => a + s.days, 0);
         const sum = document.getElementById('segSum');
-        sum.textContent = `一輪共 ${total} 天`;
+        sum.textContent = TXT.total.replace('{0}', total);
         sum.className = 'small ms-2 ' + (!cycle && total !== 7 ? 'text-danger' : 'text-muted');
 
         const today = new Date(); today.setHours(0, 0, 0, 0);
         const start = new Date(today); start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
         const a = anchor.value ? new Date(anchor.value + 'T00:00:00') : null;
-        let html = '<div class="pv-row pv-head">' + ['一','二','三','四','五','六','日'].map(d => `<span>${d}</span>`).join('') + '</div>';
+        let html = '<div class="pv-row pv-head">' + TXT.weekdays.map(d => `<span>${d}</span>`).join('') + '</div>';
         for (let w = 0; w < 4; w++) {
             html += '<div class="pv-row">';
             for (let d = 0; d < 7; d++) {
@@ -144,7 +150,7 @@
                 }
                 const cls = work === null ? 'pv-none' : work ? 'pv-work' : 'pv-off';
                 const isToday = day.getTime() === today.getTime() ? ' pv-today' : '';
-                html += `<span class="${cls}${isToday}" title="${day.getMonth() + 1}/${day.getDate()}">${day.getDate()}<small>${work === null ? '' : work ? '上' : '休'}</small></span>`;
+                html += `<span class="${cls}${isToday}" title="${day.getMonth() + 1}/${day.getDate()}">${day.getDate()}<small>${work === null ? '' : work ? TXT.work : TXT.off}</small></span>`;
             }
             html += '</div>';
         }

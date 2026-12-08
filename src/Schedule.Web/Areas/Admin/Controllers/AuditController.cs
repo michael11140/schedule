@@ -27,8 +27,8 @@ public class AuditPageModel
     /// <summary>資料種類（資料表名 → 中文原文，畫面用 L[] 翻譯）。</summary>
     public static readonly (string Table, string Label)[] Tables =
     [
-        ("overtimes", "加班"), ("leaves", "請假"), ("tasks", "工作安排"), ("task_assignees", "工作人員"),
-        ("daily_notes", "每日備註"), ("attendances", "出勤"), ("daily_breaks", "每日休息"),
+        ("overtimes", "加班"), ("leaves", "請假"), ("tasks", "工作安排"), ("task_assignees", "工作人員"), // i18n-skip：畫面用 L[label]
+        ("daily_notes", "每日備註"), ("attendances", "出勤"), ("daily_breaks", "每日休息"), // i18n-skip：畫面用 L[label]
     ];
 }
 

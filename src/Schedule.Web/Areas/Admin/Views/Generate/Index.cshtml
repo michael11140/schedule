@@ -1,33 +1,34 @@
+@using Schedule.Web.Services
 @model DateOnly
 @{
-    ViewData["Title"] = "產生班表";
+    ViewData["Title"] = L["產生班表"].Value;
     var last = (DateOnly?)ViewBag.LastDate;
     var noPeriod = (int)ViewBag.NoPeriodCount;
 }
 
-<h1 class="h4 mb-3">產生班表</h1>
+<h1 class="h4 mb-3">@L["產生班表"]</h1>
 
 <div class="row g-4">
     <div class="col-lg-5">
         <div class="card">
             <div class="card-body">
                 <form asp-action="Run" method="post">
-                    <label for="month" class="form-label">從哪個月開始</label>
+                    <label for="month" class="form-label">@L["從哪個月開始"]</label>
                     <input type="month" id="month" name="month" class="form-control mb-3" value="@Model.ToString("yyyy-MM")" required />
-                    <button type="submit" class="btn btn-primary">產生</button>
+                    <button type="submit" class="btn btn-primary">@L["產生"]</button>
                 </form>
             </div>
         </div>
     </div>
     <div class="col-lg-7">
         <div class="card">
-            <div class="card-header">目前狀態</div>
+            <div class="card-header">@L["目前狀態"]</div>
             <ul class="list-group list-group-flush">
-                <li class="list-group-item">在職人員：@ViewBag.EmployeeCount 人</li>
-                <li class="list-group-item">班表已產生到：@(last?.ToString("yyyy'/'MM'/'dd") ?? "尚未產生")</li>
+                <li class="list-group-item">@L["在職人員：{0} 人", ViewBag.EmployeeCount]</li>
+                <li class="list-group-item">@L["班表已產生到：{0}", last is null ? L["尚未產生"].Value : DateText.Date(last.Value)]</li>
                 @if (noPeriod > 0)
                 {
-                    <li class="list-group-item text-danger">有 @noPeriod 位在職人員沒有班組期間，不會被排班。請到「人員」設定。</li>
+                    <li class="list-group-item text-danger">@L["有 {0} 位在職人員沒有班組期間，不會被排班。請到「人員」設定。", noPeriod]</li>
                 }
             </ul>
         </div>

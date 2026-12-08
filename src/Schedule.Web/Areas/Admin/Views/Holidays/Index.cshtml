@@ -1,15 +1,16 @@
 @using Schedule.Web.Areas.Admin.Controllers
+@using Schedule.Web.Services
 @model HolidayPageModel
 @{
-    ViewData["Title"] = "國定假日";
+    ViewData["Title"] = L["國定假日"].Value;
     var input = Model.Input;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3 flex-wrap">
-    <h1 class="h4 mb-0">國定假日</h1>
+    <h1 class="h4 mb-0">@L["國定假日"]</h1>
     <div class="btn-group btn-group-sm">
         <a asp-action="Index" asp-route-year="@(Model.Year - 1)" class="btn btn-outline-secondary">‹</a>
-        <span class="btn btn-outline-secondary disabled text-body">@Model.Year 年</span>
+        <span class="btn btn-outline-secondary disabled text-body">@L["{0} 年", Model.Year]</span>
         <a asp-action="Index" asp-route-year="@(Model.Year + 1)" class="btn btn-outline-secondary">›</a>
     </div>
 </div>
@@ -17,13 +18,13 @@
 <p class="small mb-3">
     @if (Model.OffShifts.Count == 0)
     {
-        <span class="text-danger">目前所有班別國定假日都照常上班（整班算加班）。</span>
+        <span class="text-danger">@L["目前所有班別國定假日都照常上班（整班算加班）。"]</span>
     }
     else
     {
-        <span>國定假日放假的班別：@string.Join("、", Model.OffShifts)；其他班別照常上班、整班算加班。</span>
+        <span>@L["國定假日放假的班別：{0}；其他班別照常上班、整班算加班。", string.Join(L["、"].Value, Model.OffShifts)]</span>
     }
-    <a asp-controller="Shifts" asp-action="Index" class="ms-2">班別時段</a>
+    <a asp-controller="Shifts" asp-action="Index" class="ms-2">@L["班別時段"]</a>
 </p>
 
 <div class="card mb-3" style="max-width: 760px">
@@ -32,17 +33,17 @@
             <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
             <div class="row g-2 align-items-end">
                 <div class="col-sm-4">
-                    <label for="Date" class="form-label">日期</label>
+                    <label for="Date" class="form-label">@L["日期"]</label>
                     <input type="date" id="Date" name="Date" class="form-control" value="@input.Date?.ToString("yyyy-MM-dd")" required />
                     @Html.ValidationMessage("Date", null, new { @class = "text-danger small" })
                 </div>
                 <div class="col-sm-6">
-                    <label for="Name" class="form-label">名稱</label>
-                    <input id="Name" name="Name" class="form-control" value="@input.Name" maxlength="50" placeholder="元旦" required />
+                    <label for="Name" class="form-label">@L["名稱"]</label>
+                    <input id="Name" name="Name" class="form-control" value="@input.Name" maxlength="50" placeholder="@L["元旦"]" required />
                     @Html.ValidationMessage("Name", null, new { @class = "text-danger small" })
                 </div>
                 <div class="col-sm-2">
-                    <button type="submit" class="btn btn-primary w-100">新增</button>
+                    <button type="submit" class="btn btn-primary w-100">@L["新增"]</button>
                 </div>
             </div>
         </form>
@@ -52,26 +53,26 @@
 <div class="card" style="max-width: 760px">
     <table class="table table-hover mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>日期</th><th>星期</th><th>名稱</th><th></th></tr>
+            <tr><th>@L["日期"]</th><th>@L["星期"]</th><th>@L["名稱"]</th><th></th></tr>
         </thead>
         <tbody>
         @foreach (var h in Model.Holidays)
         {
             <tr>
-                <td>@h.HolidayDate.ToString("yyyy'/'MM'/'dd")</td>
-                <td>@h.HolidayDate.ToString("ddd")</td>
+                <td>@DateText.Date(h.HolidayDate)</td>
+                <td>@L["週{0}", DateText.Weekday(h.HolidayDate.DayOfWeek, L)]</td>
                 <td>@h.Name</td>
                 <td class="text-end">
                     <form asp-action="Delete" asp-route-id="@h.HolidayDate.ToString("yyyy-MM-dd")" method="post"
-                          data-confirm="確定刪除 @h.HolidayDate.ToString("yyyy'/'MM'/'dd") @h.Name？">
-                        <button type="submit" class="btn btn-outline-danger btn-sm">刪除</button>
+                          data-confirm="@L["確定刪除 {0} {1}？", DateText.Date(h.HolidayDate), h.Name]">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                     </form>
                 </td>
             </tr>
         }
         @if (Model.Holidays.Count == 0)
         {
-            <tr><td colspan="4" class="text-muted text-center py-3">@Model.Year 年還沒有設定任何國定假日。</td></tr>
+            <tr><td colspan="4" class="text-muted text-center py-3">@L["{0} 年還沒有設定任何國定假日。", Model.Year]</td></tr>
         }
         </tbody>
     </table>

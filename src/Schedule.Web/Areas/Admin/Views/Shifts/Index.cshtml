@@ -1,30 +1,31 @@
 @using Schedule.Web.Data.Entities
+@using Schedule.Web.Services
 @model List<ShiftType>
 @{
-    ViewData["Title"] = "班別時段";
+    ViewData["Title"] = L["班別時段"].Value;
     static string R(TimeOnly? a, TimeOnly? b) => a is null || b is null ? "—" : $"{a:HH\\:mm}–{b:HH\\:mm}";
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">班別時段</h1>
-    <a asp-action="Create" class="btn btn-primary btn-sm">新增班別</a>
+    <h1 class="h4 mb-0">@L["班別時段"]</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增班別"]</a>
 </div>
 
 <div class="card">
     <table class="table table-hover mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>代碼</th><th>名稱</th><th>到班～離班</th><th>正常工時</th><th>固定加班</th><th>休息</th><th>月加班上限</th><th>每日工時上限</th><th>國定假日</th><th>狀態</th><th></th></tr>
+            <tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["到班～離班"]</th><th>@L["正常工時"]</th><th>@L["固定加班"]</th><th>@L["休息"]</th><th>@L["月加班上限"]</th><th>@L["每日工時上限"]</th><th>@L["國定假日"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
         @if (Model.Count == 0)
         {
-            <tr><td colspan="10" class="text-center text-muted py-4">還沒有班別時段，請按「新增班別」。</td></tr>
+            <tr><td colspan="10" class="text-center text-muted py-4">@L["還沒有班別時段，請按「新增班別」。"]</td></tr>
         }
         @foreach (var s in Model)
         {
             <tr class="@(s.IsActive ? "" : "text-muted")">
                 <td><span class="swatch" style="background:@s.Color"></span> @s.Code</td>
-                <td>@s.Name <span class="day-pill ms-1" style="background:@s.Color">@(string.IsNullOrWhiteSpace(s.ShortName) ? s.Name[..1] : s.ShortName)</span></td>
+                <td>@LocalizedName.Of(s.Name, s.NameEn) <span class="day-pill ms-1" style="background:@s.Color">@(string.IsNullOrWhiteSpace(s.ShortName) ? s.Name[..1] : s.ShortName)</span></td>
                 <td>@R(s.AttendStart, s.AttendEnd)</td>
                 <td>@R(s.RegularStart, s.RegularEnd)</td>
                 <td>@R(s.FixedOtStart, s.FixedOtEnd)</td>
@@ -34,10 +35,10 @@
                 </td>
                 <td>@s.MonthlyOtCap.ToString("0.#") h</td>
                 <td>@s.DailyHourCap.ToString("0.#") h</td>
-                <td>@(s.WorksOnHolidays ? "出勤（算加班）" : "放假")</td>
-                <td>@(s.IsActive ? "使用中" : "停用")</td>
+                <td>@(s.WorksOnHolidays ? L["出勤（算加班）"] : L["放假"])</td>
+                <td>@(s.IsActive ? L["使用中"] : L["停用"])</td>
                 <td class="text-end">
-                    <a asp-action="Edit" asp-route-id="@s.Code" class="btn btn-outline-secondary btn-sm">編輯</a>
+                    <a asp-action="Edit" asp-route-id="@s.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a>
                     <a asp-action="Create" asp-route-copyFrom="@s.Code" class="btn btn-outline-secondary btn-sm">@L["複製"]</a>
                 </td>
             </tr>

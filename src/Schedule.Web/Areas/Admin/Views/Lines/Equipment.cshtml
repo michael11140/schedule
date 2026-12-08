@@ -1,14 +1,14 @@
 @using Schedule.Web.Areas.Admin.Controllers
 @model EquipmentInput
 @{
-    ViewData["Title"] = Model.IsNew ? "新增機台" : "編輯機台";
+    ViewData["Title"] = Model.IsNew ? L["新增機台"].Value : L["編輯機台"].Value;
     var action = Model.IsNew ? "CreateEquipment" : "EditEquipment";
     var types = (List<string>)ViewBag.EquipTypes;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@(Model.IsNew ? "新增機台" : $"編輯機台：{Model.Name}")</h1>
-    <a asp-action="Index" asp-route-line="@Model.LineCode" class="ms-auto small">回產線與機台</a>
+    <h1 class="h4 mb-0">@(Model.IsNew ? L["新增機台"].Value : L["編輯機台：{0}", Model.Name].Value)</h1>
+    <a asp-action="Index" asp-route-line="@Model.LineCode" class="ms-auto small">@L["回產線與機台"]</a>
 </div>
 
 <div class="card" style="max-width: 640px">
@@ -33,7 +33,7 @@
                     @if (Model.IsNew)
                     {
                         <select asp-for="LineCode" asp-items="ViewBag.Lines" class="form-select">
-                            <option value="">請選擇</option>
+                            <option value="">@L["請選擇"]</option>
                         </select>
                         <span asp-validation-for="LineCode" class="text-danger small"></span>
                     }
@@ -44,12 +44,17 @@
                 </div>
                 <div class="col-sm-4">
                     <label asp-for="Name" class="form-label"></label>
-                    <input asp-for="Name" class="form-control" placeholder="1 號機" />
+                    <input asp-for="Name" class="form-control" placeholder="@L["1 號機"]" />
                     <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
                 <div class="col-sm-6">
+                    <label asp-for="NameEn" class="form-label"></label>
+                    <input asp-for="NameEn" class="form-control" />
+                    <span asp-validation-for="NameEn" class="text-danger small"></span>
+                </div>
+                <div class="col-sm-6">
                     <label asp-for="EquipType" class="form-label"></label>
-                    <input asp-for="EquipType" class="form-control" list="equip-types" placeholder="選填" />
+                    <input asp-for="EquipType" class="form-control" list="equip-types" placeholder="@L["選填"]" />
                     <span asp-validation-for="EquipType" class="text-danger small"></span>
                     <datalist id="equip-types">
                         @foreach (var t in types) { <option value="@t"></option> }
@@ -60,14 +65,14 @@
                 <input asp-for="IsActive" class="form-check-input" />
                 <label asp-for="IsActive" class="form-check-label"></label>
             </div>
-            <button type="submit" class="btn btn-primary mt-4">儲存</button>
+            <button type="submit" class="btn btn-primary mt-4">@L["儲存"]</button>
         </form>
 
         @if (!Model.IsNew)
         {
             <form asp-action="DeleteEquipment" asp-route-id="@Model.Code" method="post" class="mt-4 pt-3 border-top"
-                  data-confirm="確定刪除機台 @Model.Name？">
-                <button type="submit" class="btn btn-outline-danger btn-sm">刪除機台</button>
+                  data-confirm="@L["確定刪除機台 {0}？", Model.Name]">
+                <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除機台"]</button>
             </form>
         }
     </div>

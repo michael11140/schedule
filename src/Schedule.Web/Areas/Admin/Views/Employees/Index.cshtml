@@ -1,27 +1,28 @@
+@using Schedule.Web.Services
 @model List<Schedule.Web.Data.Entities.Employee>
 @{
-    ViewData["Title"] = "人員";
+    ViewData["Title"] = L["人員"].Value;
     var today = (DateOnly)ViewBag.Today;
     var showInactive = (bool)ViewBag.ShowInactive;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">人員</h1>
-    <a asp-action="Create" class="btn btn-primary btn-sm">新增人員</a>
+    <h1 class="h4 mb-0">@L["人員"]</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增人員"]</a>
     <a asp-action="Index" asp-route-showInactive="@(!showInactive)" class="ms-auto small">
-        @(showInactive ? "只看在職" : "也顯示離職人員")
+        @(showInactive ? L["只看在職"] : L["也顯示離職人員"])
     </a>
 </div>
 
 <div class="card">
     <table class="table table-hover mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>工號</th><th>姓名</th><th>人員類別</th><th>目前班組</th><th>班別時段</th><th>期間</th><th>狀態</th><th></th></tr>
+            <tr><th>@L["工號"]</th><th>@L["姓名"]</th><th>@L["人員類別"]</th><th>@L["目前班組"]</th><th>@L["班別時段"]</th><th>@L["期間"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
         @if (Model.Count == 0)
         {
-            <tr><td colspan="8" class="text-center text-muted py-4">還沒有人員，請按「新增人員」。</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">@L["還沒有人員，請按「新增人員」。"]</td></tr>
         }
         @foreach (var e in Model)
         {
@@ -32,9 +33,9 @@
                 <td>@e.EmpType</td>
                 <td>@(p?.CrewCode ?? "—")</td>
                 <td>@(p?.ShiftCode ?? "—")</td>
-                <td class="small">@(p is null ? "" : $"{p.StartDate:yyyy'/'MM'/'dd} ～ {(p.EndDate is null ? "至今" : p.EndDate.Value.ToString("yyyy'/'MM'/'dd"))}")</td>
-                <td>@(e.IsActive ? "在職" : "離職")</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@e.EmpNo" class="btn btn-outline-secondary btn-sm">編輯／調班組</a></td>
+                <td class="small">@(p is null ? "" : L["{0} ～ {1}", DateText.Date(p.StartDate), p.EndDate is null ? L["至今"].Value : DateText.Date(p.EndDate.Value)].Value)</td>
+                <td>@(e.IsActive ? L["在職"] : L["離職"])</td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@e.EmpNo" class="btn btn-outline-secondary btn-sm">@L["編輯／調班組"]</a></td>
             </tr>
         }
         </tbody>

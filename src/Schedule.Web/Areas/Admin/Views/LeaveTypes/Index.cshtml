@@ -2,30 +2,30 @@
 @using Schedule.Web.Services
 @model List<LeaveType>
 @{
-    ViewData["Title"] = "假別";
+    ViewData["Title"] = L["假別"].Value;
     var used = (Dictionary<string, int>)ViewBag.Used;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">假別</h1>
-    <a asp-action="Create" class="btn btn-primary btn-sm">新增假別</a>
+    <h1 class="h4 mb-0">@L["假別"]</h1>
+    <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增假別"]</a>
 </div>
 
 <div class="card" style="max-width: 760px">
     <table class="table table-hover mb-0 align-middle">
         <thead class="table-light">
-            <tr><th>代碼</th><th>名稱</th><th>格子</th><th class="text-end">請假紀錄</th><th>狀態</th><th></th></tr>
+            <tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["格子"]</th><th class="text-end">@L["請假紀錄"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
         @foreach (var t in Model)
         {
             <tr class="@(t.IsActive ? "" : "text-muted")">
                 <td><span class="swatch" style="background:@t.Color"></span> @t.Code</td>
-                <td>@t.Name</td>
+                <td>@LocalizedName.Of(t.Name, t.NameEn)</td>
                 <td><span class="day-pill" style="background:@t.Color">@LeaveCalculator.Short(t)</span></td>
-                <td class="text-end">@used.GetValueOrDefault(t.Code) 筆</td>
-                <td>@(t.IsActive ? "使用中" : "停用")</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                <td class="text-end">@L["{0} 筆", used.GetValueOrDefault(t.Code)]</td>
+                <td>@(t.IsActive ? L["使用中"] : L["停用"])</td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
             </tr>
         }
         </tbody>

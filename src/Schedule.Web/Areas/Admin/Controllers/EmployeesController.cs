@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -42,7 +43,7 @@ public class CrewChangeInput
 }
 
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class EmployeesController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
+public class EmployeesController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -68,10 +69,10 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
     {
         input.EmpNo = input.EmpNo.Trim();
         if (await db.Employees.AnyAsync(e => e.EmpNo == input.EmpNo))
-            ModelState.AddModelError(nameof(input.EmpNo), "這個工號已經存在");
-        if (input.CrewCode is null) ModelState.AddModelError(nameof(input.CrewCode), "請選班組");
-        if (input.ShiftCode is null) ModelState.AddModelError(nameof(input.ShiftCode), "請選班別時段");
-        if (input.StartDate is null) ModelState.AddModelError(nameof(input.StartDate), "請輸入開始日");
+            ModelState.AddModelError(nameof(input.EmpNo), L["這個工號已經存在"].Value);
+        if (input.CrewCode is null) ModelState.AddModelError(nameof(input.CrewCode), L["請選班組"].Value);
+        if (input.ShiftCode is null) ModelState.AddModelError(nameof(input.ShiftCode), L["請選班別時段"].Value);
+        if (input.StartDate is null) ModelState.AddModelError(nameof(input.StartDate), L["請輸入開始日"].Value);
         if (!ModelState.IsValid) { await FillOptions(); return View(input); }
 
         var now = DateTime.UtcNow;
@@ -83,12 +84,12 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         db.EmployeeCrews.Add(new EmployeeCrew
         {
             EmpNo = input.EmpNo, StartDate = input.StartDate!.Value, CrewCode = input.CrewCode!,
-            ShiftCode = input.ShiftCode!, Note = "建檔", CreatedAt = now
+            ShiftCode = input.ShiftCode!, Note = "建檔", CreatedAt = now // i18n-skip：存進資料庫的備註
         });
         await db.SaveChangesAsync();
 
         var regenerated = await RegenerateIfScheduled(input.EmpNo, input.StartDate!.Value);
-        TempData["Message"] = $"已新增 {input.Name}" + regenerated;
+        TempData["Message"] = L["已新增 {0}", input.Name].Value + regenerated;
         return RedirectToAction(nameof(Index));
     }
 
@@ -121,7 +122,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         e.Note = input.Note;
         e.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存 {e.Name}";
+        TempData["Message"] = L["已儲存 {0}", e.Name].Value;
         return RedirectToAction(nameof(Edit), new { id });
     }
 
@@ -131,7 +132,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = string.Join("、", ModelState.Values.SelectMany(v => v.Errors).Select(x => x.ErrorMessage));
+            TempData["Error"] = string.Join(L["、"].Value, ModelState.Values.SelectMany(v => v.Errors).Select(x => x.ErrorMessage));
             return RedirectToAction(nameof(Edit), new { id = input.EmpNo });
         }
 
@@ -139,7 +140,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         var periods = await db.EmployeeCrews.Where(p => p.EmpNo == input.EmpNo).ToListAsync();
         if (periods.Any(p => p.StartDate > eff))
         {
-            TempData["Error"] = "生效日之後已經有其他期間，請先確認期間歷史";
+            TempData["Error"] = L["生效日之後已經有其他期間，請先確認期間歷史"].Value;
             return RedirectToAction(nameof(Edit), new { id = input.EmpNo });
         }
 
@@ -163,7 +164,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         await db.SaveChangesAsync();
 
         var regenerated = await RegenerateIfScheduled(input.EmpNo, eff);
-        TempData["Message"] = $"{eff:yyyy'/'MM'/'dd} 起改為 {input.CrewCode} 班／{input.ShiftCode}" + regenerated;
+        TempData["Message"] = L["{0} 起改為 {1} 班／{2}", D(eff), input.CrewCode, input.ShiftCode].Value + regenerated;
         return RedirectToAction(nameof(Edit), new { id = input.EmpNo });
     }
 
@@ -179,10 +180,10 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         var target = periods.FirstOrDefault(p => p.StartDate == start);
         if (target is null) return NotFound();
 
-        string? error = newStart is null ? "請輸入開始日"
-            : !await db.Crews.AnyAsync(c => c.Code == crewCode) ? "請選班組"
-            : !await db.ShiftTypes.AnyAsync(s => s.Code == shiftCode) ? "請選班別時段"
-            : note?.Length > 200 ? "備註最多 200 個字"
+        string? error = newStart is null ? L["請輸入開始日"].Value
+            : !await db.Crews.AnyAsync(c => c.Code == crewCode) ? L["請選班組"].Value
+            : !await db.ShiftTypes.AnyAsync(s => s.Code == shiftCode) ? L["請選班別時段"].Value
+            : note?.Length > 200 ? L["備註最多 200 個字"].Value
             : CrewPeriodChain.CheckNewStart(periods, target, newStart.Value);
         if (error is not null)
         {
@@ -215,7 +216,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
 
         var from = ns < start ? ns : start;
         var regenerated = await RegenerateIfScheduled(id, from, includePast: true);
-        TempData["Message"] = $"已修改 {D(ns)} 起的期間：{crewCode} 班／{shiftCode}" + regenerated;
+        TempData["Message"] = L["已修改 {0} 起的期間：{1} 班／{2}", D(ns), crewCode ?? "", shiftCode ?? ""].Value + regenerated;
         return RedirectToAction(nameof(Edit), new { id });
     }
 
@@ -231,7 +232,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         if (target is null) return NotFound();
         if (periods.Count == 1)
         {
-            TempData["Error"] = "至少要留一段班組期間；要改內容請按「修改」";
+            TempData["Error"] = L["至少要留一段班組期間；要改內容請按「修改」"].Value;
             return RedirectToAction(nameof(Edit), new { id });
         }
 
@@ -240,13 +241,15 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         await db.SaveChangesAsync();
 
         var regenerated = await RegenerateIfScheduled(id, start, includePast: true);
-        TempData["Message"] = $"已刪除 {D(start)} 起的期間"
-            + (prev is not null ? $"，{D(prev.StartDate)} 起的 {prev.CrewCode} 班延長到{(prev.EndDate is { } e ? " " + D(e) : "現在")}" : "")
+        TempData["Message"] = L["已刪除 {0} 起的期間", D(start)].Value
+            + (prev is null ? ""
+                : prev.EndDate is { } e ? L["，{0} 起的 {1} 班延長到 {2}", D(prev.StartDate), prev.CrewCode, D(e)].Value
+                : L["，{0} 起的 {1} 班延長到現在", D(prev.StartDate), prev.CrewCode].Value)
             + regenerated;
         return RedirectToAction(nameof(Edit), new { id });
     }
 
-    private static string D(DateOnly d) => d.ToString("yyyy'/'MM'/'dd");
+    private static string D(DateOnly d) => DateText.Date(d);
 
     /// <summary>已經產生過班表的日子，從 from 起替這個人重算（手動改過的不動）。includePast：改錯歷史時今天以前也重算。</summary>
     private async Task<string> RegenerateIfScheduled(string empNo, DateOnly from, bool includePast = false)
@@ -257,7 +260,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
         var firstDate = await db.Attendances.MinAsync(a => a.WorkDate);
         if (from < firstDate) from = firstDate;
         var s = await generator.GenerateAsync(from, lastDate.Value, empNo, includePast);
-        return $"；已重算班表（新增 {s.Inserted}、更新 {s.Updated}、刪除 {s.Deleted} 天）";
+        return L["；已重算班表（新增 {0}、更新 {1}、刪除 {2} 天）", s.Inserted, s.Updated, s.Deleted].Value;
     }
 
     private EmployeeCrew? CurrentPeriod(Employee e)
@@ -266,8 +269,9 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
     private async Task FillOptions()
     {
         ViewBag.Crews = new SelectList(await db.Crews.Where(c => c.IsActive).OrderBy(c => c.Code).ToListAsync(), "Code", "Name");
-        ViewBag.Shifts = new SelectList(await db.ShiftTypes.Where(s => s.IsActive).OrderBy(s => s.Code)
-            .Select(s => new { s.Code, Label = s.Code + " " + s.Name }).ToListAsync(), "Code", "Label");
+        var shifts = await db.ShiftTypes.Where(s => s.IsActive).OrderBy(s => s.Code)
+            .Select(s => new { s.Code, s.Name, s.NameEn }).ToListAsync();
+        ViewBag.Shifts = new SelectList(shifts.Select(s => new { s.Code, Label = s.Code + " " + LocalizedName.Of(s.Name, s.NameEn) }).ToList(), "Code", "Label");
         ViewBag.EmpTypes = new SelectList(Codes.EmpType.All);
     }
 }

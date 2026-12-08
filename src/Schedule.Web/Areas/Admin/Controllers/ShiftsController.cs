@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -19,7 +20,8 @@ public class ShiftInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
-    [StringLength(50)] public string? NameEn { get; set; }
+    [StringLength(50)] [Display(Name = "英文名稱")]
+    public string? NameEn { get; set; }
 
     [StringLength(2, ErrorMessage = "格子顯示字最多 2 個字")] [Display(Name = "格子顯示字")]
     public string? ShortName { get; set; }
@@ -44,7 +46,7 @@ public class ShiftInput
     [Display(Name = "國定假日要出勤")]
     public bool WorksOnHolidays { get; set; } = true;
 
-    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")]
+    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")] // i18n-skip：DataAnnotations，key 在 en.resx
     public string Color { get; set; } = "#CCCCCC";
 
     [Display(Name = "使用中")]
@@ -53,7 +55,7 @@ public class ShiftInput
 
 /// <summary>設定 › 班別時段。</summary>
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Controller
+public class ShiftsController(AppDbContext db, ScheduleGenerator generator, IStringLocalizer<SharedResource> L) : Controller
 {
     public async Task<IActionResult> Index()
         => View(await db.ShiftTypes.OrderBy(s => s.AttendStart).ThenBy(s => s.Code).ToListAsync());
@@ -72,7 +74,7 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.ShiftTypes.AnyAsync(s => s.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         Validate(input);
         if (!ModelState.IsValid) return View("Edit", input);
 
@@ -80,7 +82,7 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         Apply(s, input);
         db.ShiftTypes.Add(s);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增 {s.Name}";
+        TempData["Message"] = L["已新增 {0}", s.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -106,12 +108,12 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         var oldBreakPlan = BreakPlan.FromShift(s);
         Apply(s, input);
         await db.SaveChangesAsync();
-        var msg = $"已儲存 {s.Name}";
+        var msg = L["已儲存 {0}", s.Name].Value;
         // 休息時間改了：今天以後、沒調整過休息的天，照新的休息時間重寫
         if (BreakPlan.IsAdjusted(oldBreakPlan, BreakPlan.FromShift(s)))
-            msg += $"；休息時間改了，已重寫 {await generator.RewriteShiftBreaksAsync(s, oldBreakPlan)} 人天的每日休息（調整過的不動）";
+            msg += L["；休息時間改了，已重寫 {0} 人天的每日休息（調整過的不動）", await generator.RewriteShiftBreaksAsync(s, oldBreakPlan)].Value;
         if (holidayRuleChanged)
-            msg += $"；國定假日出勤改了，已重算所有國定假日的班表（{await generator.RegenerateDaysAsync()} 人天有變動，手動改過的不動）";
+            msg += L["；國定假日出勤改了，已重算所有國定假日的班表（{0} 人天有變動，手動改過的不動）", await generator.RegenerateDaysAsync()].Value;
         TempData["Message"] = msg;
         return RedirectToAction(nameof(Index));
     }
@@ -123,25 +125,25 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         if (s is null) return NotFound();
         if (await db.EmployeeCrews.AnyAsync(p => p.ShiftCode == id) || await db.Attendances.AnyAsync(a => a.ShiftCode == id))
         {
-            TempData["Error"] = $"{s.Name} 已經有人員或班表使用，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["{0} 已經有人員或班表使用，不能刪除；不再使用請取消「使用中」。", s.Name].Value;
             return RedirectToAction(nameof(Edit), new { id });
         }
         db.ShiftTypes.Remove(s);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除 {s.Name}";
+        TempData["Message"] = L["已刪除 {0}", s.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
     /// <summary>選填的時段要「開始、結束」都填或都不填；開始不能等於結束（跨午夜可以，例如 20:00–08:00）。錯誤顯示在那一列的欄位下面。</summary>
     private void Validate(ShiftInput i)
     {
-        Pair(i.AttendStart, i.AttendEnd, nameof(ShiftInput.AttendStart), nameof(ShiftInput.AttendEnd), "到班～離班", required: true);
-        Pair(i.RegularStart, i.RegularEnd, nameof(ShiftInput.RegularStart), nameof(ShiftInput.RegularEnd), "正常工時", required: true);
-        Pair(i.FixedOtStart, i.FixedOtEnd, nameof(ShiftInput.FixedOtStart), nameof(ShiftInput.FixedOtEnd), "固定加班");
-        Pair(i.Break1Start, i.Break1End, nameof(ShiftInput.Break1Start), nameof(ShiftInput.Break1End), "休息 1");
-        Pair(i.Break2Start, i.Break2End, nameof(ShiftInput.Break2Start), nameof(ShiftInput.Break2End), "休息 2");
+        Pair(i.AttendStart, i.AttendEnd, nameof(ShiftInput.AttendStart), nameof(ShiftInput.AttendEnd), L["到班～離班"].Value, required: true);
+        Pair(i.RegularStart, i.RegularEnd, nameof(ShiftInput.RegularStart), nameof(ShiftInput.RegularEnd), L["正常工時"].Value, required: true);
+        Pair(i.FixedOtStart, i.FixedOtEnd, nameof(ShiftInput.FixedOtStart), nameof(ShiftInput.FixedOtEnd), L["固定加班"].Value);
+        Pair(i.Break1Start, i.Break1End, nameof(ShiftInput.Break1Start), nameof(ShiftInput.Break1End), L["休息 1"].Value);
+        Pair(i.Break2Start, i.Break2End, nameof(ShiftInput.Break2Start), nameof(ShiftInput.Break2End), L["休息 2"].Value);
         if (ShiftRules.Break2NeedsBreak1(i.Break1Start, i.Break2Start))
-            ModelState.AddModelError(nameof(ShiftInput.Break1Start), "請先填休息 1，再填休息 2");
+            ModelState.AddModelError(nameof(ShiftInput.Break1Start), L["請先填休息 1，再填休息 2"].Value);
     }
 
     private void Pair(TimeOnly? start, TimeOnly? end, string startKey, string endKey, string label, bool required = false)
@@ -149,10 +151,11 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator) : Co
         switch (ShiftRules.CheckPair(start, end))
         {
             case ShiftRules.PairCheck.Incomplete:
-                ModelState.AddModelError(start is null ? startKey : endKey, $"{label}：開始和結束要一起填" + (required ? "" : "，或兩個都留空"));
+                ModelState.AddModelError(start is null ? startKey : endKey,
+                    required ? L["{0}：開始和結束要一起填", label].Value : L["{0}：開始和結束要一起填，或兩個都留空", label].Value);
                 break;
             case ShiftRules.PairCheck.Same:
-                ModelState.AddModelError(endKey, $"{label}：開始和結束不能一樣");
+                ModelState.AddModelError(endKey, L["{0}：開始和結束不能一樣", label].Value);
                 break;
         }
     }

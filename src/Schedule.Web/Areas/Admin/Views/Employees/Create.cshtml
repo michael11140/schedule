@@ -1,13 +1,13 @@
 @model Schedule.Web.Areas.Admin.Controllers.EmployeeInput
-@{ ViewData["Title"] = "新增人員"; }
+@{ ViewData["Title"] = L["新增人員"].Value; }
 
-<h1 class="h4 mb-3">新增人員</h1>
+<h1 class="h4 mb-3">@L["新增人員"]</h1>
 @if (!((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Crews).Any() || !((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Shifts).Any())
 {
     <div class="alert alert-warning" style="max-width: 640px">
-        新增人員前，要先有
-        <a asp-controller="Shifts" asp-action="Index">班別時段</a> 和
-        <a asp-controller="Crews" asp-action="Index">班組</a>，下面才選得到。
+        @L["新增人員前，要先有"]
+        <a asp-controller="Shifts" asp-action="Index">@L["班別時段"]</a> @L["和"]
+        <a asp-controller="Crews" asp-action="Index">@L["班組"]</a>@L["，下面才選得到。"]
     </div>
 }
 <div class="card" style="max-width: 640px">
@@ -31,7 +31,7 @@
                 </div>
             </div>
 
-            <h2 class="h6 mt-4 mb-2 text-muted">第一段班組期間</h2>
+            <h2 class="h6 mt-4 mb-2 text-muted">@L["第一段班組期間"]</h2>
             <div class="row g-3">
                 <div class="col-sm-4">
                     <label asp-for="CrewCode" class="form-label"></label>
@@ -56,8 +56,8 @@
             </div>
 
             <div class="mt-4 d-flex gap-2">
-                <button type="submit" class="btn btn-primary">新增</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">取消</a>
+                <button type="submit" class="btn btn-primary">@L["新增"]</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">@L["取消"]</a>
             </div>
         </form>
     </div>

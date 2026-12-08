@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
+using Schedule.Web.Services;
 
 namespace Schedule.Web.Areas.Admin.Controllers;
 
@@ -19,7 +21,10 @@ public class TaskCategoryInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
-    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")]
+    [StringLength(50)] [Display(Name = "英文名稱")]
+    public string? NameEn { get; set; }
+
+    [RegularExpression("^#[0-9A-Fa-f]{6}$", ErrorMessage = "顏色格式錯誤")] [Display(Name = "顏色")] // i18n-skip：DataAnnotations，key 在 en.resx
     public string Color { get; set; } = "#CCCCCC";
 
     [Display(Name = "使用中")]
@@ -40,6 +45,9 @@ public class TaskItemInput
     [Required(ErrorMessage = "請輸入名稱")] [StringLength(50)] [Display(Name = "名稱")]
     public string Name { get; set; } = "";
 
+    [StringLength(50)] [Display(Name = "英文名稱")]
+    public string? NameEn { get; set; }
+
     /// <summary>適用的機台類型，用逗號分開；空白 = 不限。</summary>
     [StringLength(300)] [Display(Name = "適用機台類型")]
     public string? EquipTypes { get; set; }
@@ -50,7 +58,7 @@ public class TaskItemInput
 
 /// <summary>設定 › 工作項目：左邊類別、右邊該類別的項目。</summary>
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class TaskItemsController(AppDbContext db) : Controller
+public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResource> L) : Controller
 {
     public async Task<IActionResult> Index(string? cat)
     {
@@ -71,15 +79,15 @@ public class TaskItemsController(AppDbContext db) : Controller
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.TaskCategories.AnyAsync(c => c.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         if (!ModelState.IsValid) return View("Category", input);
 
         db.TaskCategories.Add(new TaskCategory
         {
-            Code = input.Code, Name = input.Name.Trim(), Color = input.Color.ToUpperInvariant(), IsActive = input.IsActive
+            Code = input.Code, Name = input.Name.Trim(), NameEn = string.IsNullOrWhiteSpace(input.NameEn) ? null : input.NameEn.Trim(), Color = input.Color.ToUpperInvariant(), IsActive = input.IsActive
         });
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增類別 {input.Name}";
+        TempData["Message"] = L["已新增類別 {0}", input.Name].Value;
         return RedirectToAction(nameof(Index), new { cat = input.Code });
     }
 
@@ -88,7 +96,7 @@ public class TaskItemsController(AppDbContext db) : Controller
     {
         var c = await db.TaskCategories.FindAsync(id);
         if (c is null) return NotFound();
-        return View("Category", new TaskCategoryInput { Code = c.Code, Name = c.Name, Color = c.Color, IsActive = c.IsActive });
+        return View("Category", new TaskCategoryInput { Code = c.Code, Name = c.Name, NameEn = c.NameEn, Color = c.Color, IsActive = c.IsActive });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -101,10 +109,11 @@ public class TaskItemsController(AppDbContext db) : Controller
         if (!ModelState.IsValid) return View("Category", input);
 
         c.Name = input.Name.Trim();
+        c.NameEn = string.IsNullOrWhiteSpace(input.NameEn) ? null : input.NameEn.Trim();
         c.Color = input.Color.ToUpperInvariant();
         c.IsActive = input.IsActive;
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存類別 {c.Name}";
+        TempData["Message"] = L["已儲存類別 {0}", c.Name].Value;
         return RedirectToAction(nameof(Index), new { cat = id });
     }
 
@@ -115,12 +124,12 @@ public class TaskItemsController(AppDbContext db) : Controller
         if (c is null) return NotFound();
         if (await db.TaskItems.AnyAsync(i => i.CategoryCode == id))
         {
-            TempData["Error"] = $"類別 {c.Name} 底下還有項目，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["類別 {0} 底下還有項目，不能刪除；不再使用請取消「使用中」。", c.Name].Value;
             return RedirectToAction(nameof(EditCategory), new { id });
         }
         db.TaskCategories.Remove(c);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除類別 {c.Name}";
+        TempData["Message"] = L["已刪除類別 {0}", c.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -139,16 +148,16 @@ public class TaskItemsController(AppDbContext db) : Controller
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.TaskItems.AnyAsync(i => i.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         if (!await db.TaskCategories.AnyAsync(c => c.Code == input.CategoryCode))
-            ModelState.AddModelError(nameof(input.CategoryCode), "請選類別");
+            ModelState.AddModelError(nameof(input.CategoryCode), L["請選類別"].Value);
         if (!ModelState.IsValid) { await FillCategories(); return View("Item", input); }
 
         var item = new TaskItem { Code = input.Code };
         Apply(item, input);
         db.TaskItems.Add(item);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增項目 {item.Name}";
+        TempData["Message"] = L["已新增項目 {0}", item.Name].Value;
         return RedirectToAction(nameof(Index), new { cat = item.CategoryCode });
     }
 
@@ -160,7 +169,7 @@ public class TaskItemsController(AppDbContext db) : Controller
         await FillCategories();
         return View("Item", new TaskItemInput
         {
-            Code = i.Code, CategoryCode = i.CategoryCode, Name = i.Name, IsActive = i.IsActive,
+            Code = i.Code, CategoryCode = i.CategoryCode, Name = i.Name, NameEn = i.NameEn, IsActive = i.IsActive,
             EquipTypes = string.Join(", ", i.EquipTypes.Select(t => t.EquipType).Order())
         });
     }
@@ -173,12 +182,12 @@ public class TaskItemsController(AppDbContext db) : Controller
         input.Code = id;
         ModelState.Remove(nameof(input.Code));
         if (!await db.TaskCategories.AnyAsync(c => c.Code == input.CategoryCode))
-            ModelState.AddModelError(nameof(input.CategoryCode), "請選類別");
+            ModelState.AddModelError(nameof(input.CategoryCode), L["請選類別"].Value);
         if (!ModelState.IsValid) { await FillCategories(); return View("Item", input); }
 
         Apply(item, input);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已儲存項目 {item.Name}";
+        TempData["Message"] = L["已儲存項目 {0}", item.Name].Value;
         return RedirectToAction(nameof(Index), new { cat = item.CategoryCode });
     }
 
@@ -189,12 +198,12 @@ public class TaskItemsController(AppDbContext db) : Controller
         if (item is null) return NotFound();
         if (await db.Tasks.AnyAsync(t => t.ItemCode == id))
         {
-            TempData["Error"] = $"{item.Name} 已經排過工作，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["{0} 已經排過工作，不能刪除；不再使用請取消「使用中」。", item.Name].Value;
             return RedirectToAction(nameof(EditItem), new { id });
         }
         db.TaskItems.Remove(item);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除項目 {item.Name}";
+        TempData["Message"] = L["已刪除項目 {0}", item.Name].Value;
         return RedirectToAction(nameof(Index), new { cat = item.CategoryCode });
     }
 
@@ -208,6 +217,7 @@ public class TaskItemsController(AppDbContext db) : Controller
     private static void Apply(TaskItem item, TaskItemInput input)
     {
         item.Name = input.Name.Trim();
+        item.NameEn = string.IsNullOrWhiteSpace(input.NameEn) ? null : input.NameEn.Trim();
         item.CategoryCode = input.CategoryCode;
         item.IsActive = input.IsActive;
         var wanted = ParseEquipTypes(input.EquipTypes);
@@ -217,6 +227,9 @@ public class TaskItemsController(AppDbContext db) : Controller
     }
 
     private async Task FillCategories()
-        => ViewBag.Categories = new SelectList(await db.TaskCategories.OrderBy(c => c.Code)
-            .Select(c => new { c.Code, Label = c.Name + (c.IsActive ? "" : "（停用）") }).ToListAsync(), "Code", "Label");
+    {
+        var cats = await db.TaskCategories.OrderBy(c => c.Code).Select(c => new { c.Code, c.Name, c.NameEn, c.IsActive }).ToListAsync();
+        ViewBag.Categories = new SelectList(
+            cats.Select(c => new { c.Code, Label = LocalizedName.Of(c.Name, c.NameEn) + (c.IsActive ? "" : L["（停用）"].Value) }).ToList(), "Code", "Label");
+    }
 }

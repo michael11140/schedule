@@ -1,33 +1,34 @@
 @using Schedule.Web.Data.Entities
+@using Schedule.Web.Services
 @model List<Line>
 @{
-    ViewData["Title"] = "產線與機台";
+    ViewData["Title"] = L["產線與機台"].Value;
     var selected = (Line?)ViewBag.Selected;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">產線與機台</h1>
+    <h1 class="h4 mb-0">@L["產線與機台"]</h1>
 </div>
 
 <div class="row g-4">
     <div class="col-md-4">
         <div class="card">
             <div class="card-header d-flex align-items-center">
-                產線
-                <a asp-action="CreateLine" class="btn btn-primary btn-sm ms-auto">新增產線</a>
+                @L["產線"]
+                <a asp-action="CreateLine" class="btn btn-primary btn-sm ms-auto">@L["新增產線"]</a>
             </div>
             <div class="list-group list-group-flush">
                 @if (Model.Count == 0)
                 {
-                    <div class="list-group-item text-muted small">還沒有產線，請按「新增產線」。</div>
+                    <div class="list-group-item text-muted small">@L["還沒有產線，請按「新增產線」。"]</div>
                 }
                 @foreach (var l in Model)
                 {
                     <a asp-action="Index" asp-route-line="@l.Code"
                        class="list-group-item list-group-item-action d-flex align-items-center gap-2 @(l == selected ? "active" : "") @(l.IsActive ? "" : "text-muted")">
-                        <span>@l.Name</span>
+                        <span>@LocalizedName.Of(l.Name, l.NameEn)</span>
                         @if (!string.IsNullOrEmpty(l.Area)) { <span class="small opacity-75">@l.Area</span> }
-                        @if (!l.IsActive) { <span class="small">（停用）</span> }
+                        @if (!l.IsActive) { <span class="small">@L["（停用）"]</span> }
                         <span class="ms-auto small">@l.Equipments.Count</span>
                     </a>
                 }
@@ -40,26 +41,26 @@
         {
             <div class="card">
                 <div class="card-header d-flex align-items-center gap-2">
-                    「@selected.Name」的機台
-                    <a asp-action="EditLine" asp-route-id="@selected.Code" class="small ms-2">編輯產線</a>
-                    <a asp-action="CreateEquipment" asp-route-line="@selected.Code" class="btn btn-primary btn-sm ms-auto">新增機台</a>
+                    @L["「{0}」的機台", LocalizedName.Of(selected.Name, selected.NameEn)]
+                    <a asp-action="EditLine" asp-route-id="@selected.Code" class="small ms-2">@L["編輯產線"]</a>
+                    <a asp-action="CreateEquipment" asp-route-line="@selected.Code" class="btn btn-primary btn-sm ms-auto">@L["新增機台"]</a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 align-middle">
-                        <thead class="table-light"><tr><th>代碼</th><th>名稱</th><th>機台類型</th><th>狀態</th><th></th></tr></thead>
+                        <thead class="table-light"><tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["機台類型"]</th><th>@L["狀態"]</th><th></th></tr></thead>
                         <tbody>
                         @if (selected.Equipments.Count == 0)
                         {
-                            <tr><td colspan="5" class="text-center text-muted py-4">這條產線還沒有機台。</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted py-4">@L["這條產線還沒有機台。"]</td></tr>
                         }
                         @foreach (var e in selected.Equipments.OrderBy(x => x.Code))
                         {
                             <tr class="@(e.IsActive ? "" : "text-muted")">
                                 <td>@e.Code</td>
-                                <td>@e.Name</td>
+                                <td>@LocalizedName.Of(e.Name, e.NameEn)</td>
                                 <td>@(e.EquipType ?? "—")</td>
-                                <td>@(e.IsActive ? "使用中" : "停用")</td>
-                                <td class="text-end"><a asp-action="EditEquipment" asp-route-id="@e.Code" class="btn btn-outline-secondary btn-sm">編輯</a></td>
+                                <td>@(e.IsActive ? L["使用中"] : L["停用"])</td>
+                                <td class="text-end"><a asp-action="EditEquipment" asp-route-id="@e.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
                             </tr>
                         }
                         </tbody>

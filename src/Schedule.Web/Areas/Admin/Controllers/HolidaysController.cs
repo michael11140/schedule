@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ public record HolidayPageModel(int Year, List<Holiday> Holidays, HolidayInput In
 /// 國定假日是絕對的：那天上不上班由班別的「國定假日要出勤」決定；新增、刪除後那天已產生的班表馬上重算（今天以前也算，手動改過的不動）。
 /// </summary>
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class HolidaysController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
+public class HolidaysController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -37,14 +38,14 @@ public class HolidaysController(AppDbContext db, ScheduleGenerator generator, Ti
     {
         input.Name = input.Name?.Trim() ?? "";
         if (input.Date is { } d && await db.Holidays.AnyAsync(h => h.HolidayDate == d))
-            ModelState.AddModelError(nameof(input.Date), $"{d:yyyy'/'MM'/'dd} 已經設定過了；要改請先刪掉");
+            ModelState.AddModelError(nameof(input.Date), L["{0} 已經設定過了；要改請先刪掉", DateText.Date(d)].Value);
         if (!ModelState.IsValid)
             return View(nameof(Index), await Page(input.Date?.Year ?? Today.Year, input));
 
         var date = input.Date!.Value;
         db.Holidays.Add(new Holiday { HolidayDate = date, Name = input.Name });
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增 {date:yyyy'/'MM'/'dd} {input.Name}" + await Regenerate(date);
+        TempData["Message"] = L["已新增 {0} {1}", DateText.Date(date), input.Name].Value + await Regenerate(date);
         return RedirectToAction(nameof(Index), new { year = date.Year });
     }
 
@@ -55,7 +56,7 @@ public class HolidaysController(AppDbContext db, ScheduleGenerator generator, Ti
         if (h is null) return NotFound();
         db.Holidays.Remove(h);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除 {id:yyyy'/'MM'/'dd} {h.Name}" + await Regenerate(id);
+        TempData["Message"] = L["已刪除 {0} {1}", DateText.Date(id), h.Name].Value + await Regenerate(id);
         return RedirectToAction(nameof(Index), new { year = id.Year });
     }
 
@@ -66,13 +67,13 @@ public class HolidaysController(AppDbContext db, ScheduleGenerator generator, Ti
         var list = await db.Holidays.Where(h => h.HolidayDate >= from && h.HolidayDate <= to)
             .OrderBy(h => h.HolidayDate).ToListAsync();
         var off = await db.ShiftTypes.Where(s => s.IsActive && !s.WorksOnHolidays)
-            .OrderBy(s => s.AttendStart).Select(s => s.Name).ToListAsync();
-        return new HolidayPageModel(year, list, input, off);
+            .OrderBy(s => s.AttendStart).Select(s => new { s.Name, s.NameEn }).ToListAsync();
+        return new HolidayPageModel(year, list, input, off.Select(s => LocalizedName.Of(s.Name, s.NameEn)).ToList());
     }
 
     private async Task<string> Regenerate(DateOnly date)
     {
         var changed = await generator.RegenerateDaysAsync([date]);
-        return changed == 0 ? "" : $"；已重算那天的班表（{changed} 人有變動，手動改過的不動）";
+        return changed == 0 ? "" : L["；已重算那天的班表（{0} 人有變動，手動改過的不動）", changed].Value;
     }
 }

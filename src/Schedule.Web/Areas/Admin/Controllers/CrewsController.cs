@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -42,12 +43,12 @@ public class CrewInput
 public static class SettingsRules
 {
     public const string CodePattern = @"^[A-Za-z0-9_\-]+$";
-    public const string CodeMessage = "代碼只能用英文字母、數字、- 或 _";
+    public const string CodeMessage = "代碼只能用英文字母、數字、- 或 _"; // i18n-skip：DataAnnotations 以這段文字當 key 翻譯，en.resx 有對應
 }
 
 /// <summary>設定 › 班組與輪班。</summary>
 [Area("Admin"), Authorize(Policy = Roles.AdminPolicy)]
-public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock) : Controller
+public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -76,7 +77,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         input.IsNew = true;
         input.Code = input.Code.Trim();
         if (await db.Crews.AnyAsync(c => c.Code == input.Code))
-            ModelState.AddModelError(nameof(input.Code), "這個代碼已經存在");
+            ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         Validate(input);
         if (!ModelState.IsValid) return View("Edit", input);
 
@@ -85,7 +86,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         crew.Segments = ToSegments(input);
         db.Crews.Add(crew);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增 {crew.Name}";
+        TempData["Message"] = L["已新增 {0}", crew.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -121,7 +122,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         await db.SaveChangesAsync();
         await tx.CommitAsync();
 
-        var msg = $"已儲存 {crew.Name}";
+        var msg = L["已儲存 {0}", crew.Name].Value;
         db.ChangeTracker.Clear();
         var after = RuleText(await db.Crews.Include(x => x.Segments).FirstAsync(x => x.Code == id));
         if (before != after) msg += await RegenerateFuture();
@@ -137,12 +138,12 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         if (crew is null) return NotFound();
         if (await db.EmployeeCrews.AnyAsync(p => p.CrewCode == id) || await db.Attendances.AnyAsync(a => a.CrewCode == id))
         {
-            TempData["Error"] = $"{crew.Name} 已經有人員或班表使用，不能刪除；不再使用請取消「使用中」。";
+            TempData["Error"] = L["{0} 已經有人員或班表使用，不能刪除；不再使用請取消「使用中」。", crew.Name].Value;
             return RedirectToAction(nameof(Edit), new { id });
         }
         db.Crews.Remove(crew);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除 {crew.Name}";
+        TempData["Message"] = L["已刪除 {0}", crew.Name].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -173,6 +174,6 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
         var last = await db.Attendances.MaxAsync(a => (DateOnly?)a.WorkDate);
         if (last is null || last < Today) return "";
         var s = await generator.GenerateAsync(Today, last.Value);
-        return $"；規則有變，已從今天起重算班表（新增 {s.Inserted}、更新 {s.Updated}、刪除 {s.Deleted} 天）";
+        return L["；規則有變，已從今天起重算班表（新增 {0}、更新 {1}、刪除 {2} 天）", s.Inserted, s.Updated, s.Deleted].Value;
     }
 }

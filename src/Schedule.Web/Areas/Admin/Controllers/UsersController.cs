@@ -48,7 +48,7 @@ public class UsersController(AppDbContext db, IMemoryCache cache, IStringLocaliz
         if (!await IsSuperAsync()) return Forbid();
         input.Username = input.Username.Trim();
         if (await db.Users.AnyAsync(u => u.Username.ToLower() == input.Username.ToLower()))
-            ModelState.AddModelError(nameof(input.Username), "這個帳號已經存在");
+            ModelState.AddModelError(nameof(input.Username), L["這個帳號已經存在"].Value);
         if (!ModelState.IsValid) return View(nameof(Index), await BuildPage(input));
 
         var user = new User
@@ -59,7 +59,7 @@ public class UsersController(AppDbContext db, IMemoryCache cache, IStringLocaliz
         user.PasswordHash = AccountController.Hasher.HashPassword(user, input.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已新增帳號 {user.Username}（{user.DisplayName}），請把初始密碼告訴他，登入後到「設定 → 改密碼」自己改掉";
+        TempData["Message"] = L["已新增帳號 {0}（{1}），請把初始密碼告訴他，登入後到「設定 → 改密碼」自己改掉", user.Username, user.DisplayName].Value;
         return RedirectToAction(nameof(Index));
     }
 
@@ -70,8 +70,8 @@ public class UsersController(AppDbContext db, IMemoryCache cache, IStringLocaliz
         if (!await IsSuperAsync()) return Forbid();
         var user = await db.Users.FindAsync(id);
         if (user is null) return NotFound();
-        string? error = user.Role == Roles.Super ? "不能重設超級管理者的密碼；自己的密碼請到「改密碼」"
-            : string.IsNullOrEmpty(newPassword) || newPassword.Length < 8 ? "新密碼至少 8 個字"
+        string? error = user.Role == Roles.Super ? L["不能重設超級管理者的密碼；自己的密碼請到「改密碼」"].Value
+            : string.IsNullOrEmpty(newPassword) || newPassword.Length < 8 ? L["新密碼至少 8 個字"].Value
             : null;
         if (error is not null)
         {
@@ -81,7 +81,7 @@ public class UsersController(AppDbContext db, IMemoryCache cache, IStringLocaliz
 
         user.PasswordHash = AccountController.Hasher.HashPassword(user, newPassword!);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已重設 {user.Username} 的密碼，請把新密碼告訴他，登入後自己改掉";
+        TempData["Message"] = L["已重設 {0} 的密碼，請把新密碼告訴他，登入後自己改掉", user.Username].Value;
         return RedirectToAction(nameof(Index));
     }
 
