@@ -64,10 +64,18 @@
 **之後要改**：
 - `pg_hba.conf`：改完重啟資料庫，`Restart-Service postgresql-x64-17`。
 - 防火牆（系統管理員 PowerShell）：
-  ```powershell
+  格式（不能直接執行，`<新的網段>` 要換掉）：
+  ```text
   Set-NetFirewallRule -DisplayName "PostgreSQL (內網)" -RemoteAddress <新的網段>
   ```
-  網站那條把名稱換成 `"排班系統網站"`。
+  例：改成只開放 10.20 開頭（可以直接執行）：
+  ```powershell
+  Set-NetFirewallRule -DisplayName "PostgreSQL (內網)" -RemoteAddress 10.20.0.0/16
+  ```
+  網站那條也要改，名稱換成 `"排班系統網站"`：
+  ```powershell
+  Set-NetFirewallRule -DisplayName "排班系統網站" -RemoteAddress 10.20.0.0/16
+  ```
 
 ---
 
@@ -83,8 +91,16 @@
    意思是所有網路卡都接受連線；誰能真的登入由下一點決定。
 2. 編輯同資料夾的 `pg_hba.conf`，在檔案最後加一行（`<內網網段>` 的填法見上面「先決定 `<內網網段>` 要填什麼」）：
 
-```
+格式（`<內網網段>` 要換掉）：
+
+```text
 host    schedule    all    <內網網段>    scram-sha-256
+```
+
+例：公司電腦都是 10 開頭（這行可以直接貼進檔案）：
+
+```text
+host    schedule    all    10.0.0.0/8    scram-sha-256
 ```
 
 | 欄位 | 意思 |
@@ -103,8 +119,16 @@ Restart-Service postgresql-x64-17
 
 4. 系統管理員 PowerShell 開防火牆 5432，只給內網：
 
-```powershell
+格式（不能直接執行，`<內網網段>` 要換掉）：
+
+```text
 New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Protocol TCP -LocalPort 5432 -RemoteAddress <內網網段> -Action Allow
+```
+
+例：公司電腦都是 10 開頭（可以直接執行）：
+
+```powershell
+New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Protocol TCP -LocalPort 5432 -RemoteAddress 10.0.0.0/8 -Action Allow
 ```
 
 | 參數 | 意思 |
@@ -248,8 +272,16 @@ powershell -ExecutionPolicy Bypass -File "D:\Schedule\deploy\set-service-passwor
 
 6-4. 開網站的防火牆，只給內網：
 
-```powershell
+格式（不能直接執行，`<內網網段>` 要換掉）：
+
+```text
 New-NetFirewallRule -DisplayName "排班系統網站" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress <內網網段> -Action Allow
+```
+
+例：公司電腦都是 10 開頭（可以直接執行）：
+
+```powershell
+New-NetFirewallRule -DisplayName "排班系統網站" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress 10.0.0.0/8 -Action Allow
 ```
 
 ## 7. 啟動、建第一個超級管理者（正式機）
