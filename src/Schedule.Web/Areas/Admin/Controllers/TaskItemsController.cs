@@ -48,9 +48,13 @@ public class TaskItemInput
     [StringLength(50)] [Display(Name = "英文名稱")]
     public string? NameEn { get; set; }
 
-    /// <summary>適用的機台類型，用逗號分開；空白 = 不限。</summary>
-    [StringLength(300)] [Display(Name = "適用機台類型")]
-    public string? EquipTypes { get; set; }
+    /// <summary>勾選的既有機台類型；都沒勾也沒新增 = 不限。</summary>
+    [Display(Name = "適用機台類型")]
+    public List<string> EquipTypeChoices { get; set; } = [];
+
+    /// <summary>新增的機台類型，用逗號分開。</summary>
+    [StringLength(300)] [Display(Name = "＋新增類型")]
+    public string? NewEquipTypes { get; set; }
 
     [Display(Name = "使用中")]
     public bool IsActive { get; set; } = true;
@@ -138,7 +142,7 @@ public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResourc
     [HttpGet]
     public async Task<IActionResult> CreateItem(string? cat)
     {
-        await FillCategories();
+        await FillChoices();
         return View("Item", new TaskItemInput { IsNew = true, CategoryCode = cat ?? "" });
     }
 
@@ -151,7 +155,7 @@ public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResourc
             ModelState.AddModelError(nameof(input.Code), L["這個代碼已經存在"].Value);
         if (!await db.TaskCategories.AnyAsync(c => c.Code == input.CategoryCode))
             ModelState.AddModelError(nameof(input.CategoryCode), L["請選類別"].Value);
-        if (!ModelState.IsValid) { await FillCategories(); return View("Item", input); }
+        if (!ModelState.IsValid) { await FillChoices(); return View("Item", input); }
 
         var item = new TaskItem { Code = input.Code };
         Apply(item, input);
@@ -166,11 +170,11 @@ public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResourc
     {
         var i = await db.TaskItems.Include(x => x.EquipTypes).FirstOrDefaultAsync(x => x.Code == id);
         if (i is null) return NotFound();
-        await FillCategories();
+        await FillChoices();
         return View("Item", new TaskItemInput
         {
             Code = i.Code, CategoryCode = i.CategoryCode, Name = i.Name, NameEn = i.NameEn, IsActive = i.IsActive,
-            EquipTypes = string.Join(", ", i.EquipTypes.Select(t => t.EquipType).Order())
+            EquipTypeChoices = i.EquipTypes.Select(t => t.EquipType).Order().ToList()
         });
     }
 
@@ -183,7 +187,7 @@ public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResourc
         ModelState.Remove(nameof(input.Code));
         if (!await db.TaskCategories.AnyAsync(c => c.Code == input.CategoryCode))
             ModelState.AddModelError(nameof(input.CategoryCode), L["請選類別"].Value);
-        if (!ModelState.IsValid) { await FillCategories(); return View("Item", input); }
+        if (!ModelState.IsValid) { await FillChoices(); return View("Item", input); }
 
         Apply(item, input);
         await db.SaveChangesAsync();
@@ -214,21 +218,31 @@ public class TaskItemsController(AppDbContext db, IStringLocalizer<SharedResourc
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+    /// <summary>勾選的類型 ∪ 新增文字拆出來的類型（不分大小寫去重複，勾選的在前）。</summary>
+    public static List<string> CombineEquipTypes(IEnumerable<string>? checkedTypes, string? newText)
+        => (checkedTypes ?? []).Select(t => t?.Trim() ?? "").Where(t => t.Length is > 0 and <= 30)
+            .Concat(ParseEquipTypes(newText))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     private static void Apply(TaskItem item, TaskItemInput input)
     {
         item.Name = input.Name.Trim();
         item.NameEn = string.IsNullOrWhiteSpace(input.NameEn) ? null : input.NameEn.Trim();
         item.CategoryCode = input.CategoryCode;
         item.IsActive = input.IsActive;
-        var wanted = ParseEquipTypes(input.EquipTypes);
+        var wanted = CombineEquipTypes(input.EquipTypeChoices, input.NewEquipTypes);
         item.EquipTypes.RemoveAll(t => !wanted.Contains(t.EquipType, StringComparer.OrdinalIgnoreCase));
         foreach (var t in wanted.Where(w => !item.EquipTypes.Any(e => string.Equals(e.EquipType, w, StringComparison.OrdinalIgnoreCase))))
             item.EquipTypes.Add(new TaskItemEquipType { ItemCode = item.Code, EquipType = t });
     }
 
-    private async Task FillCategories()
+    private async Task FillChoices()
     {
         var cats = await db.TaskCategories.OrderBy(c => c.Code).Select(c => new { c.Code, c.Name, c.NameEn, c.IsActive }).ToListAsync();
+        var used = await db.Equipments.Where(e => e.EquipType != null).Select(e => e.EquipType!).ToListAsync();
+        var fromItems = await db.TaskItemEquipTypes.Select(t => t.EquipType).ToListAsync();
+        ViewBag.EquipTypes = used.Concat(fromItems).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();
         ViewBag.Categories = new SelectList(
             cats.Select(c => new { c.Code, Label = LocalizedName.Of(c.Name, c.NameEn) + (c.IsActive ? "" : L["（停用）"].Value) }).ToList(), "Code", "Label");
     }

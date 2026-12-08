@@ -2,6 +2,7 @@
 @model TaskItemInput
 @{
     ViewData["Title"] = Model.IsNew ? L["新增工作項目"].Value : L["編輯工作項目"].Value;
+    var types = (List<string>)ViewBag.EquipTypes;
     var action = Model.IsNew ? "CreateItem" : "EditItem";
 }
 
@@ -44,10 +45,23 @@
                     <input asp-for="NameEn" class="form-control" />
                     <span asp-validation-for="NameEn" class="text-danger small"></span>
                 </div>
-                <div class="col-sm-8">
-                    <label asp-for="EquipTypes" class="form-label"></label>
-                    <input asp-for="EquipTypes" class="form-control" placeholder="@L["留空 = 不限"]" />
-                    <span asp-validation-for="EquipTypes" class="text-danger small"></span>
+                <div class="col-12">
+                    <label asp-for="EquipTypeChoices" class="form-label"></label>
+                    @if (types.Count > 0)
+                    {
+                        <div class="mb-2">
+                            @for (var n = 0; n < types.Count; n++)
+                            {
+                                <div class="form-check form-check-inline">
+                                    <input type="checkbox" class="form-check-input" id="et_@n" name="EquipTypeChoices" value="@types[n]"
+                                           checked="@Model.EquipTypeChoices.Contains(types[n], StringComparer.OrdinalIgnoreCase)" />
+                                    <label class="form-check-label" for="et_@n">@types[n]</label>
+                                </div>
+                            }
+                        </div>
+                    }
+                    <input asp-for="NewEquipTypes" class="form-control form-control-sm" placeholder="@L["＋新增類型"]" aria-label="@L["＋新增類型"]" />
+                    <span asp-validation-for="NewEquipTypes" class="text-danger small"></span>
                 </div>
             </div>
             <div class="form-check mt-3">

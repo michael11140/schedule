@@ -430,7 +430,6 @@
   <data name="產生" xml:space="preserve"><value>Generate</value></data>
   <data name="產線 {0} 已經排過工作，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Line {0} already has tasks and cannot be deleted. To stop using it, clear "Active".</value></data>
   <data name="產線 {0} 底下還有機台，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Line {0} still has equipment and cannot be deleted. To stop using it, clear "Active".</value></data>
-  <data name="留空 = 不限" xml:space="preserve"><value>Leave empty = any</value></data>
   <data name="異動原因" xml:space="preserve"><value>Reason for change</value></data>
   <data name="目前人數" xml:space="preserve"><value>Current staff</value></data>
   <data name="目前所有班別國定假日都照常上班（整班算加班）。" xml:space="preserve"><value>All shifts currently work on public holidays (the whole shift counts as overtime).</value></data>

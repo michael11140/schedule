@@ -127,8 +127,17 @@ public class InputRulesTests
     [Fact]
     public void 適用機台類型_長度上限300()
     {
-        Assert.True(Fails(new TaskItemInput { Code = "T1", CategoryCode = "C", Name = "x", EquipTypes = new string('a', 301) }, "EquipTypes"));
-        Assert.False(Fails(new TaskItemInput { Code = "T1", CategoryCode = "C", Name = "x", EquipTypes = "A, B" }, "EquipTypes"));
+        Assert.True(Fails(new TaskItemInput { Code = "T1", CategoryCode = "C", Name = "x", NewEquipTypes = new string('a', 301) }, "NewEquipTypes"));
+        Assert.False(Fails(new TaskItemInput { Code = "T1", CategoryCode = "C", Name = "x", NewEquipTypes = "A, B" }, "NewEquipTypes"));
+    }
+
+    [Fact]
+    public void 適用機台類型_勾選加新增_不分大小寫去重複_都沒有表示不限()
+    {
+        Assert.Equal(["Press", "Mold", "Cut"], TaskItemsController.CombineEquipTypes(["Press", "Mold"], " press，Cut, mold"));
+        Assert.Equal(["A"], TaskItemsController.CombineEquipTypes(null, "A"));
+        Assert.Empty(TaskItemsController.CombineEquipTypes([], " "));
+        Assert.Empty(TaskItemsController.CombineEquipTypes(null, null));
     }
 
     [Fact]
