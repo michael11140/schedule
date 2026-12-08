@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
@@ -150,6 +151,12 @@ public static class TaskTimeline
            || itemTypes.Contains(equipType.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>畫面上顯示的時間文字：整個班或 HH:mm–HH:mm。</summary>
-    public static string TimeText(TimeOnly? start, TimeOnly? end)
-        => start is { } a && end is { } b ? $"{a:HH\\:mm}–{b:HH\\:mm}" : "整個班";
+    public static string TimeText(TimeOnly? start, TimeOnly? end, IStringLocalizer L)
+        => start is { } a && end is { } b ? Range(a, b) : L["整個班"].Value;
+
+    /// <summary>是不是整個班（開始、結束有一個空白）；畫面要判斷時用這個，不要比對文字。</summary>
+    public static bool IsWhole(TimeOnly? start, TimeOnly? end) => start is null || end is null;
+
+    /// <summary>HH:mm–HH:mm</summary>
+    public static string Range(TimeOnly start, TimeOnly end) => $"{start:HH\\:mm}–{end:HH\\:mm}";
 }

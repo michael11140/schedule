@@ -12,7 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // 連線字串不含密碼（appsettings.json）；密碼另外放在 Database:Password（User Secrets 或環境變數 Database__Password）
 var csb = new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("缺少連線字串 ConnectionStrings:Default，請見 README"));
+    ?? throw new InvalidOperationException("缺少連線字串 ConnectionStrings:Default，請見 README")); // i18n-skip：啟動時給開發者看的訊息
 var dbPassword = builder.Configuration["Database:Password"];
 if (!string.IsNullOrEmpty(dbPassword)) csb.Password = dbPassword;
 var connectionString = csb.ConnectionString;

@@ -13,3 +13,6 @@ public class PassThroughLocalizer : IStringLocalizer
 
     public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
 }
+
+/// <summary>測試用：給需要 <c>IStringLocalizer&lt;SharedResource&gt;</c> 的 Controller。</summary>
+public class PassThroughLocalizer<T> : PassThroughLocalizer, IStringLocalizer<T>;

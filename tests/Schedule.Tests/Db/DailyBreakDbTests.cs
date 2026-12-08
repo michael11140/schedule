@@ -216,7 +216,7 @@ public class DailyBreakDbTests : DbTest
 
         async Task<PersonBreaks> Board()
         {
-            var (groups, _) = await TasksController.BuildBoard(db, D1);
+            var (groups, _) = await TasksController.BuildBoard(db, D1, new PassThroughLocalizer());
             return (await BreakBoard.LoadAsync(db, D1, groups))[s.Emp.EmpNo];
         }
 
@@ -295,7 +295,7 @@ public class DailyBreakDbTests : DbTest
     private BreaksController ControllerFor(AppDbContext db)
     {
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        return new BreaksController(db)
+        return new BreaksController(db, new PassThroughLocalizer<Schedule.Web.SharedResource>())
         {
             ControllerContext = new ControllerContext { HttpContext = http },
             TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(http, new NullTempDataProvider())

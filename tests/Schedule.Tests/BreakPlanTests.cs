@@ -89,29 +89,29 @@ public class BreakPlanTests
 
     [Fact]
     public void Validate_AcceptsQuarterHourInsideWindow_EvenWhenOverlappingWork()
-        => Assert.Null(BreakPlan.Validate(Day, DayWindow, T(10, 15), T(10, 45)));
+        => Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(10, 15), T(10, 45)));
 
     [Fact]
     public void Validate_RejectsNonQuarterHour()
-        => Assert.NotNull(BreakPlan.Validate(Day, DayWindow, T(10, 5), T(10, 45)));
+        => Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(10, 5), T(10, 45)));
 
     [Fact]
     public void Validate_RejectsSameStartEnd()
-        => Assert.NotNull(BreakPlan.Validate(Day, DayWindow, T(10), T(10)));
+        => Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(10), T(10)));
 
     [Fact]
     public void Validate_RejectsLongerThanFourHours_ButFourHoursIsFine()
     {
-        Assert.Null(BreakPlan.Validate(Day, DayWindow, T(9), T(13)));
-        Assert.NotNull(BreakPlan.Validate(Day, DayWindow, T(9), T(13, 15)));
+        Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(9), T(13)));
+        Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(9), T(13, 15)));
     }
 
     [Fact]
     public void Validate_RejectsOutsideWindow()
     {
-        Assert.NotNull(BreakPlan.Validate(Day, DayWindow, T(7, 30), T(8, 30)));
-        Assert.NotNull(BreakPlan.Validate(Day, DayWindow, T(17), T(18)));
-        Assert.Null(BreakPlan.Validate(Day, DayWindow, T(17), T(17, 30)));
+        Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(7, 30), T(8, 30)));
+        Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(17), T(18)));
+        Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), Day, DayWindow, T(17), T(17, 30)));
     }
 
     [Fact]
@@ -119,15 +119,15 @@ public class BreakPlanTests
     {
         var night = Shift(start: T(20), end: T(8));
         var w = TaskTimeline.Window(night);
-        Assert.Null(BreakPlan.Validate(night, w, T(23, 30), T(0, 30)));
-        Assert.Null(BreakPlan.Validate(night, w, T(1), T(1, 30)));
-        Assert.NotNull(BreakPlan.Validate(night, w, T(8), T(9)));
+        Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), night, w, T(23, 30), T(0, 30)));
+        Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), night, w, T(1), T(1, 30)));
+        Assert.NotNull(BreakPlan.Validate(new PassThroughLocalizer(), night, w, T(8), T(9)));
     }
 
     [Fact]
     public void Validate_OvertimeExtendsTheWindow()
     {
         var w = TaskTimeline.Window(Day, [new TimeSpanOnShift(17 * 60 + 30, 19 * 60)]);
-        Assert.Null(BreakPlan.Validate(Day, w, T(18), T(18, 30)));
+        Assert.Null(BreakPlan.Validate(new PassThroughLocalizer(), Day, w, T(18), T(18, 30)));
     }
 }

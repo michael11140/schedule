@@ -21,37 +21,37 @@ public static class NavMenu
 {
     public static readonly NavSection[] Sections =
     [
-        new("班表",
+        new("班表", // i18n-skip: Layout 用 L[] 翻
         [
-            new("月班表", "", "Schedule"),
-            new("產生班表", "Admin", "Generate", NeedsLogin: true, Policy: Roles.AdminPolicy),
+            new("月班表", "", "Schedule"), // i18n-skip: Layout 用 L[] 翻
+            new("產生班表", "Admin", "Generate", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
         ]),
         // 工作分配（首頁，原本的「今日」合併進來）：不用登入就看得到，登入才能安排工作
-        new("工作分配",
+        new("工作分配", // i18n-skip: Layout 用 L[] 翻
         [
-            new("工作分配", "", "Today"),
+            new("工作分配", "", "Today"), // i18n-skip: Layout 用 L[] 翻
         ]),
-        new("加班請假",
+        new("加班請假", // i18n-skip: Layout 用 L[] 翻
         [
-            new("加班", "", "Overtime"),
-            new("請假", "", "Leave"),
+            new("加班", "", "Overtime"), // i18n-skip: Layout 用 L[] 翻
+            new("請假", "", "Leave"), // i18n-skip: Layout 用 L[] 翻
         ]),
-        new("統計",
+        new("統計", // i18n-skip: Layout 用 L[] 翻
         [
-            new("統計", "", "Stats"),
+            new("統計", "", "Stats"), // i18n-skip: Layout 用 L[] 翻
         ]),
-        new("設定",
+        new("設定", // i18n-skip: Layout 用 L[] 翻
         [
-            new("人員", "Admin", "Employees", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("班組與輪班", "Admin", "Crews", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("班別時段", "Admin", "Shifts", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("假別", "Admin", "LeaveTypes", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("國定假日", "Admin", "Holidays", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("產線與機台", "Admin", "Lines", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("工作項目", "Admin", "TaskItems", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("改密碼", "", "Account", "ChangePassword", NeedsLogin: true),
-            new("修改歷史", "Admin", "Audit", NeedsLogin: true, Policy: Roles.AdminPolicy),
-            new("帳號管理", "Admin", "Users", NeedsLogin: true, Policy: Roles.SuperPolicy),
+            new("人員", "Admin", "Employees", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("班組與輪班", "Admin", "Crews", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("班別時段", "Admin", "Shifts", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("假別", "Admin", "LeaveTypes", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("國定假日", "Admin", "Holidays", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("產線與機台", "Admin", "Lines", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("工作項目", "Admin", "TaskItems", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("改密碼", "", "Account", "ChangePassword", NeedsLogin: true), // i18n-skip: Layout 用 L[] 翻
+            new("修改歷史", "Admin", "Audit", NeedsLogin: true, Policy: Roles.AdminPolicy), // i18n-skip: Layout 用 L[] 翻
+            new("帳號管理", "Admin", "Users", NeedsLogin: true, Policy: Roles.SuperPolicy), // i18n-skip: Layout 用 L[] 翻
         ]),
     ];
 

@@ -101,7 +101,7 @@ public class UsersController(AppDbContext db, IMemoryCache cache, IStringLocaliz
         user.Role = role;
         await db.SaveChangesAsync();
         PrincipalValidator.Invalidate(cache, user.Username);
-        TempData["Message"] = L["已把 {0} 的等級改成{1}，他的權限最慢 30 秒內跟著變", user.Username, L[Roles.Label(role)].Value].Value;
+        TempData["Message"] = L["已把 {0} 的等級改成{1}，他的權限最慢 30 秒內跟著變", user.Username, Roles.Label(role, L)].Value;
         return RedirectToAction(nameof(Index));
     }
 

@@ -20,12 +20,12 @@ public class CrewPeriodChainTests
     public void CheckNewStart_MustStayBetweenNeighbours()
     {
         var p = Chain();
-        Assert.Null(CrewPeriodChain.CheckNewStart(p, p[1], D(4, 15)));
-        Assert.Null(CrewPeriodChain.CheckNewStart(p, p[1], D(1, 2)));
-        Assert.NotNull(CrewPeriodChain.CheckNewStart(p, p[1], D(1, 1)));   // 撞到上一段的開始日
-        Assert.NotNull(CrewPeriodChain.CheckNewStart(p, p[1], D(6, 1)));   // 撞到下一段的開始日
-        Assert.Null(CrewPeriodChain.CheckNewStart(p, p[0], D(2, 1)));      // 第一段往後挪可以
-        Assert.Null(CrewPeriodChain.CheckNewStart(p, p[2], D(12, 1)));     // 最後一段往後挪可以
+        Assert.Null(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[1], D(4, 15)));
+        Assert.Null(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[1], D(1, 2)));
+        Assert.NotNull(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[1], D(1, 1)));   // 撞到上一段的開始日
+        Assert.NotNull(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[1], D(6, 1)));   // 撞到下一段的開始日
+        Assert.Null(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[0], D(2, 1)));      // 第一段往後挪可以
+        Assert.Null(CrewPeriodChain.CheckNewStart(new PassThroughLocalizer(), p, p[2], D(12, 1)));     // 最後一段往後挪可以
     }
 
     [Fact]

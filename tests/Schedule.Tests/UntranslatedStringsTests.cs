@@ -27,6 +27,12 @@ public class UntranslatedStringsTests(ITestOutputHelper output)
         "Views/Schedule/",
         "Views/Stats/",
         "Areas/",
+        "Controllers/",
+        "Services/",
+        "Navigation/",
+        "Data/",
+        "Program.cs",
+        "SharedResource.cs",
         "Views/_ViewStart",
         "Views/_ViewImports",
     ];

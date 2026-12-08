@@ -184,7 +184,7 @@ public class EmployeesController(AppDbContext db, ScheduleGenerator generator, T
             : !await db.Crews.AnyAsync(c => c.Code == crewCode) ? L["請選班組"].Value
             : !await db.ShiftTypes.AnyAsync(s => s.Code == shiftCode) ? L["請選班別時段"].Value
             : note?.Length > 200 ? L["備註最多 200 個字"].Value
-            : CrewPeriodChain.CheckNewStart(periods, target, newStart.Value);
+            : CrewPeriodChain.CheckNewStart(L, periods, target, newStart.Value);
         if (error is not null)
         {
             TempData["Error"] = error;

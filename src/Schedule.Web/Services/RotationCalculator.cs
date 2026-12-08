@@ -12,19 +12,19 @@ public static class RotationCalculator
         var segments = crew.Segments.OrderBy(s => s.Seq).ToList();
         var cycle = segments.Sum(s => s.Days);
         if (cycle <= 0)
-            throw new InvalidOperationException($"班組 {crew.Code} 沒有設定分段");
+            throw new InvalidOperationException($"班組 {crew.Code} 沒有設定分段"); // i18n-skip：程式錯誤（開發者看）
 
         int index;
         if (crew.RuleType == Codes.RuleType.Weekly)
         {
             if (cycle != 7)
-                throw new InvalidOperationException($"班組 {crew.Code} 跟隨星期，分段天數合計必須是 7");
+                throw new InvalidOperationException($"班組 {crew.Code} 跟隨星期，分段天數合計必須是 7"); // i18n-skip：程式錯誤（開發者看）
             index = ((int)date.DayOfWeek + 6) % 7; // 星期一 = 0
         }
         else
         {
             if (crew.AnchorDate is not { } anchor)
-                throw new InvalidOperationException($"班組 {crew.Code} 是循環排法，必須有起算日");
+                throw new InvalidOperationException($"班組 {crew.Code} 是循環排法，必須有起算日"); // i18n-skip：程式錯誤（開發者看）
             index = Mod(date.DayNumber - anchor.DayNumber, cycle);
         }
 

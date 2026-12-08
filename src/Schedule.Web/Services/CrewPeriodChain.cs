@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
@@ -19,14 +20,14 @@ public static class CrewPeriodChain
         periods.Where(p => p.StartDate > target.StartDate).MinBy(p => p.StartDate);
 
     /// <summary>target 的開始日改成 newStart 可不可以：要在上一段的開始日之後、下一段的開始日之前。可以回傳 null。</summary>
-    public static string? CheckNewStart(IReadOnlyList<EmployeeCrew> periods, EmployeeCrew target, DateOnly newStart)
+    public static string? CheckNewStart(IStringLocalizer L, IReadOnlyList<EmployeeCrew> periods, EmployeeCrew target, DateOnly newStart)
     {
         if (Previous(periods, target) is { } prev && newStart <= prev.StartDate)
-            return $"開始日要在上一段的開始日 {D(prev.StartDate)} 之後；要整段拿掉請用「刪除」";
+            return L["開始日要在上一段的開始日 {0} 之後；要整段拿掉請用「刪除」", D(prev.StartDate)].Value;
         if (Next(periods, target) is { } next && newStart >= next.StartDate)
-            return $"開始日要在下一段的開始日 {D(next.StartDate)} 之前";
+            return L["開始日要在下一段的開始日 {0} 之前", D(next.StartDate)].Value;
         if (target.EndDate is { } end && newStart > end)
-            return $"開始日不能晚於這段的結束日 {D(end)}";
+            return L["開始日不能晚於這段的結束日 {0}", D(end)].Value;
         return null;
     }
 

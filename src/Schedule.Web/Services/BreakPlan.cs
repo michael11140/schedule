@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
@@ -52,15 +53,15 @@ public static class BreakPlan
     /// 新增、修改休息時的檢查：15 分鐘為單位、開始不等於結束、長度不超過 4 小時、整段落在這天的時間範圍（window）內。
     /// 回傳錯誤訊息，沒問題回傳 null。休息可以跟工作重疊，不在這裡擋；同一個人休息之間不重疊由呼叫端用 TimeRange 檢查。
     /// </summary>
-    public static string? Validate(ShiftType shift, TimeSpanOnShift window, TimeOnly start, TimeOnly end)
+    public static string? Validate(IStringLocalizer L, ShiftType shift, TimeSpanOnShift window, TimeOnly start, TimeOnly end)
     {
         if (start.Minute % Step != 0 || end.Minute % Step != 0 || start.Second != 0 || end.Second != 0)
-            return "休息時間以 15 分鐘為單位。";
-        if (start == end) return "休息的開始和結束不能相同。";
+            return L["休息時間以 15 分鐘為單位。"].Value;
+        if (start == end) return L["休息的開始和結束不能相同。"].Value;
         var span = TaskTimeline.Span(shift, start, end);
-        if (span.End - span.Start > MaxMinutes) return "一段休息最長 4 小時。";
+        if (span.End - span.Start > MaxMinutes) return L["一段休息最長 4 小時。"].Value;
         if (span.Start < window.Start || span.End > window.End)
-            return $"休息要在這天的時間範圍內（{TaskTimeline.At(window.Start):HH\\:mm}–{TaskTimeline.At(window.End):HH\\:mm}）。";
+            return L["休息要在這天的時間範圍內（{0}）。", TaskTimeline.Range(TaskTimeline.At(window.Start), TaskTimeline.At(window.End))].Value;
         return null;
     }
 }

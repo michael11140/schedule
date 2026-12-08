@@ -11,10 +11,10 @@ public class AuditFieldsTests
     [InlineData("end_time", "結束")]
     [InlineData("break_minutes", "休息分鐘")]
     [InlineData("work_date", "日期")]
-    public void 欄名對照成中文(string column, string label) => Assert.Equal(label, AuditFields.Label(column));
+    public void 欄名對照成中文(string column, string label) => Assert.Equal(label, AuditFields.Label(column, new PassThroughLocalizer()));
 
     [Fact]
-    public void 對照不到的欄名回_null_畫面照原樣顯示() => Assert.Null(AuditFields.Label("some_unknown_column"));
+    public void 對照不到的欄名回_null_畫面照原樣顯示() => Assert.Null(AuditFields.Label("some_unknown_column", new PassThroughLocalizer()));
 
     [Fact]
     public void 所有稽核欄位都有中文名()
@@ -23,6 +23,8 @@ public class AuditFieldsTests
         foreach (var col in new[] { "id", "emp_no", "work_date", "start_time", "end_time", "break_minutes", "note", "leave_code",
                      "item_code", "line_code", "equipment_code", "description", "task_id", "content", "crew_code", "shift_code",
                      "attendance_code", "is_manual" })
-            Assert.False(string.IsNullOrEmpty(AuditFields.Label(col)), col);
+            Assert.False(string.IsNullOrEmpty(AuditFields.Label(col, new PassThroughLocalizer())), col);
+        foreach (var col in AuditFields.Columns)
+            Assert.False(string.IsNullOrEmpty(AuditFields.Label(col, new PassThroughLocalizer())), col);
     }
 }

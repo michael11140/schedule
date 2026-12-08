@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -30,7 +31,7 @@ public class TodayViewModel
 /// 工作分配（首頁，原本的「今日」頁合併進來；功能列叫「工作分配」，程式名稱沿用 Today）：某一天的工作分配表（誰上班、做什麼）、誰休息或請假、每日備註。
 /// 不用登入就看得到；登入時分配表可以新增、拖曳、修改，每日備註可以編輯（新增修改的動作在 TasksController）。
 /// </summary>
-public class TodayController(AppDbContext db, TimeProvider clock) : Controller
+public class TodayController(AppDbContext db, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     public async Task<IActionResult> Index(DateOnly? date)
     {
@@ -54,7 +55,7 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g =>
             {
                 shifts.TryGetValue(g.Key.Shift, out var s);
-                return new TodayGroup($"{g.Key.CrewCode} 班　{LocalizedName.Of(s, g.Key.Shift)}",
+                return new TodayGroup(L["{0} 班　{1}", g.Key.CrewCode, LocalizedName.Of(s, g.Key.Shift)].Value,
                     s is null ? null : $"{s.AttendStart:HH\\:mm}–{s.AttendEnd:HH\\:mm}", g.ToList());
             })
             .ToList();
@@ -66,7 +67,7 @@ public class TodayController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g => new TodayGroup(types.TryGetValue(g.Key, out var t) ? LocalizedName.Of(t) : g.Key, null, g.ToList()))
             .ToList();
 
-        var (board, orphans) = await TasksController.BuildBoard(db, day);
+        var (board, orphans) = await TasksController.BuildBoard(db, day, L);
         var breaks = await BreakBoard.LoadAsync(db, day, board);
         var note = await db.DailyNotes.FindAsync(day);
 

@@ -22,7 +22,7 @@
             <tr class="@(t.IsActive ? "" : "text-muted")">
                 <td><span class="swatch" style="background:@t.Color"></span> @t.Code</td>
                 <td>@LocalizedName.Of(t.Name, t.NameEn)</td>
-                <td><span class="day-pill" style="background:@t.Color">@LeaveCalculator.Short(t)</span></td>
+                <td><span class="day-pill" style="background:@t.Color">@LeaveCalculator.Short(t, L)</span></td>
                 <td class="text-end">@L["{0} 筆", used.GetValueOrDefault(t.Code)]</td>
                 <td>@(t.IsActive ? L["使用中"] : L["停用"])</td>
                 <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>

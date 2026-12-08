@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Services;
 
@@ -20,7 +21,7 @@ public class StatsPageModel
 /// 統計：每月加班表（每人一列：固定、登記、國定假日、合計、上限），可匯出 CSV。
 /// 只看不改，不用登入。數字和加班頁的「本月累計」用同一個 OvertimeCalculator.MonthTotals。
 /// </summary>
-public class StatsController(AppDbContext db, TimeProvider clock) : Controller
+public class StatsController(AppDbContext db, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
@@ -31,8 +32,8 @@ public class StatsController(AppDbContext db, TimeProvider clock) : Controller
     public async Task<IActionResult> Csv(int? year, int? month)
     {
         var first = FirstOf(year, month);
-        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(ToCsv(await LoadRows(first)))).ToArray();
-        return File(bytes, "text/csv; charset=utf-8", $"加班統計_{first:yyyy-MM}.csv");
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(ToCsv(await LoadRows(first), L))).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"{L["加班統計"].Value}_{first:yyyy-MM}.csv");
     }
 
     private DateOnly FirstOf(int? year, int? month)
@@ -57,15 +58,17 @@ public class StatsController(AppDbContext db, TimeProvider clock) : Controller
             .ToList();
     }
 
-    /// <summary>CSV 內容（不含 BOM）：表頭＋每人一列，時數最多兩位小數，是否超過寫「是」或空白。</summary>
-    public static string ToCsv(IEnumerable<StatsRow> rows)
+    /// <summary>CSV 內容（不含 BOM）：表頭＋每人一列，時數最多兩位小數，是否超過寫「是」或空白；表頭、「是」依介面語言。</summary>
+    public static string ToCsv(IEnumerable<StatsRow> rows, IStringLocalizer L)
     {
         static string H(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
         static string Q(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
-        var sb = new StringBuilder("工號,姓名,固定加班,登記加班,國定假日,合計,上限,超過上限\r\n");
+        string[] header = [L["工號"].Value, L["姓名"].Value, L["固定加班"].Value, L["登記加班"].Value, L["國定假日"].Value,
+            L["合計"].Value, L["上限"].Value, L["超過上限"].Value];
+        var sb = new StringBuilder(string.Join(",", header.Select(Q)) + "\r\n");
         foreach (var r in rows)
             sb.Append(string.Join(",", Q(r.EmpNo), Q(r.Name), H(r.Ot.Fixed), H(r.Ot.Registered), H(r.Ot.Holiday),
-                H(r.Ot.Total), H(r.Ot.Cap), r.Ot.IsOver ? "是" : "")).Append("\r\n");
+                H(r.Ot.Total), H(r.Ot.Cap), r.Ot.IsOver ? Q(L["是"].Value) : "")).Append("\r\n");
         return sb.ToString();
     }
 }

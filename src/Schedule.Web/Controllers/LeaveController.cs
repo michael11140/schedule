@@ -98,11 +98,11 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             if (!attendances.TryGetValue(e.EmpNo, out var a))
                 return new
                 {
-                    empNo = e.EmpNo, name = e.Name, hasSchedule = false, label = "這天沒有班表", color = "",
+                    empNo = e.EmpNo, name = e.Name, hasSchedule = false, label = L["這天沒有班表"].Value, color = "",
                     working = false, start = (string?)null, end = (string?)null, breaks = Array.Empty<string[]>(),
                     taken = Array.Empty<string>()
                 };
-            var look = DayLook.Of(a, shifts, types);
+            var look = DayLook.Of(a, shifts, types, L);
             var shift = a.ShiftCode is { } sc ? shifts.GetValueOrDefault(sc) : null;
             var canLeave = a.AttendanceCode == Codes.Attendance.Work && shift is not null;
             return new
@@ -134,17 +134,17 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         input.To = to;
         var first = new DateOnly(from.Year, from.Month, 1);
 
-        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
+        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", L["請至少選一個人"].Value);
         var type = input.LeaveCode is { } code ? await db.LeaveTypes.FindAsync(code) : null;
-        if (type is null || !type.IsActive) ModelState.AddModelError("Input.LeaveCode", "請選假別");
-        if (input.Start is null) ModelState.AddModelError("Input.Start", "請填開始時間");
-        if (input.End is null) ModelState.AddModelError("Input.End", "請填結束時間");
+        if (type is null || !type.IsActive) ModelState.AddModelError("Input.LeaveCode", L["請選假別"].Value);
+        if (input.Start is null) ModelState.AddModelError("Input.Start", L["請填開始時間"].Value);
+        if (input.End is null) ModelState.AddModelError("Input.End", L["請填結束時間"].Value);
         CheckTimes(input.Start, input.End, "Input.", allowSame: from != to);
         if (input.Start is { } s0 && input.End is { } e0)
         {
             var span = to.ToDateTime(e0) - from.ToDateTime(s0);
-            if (span <= TimeSpan.Zero) ModelState.AddModelError("Input.End", "結束要晚於開始");
-            else if (span.TotalDays > MaxDays) ModelState.AddModelError("Input.To", $"一次最多登記 {MaxDays} 天");
+            if (span <= TimeSpan.Zero) ModelState.AddModelError("Input.End", L["結束要晚於開始"].Value);
+            else if (span.TotalDays > MaxDays) ModelState.AddModelError("Input.To", L["一次最多登記 {0} 天", MaxDays].Value);
         }
         if (!ModelState.IsValid) return View("Create", await BuildPage(first, null, input));
 
@@ -172,7 +172,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
                 workDays.Values.Select(a => (a.WorkDate, shifts[a.ShiftCode!])));
             if (pieces.Count == 0)
             {
-                ModelState.AddModelError("", $"{Name(empNo)} 在 {startAt:M/d HH\\:mm}～{endAt:M/d HH\\:mm} 沒有要上班的時間，不用請假。");
+                ModelState.AddModelError("", L["{0} 在 {1}～{2} 沒有要上班的時間，不用請假。", Name(empNo), DateText.ShortDateTime(startAt), DateText.ShortDateTime(endAt)].Value);
                 continue;
             }
             foreach (var (date, start, end) in pieces)
@@ -221,8 +221,8 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
 
         var hours = plan.Sum(p => LeaveCalculator.Hours(p.Shift, p.Start, p.End));
         var people = plan.Select(p => p.A.EmpNo).Distinct().Count();
-        TempData["Message"] = $"已登記{LocalizedName.Of(type!)} {startAt:M/d HH\\:mm}～{endAt:M/d HH\\:mm}：{people} 人、"
-            + $"依每天的班切成 {plan.Count} 筆，共 {OvertimeCalculator.Format(hours)} 小時（休息日和休息時間不算）。";
+        TempData["Message"] = L["已登記{0} {1}～{2}：{3} 人、依每天的班切成 {4} 筆，共 {5} 小時（休息日和休息時間不算）。",
+            LocalizedName.Of(type!), DateText.ShortDateTime(startAt), DateText.ShortDateTime(endAt), people, plan.Count, OvertimeCalculator.Format(hours)].Value;
         return RedirectToAction(nameof(Index), new { year = from.Year, month = from.Month });
     }
 
@@ -250,15 +250,15 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
 
         ModelState.Remove(nameof(LeaveInput.From));
         var type = input.LeaveCode is { } code ? await db.LeaveTypes.FindAsync(code) : null;
-        if (type is null) ModelState.AddModelError(nameof(input.LeaveCode), "請選假別");
-        if (input.Start is null) ModelState.AddModelError(nameof(input.Start), "請填開始時間");
-        if (input.End is null) ModelState.AddModelError(nameof(input.End), "請填結束時間");
+        if (type is null) ModelState.AddModelError(nameof(input.LeaveCode), L["請選假別"].Value);
+        if (input.Start is null) ModelState.AddModelError(nameof(input.Start), L["請填開始時間"].Value);
+        if (input.End is null) ModelState.AddModelError(nameof(input.End), L["請填結束時間"].Value);
         CheckTimes(input.Start, input.End, "");
         if (ModelState.IsValid && shift is not null)
         {
             var (s, e) = (input.Start!.Value, input.End!.Value);
             if (!LeaveCalculator.Within(shift, s, e))
-                ModelState.AddModelError(nameof(input.Start), $"請假時間要在{shift.Name} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm} 之內。");
+                ModelState.AddModelError(nameof(input.Start), L["請假時間要在{0} {1} 之內。", LocalizedName.Of(shift), TaskTimeline.Range(shift.AttendStart, shift.AttendEnd)].Value);
             else
             {
                 var hit = a.Leaves.FirstOrDefault(l => l.Id != id && Overlaps(shift, l.StartTime, l.EndTime, s, e))
@@ -297,7 +297,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
             return View(input);
         }
 
-        TempData["Message"] = $"已修改 {a.Employee!.Name} {leave.WorkDate:M/d} 的請假。";
+        TempData["Message"] = L["已修改 {0} {1} 的請假。", a.Employee!.Name, DateText.ShortDate(leave.WorkDate)].Value;
         return RedirectToAction(nameof(Index), new { year = leave.WorkDate.Year, month = leave.WorkDate.Month });
     }
 
@@ -312,7 +312,7 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         if (await ShiftOf(a) is { } shift) SyncFullDay(a, shift, DateTime.UtcNow);
         await db.SaveChangesAsync();
 
-        TempData["Message"] = $"已刪除 {a.Employee!.Name} {leave.WorkDate:M/d} {leave.StartTime:HH\\:mm}–{leave.EndTime:HH\\:mm} 的請假。";
+        TempData["Message"] = L["已刪除 {0} {1} {2} 的請假。", a.Employee!.Name, DateText.ShortDate(leave.WorkDate), TaskTimeline.Range(leave.StartTime, leave.EndTime)].Value;
         return RedirectToAction(nameof(Index), new { year = leave.WorkDate.Year, month = leave.WorkDate.Month });
     }
 
@@ -352,9 +352,9 @@ public class LeaveController(AppDbContext db, TimeProvider clock) : Controller
         foreach (var p in TimeInputRules.Check(start, end, 15, allowSame))
             switch (p)
             {
-                case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError(prefix + "Start", "開始時間的分鐘只能選 00、15、30、45"); break;
-                case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError(prefix + "End", "結束時間的分鐘只能選 00、15、30、45"); break;
-                case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError(prefix + "End", "開始和結束不能相同"); break;
+                case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError(prefix + "Start", L["開始時間的分鐘只能選 00、15、30、45"].Value); break;
+                case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError(prefix + "End", L["結束時間的分鐘只能選 00、15、30、45"].Value); break;
+                case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError(prefix + "End", L["開始和結束不能相同"].Value); break;
             }
     }
 

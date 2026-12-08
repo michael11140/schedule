@@ -48,7 +48,7 @@ public class TaskInput
 /// 分配表上的一塊工作。Top、Height 是佔整條時間（由上到下）的百分比；
 /// 同一個人時間重疊的工作並排在他那一直行裡，Lane 是第幾個、Lanes 是一共幾個。
 /// </summary>
-public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, bool OutOfShift, string Color, string Time, string Label, string? Note, string Title);
+public record TaskBar(int Id, double Top, double Height, int Lane, bool Clash, bool OutOfShift, string Color, string Time, bool Whole, string Label, string? Note, string Title);
 /// <summary>分配表上的底色區塊（休息時間、請假）。</summary>
 public record TimeMark(double Top, double Height, string Color, string Title);
 /// <summary>一個人一直行。</summary>
@@ -148,7 +148,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             ModelState.AddModelError("Input.Start", OverlapFallback);
             return View("Form", await BuildForm(null, input, []));
         }
-        await Report(task.WorkDate, task.Id, "已新增", ot, CapWarnings(plans));
+        await Report(task.WorkDate, task.Id, L["已新增"].Value, ot, CapWarnings(plans));
         return BackToDay(task.WorkDate);
     }
 
@@ -186,7 +186,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             ModelState.AddModelError("Input.Start", OverlapFallback);
             return View("Form", await BuildForm(id, input, kept));
         }
-        await Report(t.WorkDate, t.Id, "已儲存", ot, CapWarnings(plans));
+        await Report(t.WorkDate, t.Id, L["已儲存"].Value, ot, CapWarnings(plans));
         return BackToDay(t.WorkDate);
     }
 
@@ -197,7 +197,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (t is null) return NotFound();
         db.Tasks.Remove(t);
         await db.SaveChangesAsync();
-        TempData["Message"] = $"已刪除 {t.WorkDate:M/d} {TaskTimeline.TimeText(t.StartTime, t.EndTime)} 的{LocalizedName.Of(t.Item, "工作")}。";
+        TempData["Message"] = L["已刪除 {0} {1} 的{2}。", DateText.ShortDate(t.WorkDate), TaskTimeline.TimeText(t.StartTime, t.EndTime, L), LocalizedName.Of(t.Item, L["工作"].Value)].Value;
         return BackToDay(t.WorkDate);
     }
 
@@ -214,7 +214,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var t = await db.Tasks.FindAsync(id);
         if (t is null) return NotFound();
         if (start == end || start.Minute % 5 != 0 || end.Minute % 5 != 0 || start.Second != 0 || end.Second != 0)
-            return BadRequest("時間以 5 分鐘為單位，開始和結束不能相同。");
+            return BadRequest(L["時間以 5 分鐘為單位，開始和結束不能相同。"].Value);
         var plan = overtime && emp is not null ? await PlanOvertime(t.WorkDate, start, end, emp) : null;
         if (plan?.Conflict is { } conflict) return BadRequest(conflict);
         t.StartTime = start;
@@ -222,7 +222,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         t.UpdatedAt = DateTime.UtcNow;
         var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
         if (overlap) return BadRequest(OverlapFallback);
-        await Report(t.WorkDate, t.Id, "已調整", ot, plan?.Warning);
+        await Report(t.WorkDate, t.Id, L["已調整"].Value, ot, plan?.Warning);
         return Ok();
     }
 
@@ -279,9 +279,9 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var name = a.Employee?.Name ?? emp;
         string H(int minutes) => OvertimeCalculator.Format(Math.Max(0, minutes) / 60m);
         string? warning = need > room.Day
-            ? $"{name} 加班 {H(need)} 小時，超過每日工時上限（這天原本還能加 {H(room.Day)} 小時）"
+            ? L["{0} 加班 {1} 小時，超過每日工時上限（這天原本還能加 {2} 小時）", name, H(need), H(room.Day)].Value
             : need > room.Month
-                ? $"{name} 加班 {H(need)} 小時，超過每月加班上限（這個月原本還能加 {H(room.Month)} 小時）"
+                ? L["{0} 加班 {1} 小時，超過每月加班上限（這個月原本還能加 {2} 小時）", name, H(need), H(room.Month)].Value
                 : null;
         // 要報的時段不能和這個人已登記的加班重疊（包含前一天跨夜到今天、今天跨夜到隔天的）
         string? conflict = null;
@@ -344,12 +344,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 db.Overtimes.Add(new Overtime
                 {
                     EmpNo = a.EmpNo, WorkDate = a.WorkDate, StartTime = TaskTimeline.At(g.Start), EndTime = TaskTimeline.At(g.End),
-                    Note = "工作分配時登記", CreatedAt = now, UpdatedAt = now
+                    Note = "工作分配時登記", CreatedAt = now, UpdatedAt = now // i18n-skip：寫進資料庫的備註
                 });
             }
         }
         await db.SaveChangesAsync();
-        return $"{a.Employee?.Name ?? a.EmpNo} 加班 {string.Join("、", plan.Gaps.Select(g => $"{TaskTimeline.At(g.Start):HH\\:mm}–{TaskTimeline.At(g.End):HH\\:mm}"))}";
+        return L["{0} 加班 {1}", a.Employee?.Name ?? a.EmpNo, string.Join(L["、"].Value, plan.Gaps.Select(g => TaskTimeline.Range(TaskTimeline.At(g.Start), TaskTimeline.At(g.End))))].Value;
     }
 
     /// <summary>
@@ -386,12 +386,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var t = await db.Tasks.Include(x => x.Assignees).FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFound();
         if (start is { } s0 && (s0.Minute % 5 != 0 || s0.Second != 0))
-            return BadRequest("時間以 5 分鐘為單位。");
+            return BadRequest(L["時間以 5 分鐘為單位。"].Value);
         if (to != from)
         {
-            if (t.Assignees.All(a => a.EmpNo != from)) return BadRequest("這筆工作原本沒有派給這個人。");
+            if (t.Assignees.All(a => a.EmpNo != from)) return BadRequest(L["這筆工作原本沒有派給這個人。"].Value);
             if ((await WorkingAttendances(db, t.WorkDate)).All(a => a.EmpNo != to))
-                return BadRequest("這個人這天沒有上班，不能派工作。");
+                return BadRequest(L["這個人這天沒有上班，不能派工作。"].Value);
             t.Assignees.RemoveAll(a => a.EmpNo == from);
             if (t.Assignees.All(a => a.EmpNo != to)) t.Assignees.Add(new TaskAssignee { EmpNo = to });
         }
@@ -405,7 +405,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         t.UpdatedAt = DateTime.UtcNow;
         var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
         if (overlap) return BadRequest(OverlapFallback);
-        await Report(t.WorkDate, t.Id, to != from ? "已轉派" : "已移動", ot, plan?.Warning);
+        await Report(t.WorkDate, t.Id, to != from ? L["已轉派"].Value : L["已移動"].Value, ot, plan?.Warning);
         return Ok();
     }
 
@@ -423,9 +423,9 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var t = await db.Tasks.FindAsync(id);
         if (t is null) return NotFound();
         if (start is { } s0 && (s0.Minute % 5 != 0 || s0.Second != 0))
-            return BadRequest("時間以 5 分鐘為單位。");
+            return BadRequest(L["時間以 5 分鐘為單位。"].Value);
         if ((await WorkingAttendances(db, t.WorkDate)).All(a => a.EmpNo != emp))
-            return BadRequest("這個人這天沒有上班，不能派工作。");
+            return BadRequest(L["這個人這天沒有上班，不能派工作。"].Value);
 
         var now = DateTime.UtcNow;
         var copy = new WorkTask
@@ -444,7 +444,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         db.Tasks.Add(copy);
         var (ot, overlap) = await SaveTogether(() => ApplyOvertime(plan));
         if (overlap) return BadRequest(OverlapFallback);
-        await Report(copy.WorkDate, copy.Id, "已複製", ot, plan?.Warning);
+        await Report(copy.WorkDate, copy.Id, L["已複製"].Value, ot, plan?.Warning);
         return Ok();
     }
 
@@ -467,7 +467,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             note.UpdatedAt = DateTime.UtcNow;
         }
         await db.SaveChangesAsync();
-        TempData["Message"] = text.Length == 0 ? $"已清除 {date:M/d} 的備註。" : $"已儲存 {date:M/d} 的備註。";
+        TempData["Message"] = text.Length == 0 ? L["已清除 {0} 的備註。", DateText.ShortDate(date)].Value : L["已儲存 {0} 的備註。", DateText.ShortDate(date)].Value;
         return BackToDay(date);
     }
 
@@ -499,7 +499,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     /// 每個人的工作算出上下位置、重疊時並排、是否重疊或超出班；也標出休息和請假。
     /// 另外回傳沒出現在表上的工作（派的人這天已經沒上班）。顯示在工作分配首頁。
     /// </summary>
-    public static async Task<(List<TaskShiftGroup> Groups, List<(WorkTask Task, string Label, string People)> Orphans)> BuildBoard(AppDbContext db, DateOnly day)
+    public static async Task<(List<TaskShiftGroup> Groups, List<(WorkTask Task, string Label, string People)> Orphans)> BuildBoard(AppDbContext db, DateOnly day, IStringLocalizer L)
     {
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
         var leaveTypes = await db.LeaveTypes.ToDictionaryAsync(t => t.Code);
@@ -542,34 +542,37 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                         var (top, height) = TaskTimeline.Percent(window, span);
                         var others = t.Assignees.Where(x => x.EmpNo != a.EmpNo).Select(x => x.Employee?.Name ?? x.EmpNo).ToList();
                         var outside = !TaskTimeline.Covered(span, allowed);
-                        var title = $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)}　{Label(t)}"
+                        var timeText = TaskTimeline.TimeText(t.StartTime, t.EndTime, L);
+                        var title = $"{timeText}　{Label(t)}"
                             + (string.IsNullOrEmpty(t.Description) ? "" : $"\n{t.Description}")
-                            + (others.Count > 0 ? $"\n一起：{string.Join("、", others)}" : "")
-                            + (clash.Contains(t.Id) ? "\n⚠ 和這個人的其他工作時間重疊" : "")
-                            + (outside ? $"\n⚠ 超出這個人的班 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{(myOts.Count > 0 ? "和加班時間" : "")}" : "");
+                            + (others.Count > 0 ? "\n" + L["一起：{0}", string.Join(L["、"].Value, others)].Value : "")
+                            + (clash.Contains(t.Id) ? "\n⚠ " + L["和這個人的其他工作時間重疊"].Value : "")
+                            + (outside ? "\n⚠ " + (myOts.Count > 0
+                                ? L["超出這個人的班 {0}和加班時間", TaskTimeline.Range(shift.AttendStart, shift.AttendEnd)].Value
+                                : L["超出這個人的班 {0}", TaskTimeline.Range(shift.AttendStart, shift.AttendEnd)].Value) : "");
                         return new TaskBar(t.Id, top, height, lane[t.Id], clash.Contains(t.Id), outside,
-                            t.Item?.Category?.Color ?? "#CCCCCC", TaskTimeline.TimeText(t.StartTime, t.EndTime), Label(t), t.Description, title);
+                            t.Item?.Category?.Color ?? "#CCCCCC", timeText, TaskTimeline.IsWhole(t.StartTime, t.EndTime), Label(t), t.Description, title);
                     }).ToList();
                     var leaves = a.Leaves
                         .Select(l => Mark(TaskTimeline.Span(shift, l.StartTime, l.EndTime),
                             leaveTypes.GetValueOrDefault(l.LeaveCode)?.Color ?? "#F4B084",
-                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), "請假")} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"))
+                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), L["請假"].Value)} {TaskTimeline.Range(l.StartTime, l.EndTime)}"))
                         .Where(m => m.Height > 0).ToList();
-                    var otMarks = myOts.Select(x => Mark(x.Span, "", $"加班 {x.Ot.StartTime:HH\\:mm}–{x.Ot.EndTime:HH\\:mm}")).ToList();
+                    var otMarks = myOts.Select(x => Mark(x.Span, "", L["加班 {0}", TaskTimeline.Range(x.Ot.StartTime, x.Ot.EndTime)].Value)).ToList();
                     return new TaskPersonColumn(a.EmpNo, a.Employee!.Name, a.CrewCode, bars, lanes, leaves, otMarks, allowed, rooms[a.EmpNo]);
                 }).ToList();
 
                 // 延長出來、不在班內的時段
                 var off = new List<TimeMark>();
-                if (window.Start < shiftSpan.Start) off.Add(Mark(new(window.Start, shiftSpan.Start), "", "不在班內"));
-                if (window.End > shiftSpan.End) off.Add(Mark(new(shiftSpan.End, window.Start + TaskTimeline.HourCount(window) * 60), "", "不在班內"));
+                if (window.Start < shiftSpan.Start) off.Add(Mark(new(window.Start, shiftSpan.Start), "", L["不在班內"].Value));
+                if (window.End > shiftSpan.End) off.Add(Mark(new(shiftSpan.End, window.Start + TaskTimeline.HourCount(window) * 60), "", L["不在班內"].Value));
                 // 標題註明加班把表延長到哪裡，例如「（加班到 20:30）」
                 var allOt = ots.Values.SelectMany(l => l.Select(x => x.Span)).ToList();
                 var notes = new List<string>();
-                if (allOt.Count > 0 && allOt.Min(x => x.Start) < shiftSpan.Start) notes.Add($"加班從 {TaskTimeline.At(allOt.Min(x => x.Start)):HH\\:mm}");
-                if (allOt.Count > 0 && allOt.Max(x => x.End) > shiftSpan.End) notes.Add($"加班到 {TaskTimeline.At(allOt.Max(x => x.End)):HH\\:mm}");
-                var otText = notes.Count > 0 ? $"（{string.Join("、", notes)}）" : "";
-                var breaks = BreakMarks(shift).Select(b => Mark(b.Span, "", b.Title)).ToList();
+                if (allOt.Count > 0 && allOt.Min(x => x.Start) < shiftSpan.Start) notes.Add(L["加班從 {0}", TaskTimeline.At(allOt.Min(x => x.Start)).ToString("HH:mm")].Value);
+                if (allOt.Count > 0 && allOt.Max(x => x.End) > shiftSpan.End) notes.Add(L["加班到 {0}", TaskTimeline.At(allOt.Max(x => x.End)).ToString("HH:mm")].Value);
+                var otText = notes.Count > 0 ? L["（{0}）", string.Join(L["、"].Value, notes)].Value : "";
+                var breaks = BreakMarks(shift, L).Select(b => Mark(b.Span, "", b.Title)).ToList();
                 // 拖曳超過表的上下緣時，表可以再長出來，最多到某個人的每日工時上限（JavaScript 一次長一列）
                 var growMin = g.Min(a => ots[a.EmpNo].Select(x => x.Span.Start).Append(shiftSpan.Start).Min() - Math.Max(0, rooms[a.EmpNo].Day));
                 var growMax = g.Max(a => ots[a.EmpNo].Select(x => x.Span.End).Append(shiftSpan.End).Max() + Math.Max(0, rooms[a.EmpNo].Day));
@@ -592,12 +595,12 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     }
 
     /// <summary>班別的休息時段（在班的時間軸上）。</summary>
-    private static List<(TimeSpanOnShift Span, string Title)> BreakMarks(ShiftType s)
+    private static List<(TimeSpanOnShift Span, string Title)> BreakMarks(ShiftType s, IStringLocalizer L)
     {
         var list = new List<(TimeSpanOnShift, string)>();
         foreach (var (bs, be) in new[] { (s.Break1Start, s.Break1End), (s.Break2Start, s.Break2End) })
             if (bs is { } a && be is { } b)
-                list.Add((TaskTimeline.Span(s, a, b), $"休息 {a:HH\\:mm}–{b:HH\\:mm}"));
+                list.Add((TaskTimeline.Span(s, a, b), L["休息 {0}", TaskTimeline.Range(a, b)].Value));
         return list;
     }
 
@@ -609,33 +612,33 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (input.WholeShift) { input.Start = null; input.End = null; }
         else
         {
-            if (input.Start is null) ModelState.AddModelError("Input.Start", "請填開始時間，或勾「整個班」");
-            if (input.End is null) ModelState.AddModelError("Input.End", "請填結束時間，或勾「整個班」");
+            if (input.Start is null) ModelState.AddModelError("Input.Start", L["請填開始時間，或勾「整個班」"].Value);
+            if (input.End is null) ModelState.AddModelError("Input.End", L["請填結束時間，或勾「整個班」"].Value);
             foreach (var p in TimeInputRules.Check(input.Start, input.End, 5))
                 switch (p)
                 {
-                    case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError("Input.Start", "時間以 5 分鐘為單位"); break;
-                    case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError("Input.End", "時間以 5 分鐘為單位"); break;
-                    case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError("Input.End", "開始和結束不能相同"); break;
+                    case TimeInputRules.Problem.StartNotOnStep: ModelState.AddModelError("Input.Start", L["時間以 5 分鐘為單位"].Value); break;
+                    case TimeInputRules.Problem.EndNotOnStep: ModelState.AddModelError("Input.End", L["時間以 5 分鐘為單位"].Value); break;
+                    case TimeInputRules.Problem.StartEqualsEnd: ModelState.AddModelError("Input.End", L["開始和結束不能相同"].Value); break;
                 }
         }
 
         var item = input.ItemCode is { } ic ? await db.TaskItems.Include(i => i.EquipTypes).FirstOrDefaultAsync(i => i.Code == ic) : null;
         if (item is null || (!item.IsActive && item.Code != currentItem))
-            ModelState.AddModelError("Input.ItemCode", "請選工作項目");
+            ModelState.AddModelError("Input.ItemCode", L["請選工作項目"].Value);
 
         if (input.LineCode is { } lc && !await db.Lines.AnyAsync(l => l.Code == lc))
-            ModelState.AddModelError("Input.LineCode", "產線不存在");
+            ModelState.AddModelError("Input.LineCode", L["產線不存在"].Value);
         if (input.EquipmentCode is { } ec)
         {
             var eq = await db.Equipments.FindAsync(ec);
             if (eq is null || eq.LineCode != input.LineCode)
-                ModelState.AddModelError("Input.EquipmentCode", "機台要屬於所選的產線");
+                ModelState.AddModelError("Input.EquipmentCode", L["機台要屬於所選的產線"].Value);
             else if (item is not null && !TaskTimeline.Fits(item.EquipTypes.Select(t => t.EquipType).ToList(), eq.EquipType))
-                ModelState.AddModelError("Input.ItemCode", $"{LocalizedName.Of(item)} 不能用在 {LocalizedName.Of(eq)}（機台類型 {eq.EquipType}）");
+                ModelState.AddModelError("Input.ItemCode", L["{0} 不能用在 {1}（機台類型 {2}）", LocalizedName.Of(item), LocalizedName.Of(eq), eq.EquipType ?? ""].Value);
         }
 
-        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", "請至少選一個人");
+        if (input.EmpNos.Count == 0) ModelState.AddModelError("Input.EmpNos", L["請至少選一個人"].Value);
         else if (input.Date is { } day)
         {
             var working = (await WorkingAttendances(db, day)).Select(a => a.EmpNo).ToHashSet();
@@ -643,7 +646,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             if (off.Count > 0)
             {
                 var names = await db.Employees.Where(e => off.Contains(e.EmpNo)).Select(e => e.Name).ToListAsync();
-                ModelState.AddModelError("Input.EmpNos", $"這天沒有上班，不能派工作：{string.Join("、", names.DefaultIfEmpty(string.Join("、", off)))}");
+                ModelState.AddModelError("Input.EmpNos", L["這天沒有上班，不能派工作：{0}", string.Join(L["、"].Value, names.DefaultIfEmpty(string.Join(L["、"].Value, off)))].Value);
             }
         }
     }
@@ -682,17 +685,18 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             // 班的時間加上這天的加班時間都算在內
             List<TimeSpanOnShift> allowed = [TaskTimeline.Span(shift, null, null), .. a.Overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime))];
             if (!TaskTimeline.Covered(me, allowed))
-                warn.Add($"{name} 的班是 {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}"
-                    + (a.Overtimes.Count > 0 ? $"（加班 {string.Join("、", a.Overtimes.OrderBy(o => o.StartTime).Select(o => $"{o.StartTime:HH\\:mm}–{o.EndTime:HH\\:mm}"))}）" : "")
-                    + "，這筆工作超出了上班時間");
+                warn.Add(a.Overtimes.Count > 0
+                    ? L["{0} 的班是 {1}（加班 {2}），這筆工作超出了上班時間", name, TaskTimeline.Range(shift.AttendStart, shift.AttendEnd),
+                        string.Join(L["、"].Value, a.Overtimes.OrderBy(o => o.StartTime).Select(o => TaskTimeline.Range(o.StartTime, o.EndTime)))].Value
+                    : L["{0} 的班是 {1}，這筆工作超出了上班時間", name, TaskTimeline.Range(shift.AttendStart, shift.AttendEnd)].Value);
             var clash = tasks.Where(t => t.Id != id && t.Assignees.Any(y => y.EmpNo == x.EmpNo)
                     && TaskTimeline.Span(shift, t.StartTime, t.EndTime).Overlaps(me))
-                .Select(t => $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {Label(t)}").ToList();
-            if (clash.Count > 0) warn.Add($"{name} 同時段還有：{string.Join("、", clash)}");
+                .Select(t => $"{TaskTimeline.TimeText(t.StartTime, t.EndTime, L)} {Label(t)}").ToList();
+            if (clash.Count > 0) warn.Add(L["{0} 同時段還有：{1}", name, string.Join(L["、"].Value, clash)].Value);
         }
-        TempData["Message"] = $"{verb} {day:M/d} {TaskTimeline.TimeText(task.StartTime, task.EndTime)} {Label(task)}（{task.Assignees.Count} 人）。"
-            + (overtime is null ? "" : $"已登記 {overtime}。");
-        if (warn.Count > 0) TempData["Warning"] = "提醒：" + string.Join("；", warn) + "。";
+        TempData["Message"] = L["{0} {1} {2} {3}（{4} 人）。", verb, DateText.ShortDate(day), TaskTimeline.TimeText(task.StartTime, task.EndTime, L), Label(task), task.Assignees.Count].Value
+            + (overtime is null ? "" : L["已登記 {0}。", overtime].Value);
+        if (warn.Count > 0) TempData["Warning"] = L["提醒：{0}。", string.Join(L["；"].Value, warn)].Value;
     }
 
     private async Task<TaskFormModel> BuildForm(int? id, TaskInput input, List<string> kept)
@@ -709,15 +713,15 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
             .Select(g =>
             {
                 var shift = shifts[g.Key.Shift];
-                return new TaskPeopleGroup($"{g.Key.CrewCode} 班　{LocalizedName.Of(shift)} {shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}",
+                return new TaskPeopleGroup(L["{0} 班　{1} {2}", g.Key.CrewCode, LocalizedName.Of(shift), TaskTimeline.Range(shift.AttendStart, shift.AttendEnd)].Value,
                     g.Select(a =>
                     {
                         var info = new List<string>();
                         info.AddRange(a.Leaves.OrderBy(l => l.StartTime).Select(l =>
-                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), "請假")} {l.StartTime:HH\\:mm}–{l.EndTime:HH\\:mm}"));
+                            $"{LocalizedName.Of(leaveTypes.GetValueOrDefault(l.LeaveCode), L["請假"].Value)} {TaskTimeline.Range(l.StartTime, l.EndTime)}"));
                         var n = otherTasks.Count(t => t.Assignees.Any(x => x.EmpNo == a.EmpNo));
-                        if (n > 0) info.Add($"已有 {n} 筆工作");
-                        return new TaskPerson(a.EmpNo, a.Employee!.Name, true, string.Join("，", info));
+                        if (n > 0) info.Add(L["已有 {0} 筆工作", n].Value);
+                        return new TaskPerson(a.EmpNo, a.Employee!.Name, true, string.Join(L["，"].Value, info));
                     }).ToList());
             })
             .ToList();
@@ -726,8 +730,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (missing.Count > 0)
         {
             var names = await db.Employees.Where(e => missing.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
-            groups.Add(new TaskPeopleGroup("這天沒上班（原本有派）",
-                missing.Select(e => new TaskPerson(e, names.GetValueOrDefault(e, e), false, "這天沒上班")).ToList()));
+            groups.Add(new TaskPeopleGroup(L["這天沒上班（原本有派）"].Value,
+                missing.Select(e => new TaskPerson(e, names.GetValueOrDefault(e, e), false, L["這天沒上班"].Value)).ToList()));
         }
 
         var lines = await db.Lines.Where(l => l.IsActive || l.Code == input.LineCode).OrderBy(l => l.Code).ToListAsync();

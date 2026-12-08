@@ -149,7 +149,7 @@ public class CrewsController(AppDbContext db, ScheduleGenerator generator, TimeP
 
     private void Validate(CrewInput input)
     {
-        foreach (var p in CrewRules.Validate(input.RuleType, input.Segments.Select(s => (s.Kind, (int)s.Days)).ToList(), input.AnchorDate))
+        foreach (var p in CrewRules.Validate(L, input.RuleType, input.Segments.Select(s => (s.Kind, (int)s.Days)).ToList(), input.AnchorDate))
             ModelState.AddModelError(p.Field, p.Message);
     }
 

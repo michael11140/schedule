@@ -91,7 +91,7 @@
                             var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
                             if (Model.Editable)
                             {
-                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" data-whole="@(b.Time == Schedule.Web.Services.TaskTimeline.TimeText(null, null) ? "1" : null)" draggable="false"><span class="tv-grip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-grip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-menu" role="button" tabindex="0" title="@L["更多：修改、複製、刪除"]" aria-label="@L["更多"]">⋯</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
+                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" data-whole="@(b.Whole ? "1" : null)" draggable="false"><span class="tv-grip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-grip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-menu" role="button" tabindex="0" title="@L["更多：修改、複製、刪除"]" aria-label="@L["更多"]">⋯</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
                             }
                             else
                             {

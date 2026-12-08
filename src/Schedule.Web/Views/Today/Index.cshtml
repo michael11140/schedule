@@ -78,7 +78,7 @@ else
                     @foreach (var (t, label, people) in Model.Orphans)
                     {
                         <li class="py-1">
-                            <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@t.Id">@TaskTimeline.TimeText(t.StartTime, t.EndTime) @label</a>
+                            <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@t.Id">@TaskTimeline.TimeText(t.StartTime, t.EndTime, L) @label</a>
                             <span class="text-muted small ms-2">@people</span>
                         </li>
                     }

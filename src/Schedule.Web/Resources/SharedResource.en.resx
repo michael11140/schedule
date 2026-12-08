@@ -528,4 +528,116 @@
   <data name="；已重算班表（新增 {0}、更新 {1}、刪除 {2} 天）" xml:space="preserve"><value>; schedule recalculated ({0} added, {1} updated, {2} deleted days)</value></data>
   <data name="；已重算那天的班表（{0} 人有變動，手動改過的不動）" xml:space="preserve"><value>; recalculated the schedule for that day ({0} people changed; manual edits untouched)</value></data>
   <data name="；規則有變，已從今天起重算班表（新增 {0}、更新 {1}、刪除 {2} 天）" xml:space="preserve"><value>; the rule changed, so the schedule was recalculated from today ({0} added, {1} updated, {2} deleted days)</value></data>
+  <!-- T6dï¼ControllerãService çè¨æ¯ -->
+  <data name="{0} {1} {2} {3}（{4} 人）。" xml:space="preserve"><value>{0} {1} {2} {3} ({4} people).</value></data>
+  <data name="{0} 不能用在 {1}（機台類型 {2}）" xml:space="preserve"><value>{0} cannot be used on {1} (equipment type {2})</value></data>
+  <data name="{0} 加班 {1}" xml:space="preserve"><value>{0} overtime {1}</value></data>
+  <data name="{0} 加班 {1} 小時，超過每日工時上限（這天原本還能加 {2} 小時）" xml:space="preserve"><value>{0} would work {1} h of overtime, over the daily hour limit ({2} h of overtime was left for that day)</value></data>
+  <data name="{0} 加班 {1} 小時，超過每月加班上限（這個月原本還能加 {2} 小時）" xml:space="preserve"><value>{0} would work {1} h of overtime, over the monthly overtime limit ({2} h was left for that month)</value></data>
+  <data name="{0} 同時段還有：{1}" xml:space="preserve"><value>{0} also has at the same time: {1}</value></data>
+  <data name="{0} 在 {1} 還沒有班表，請先產生班表。" xml:space="preserve"><value>{0} has no schedule on {1} yet. Generate the schedule first.</value></data>
+  <data name="{0} 在 {1}～{2} 沒有要上班的時間，不用請假。" xml:space="preserve"><value>{0} has no working time from {1} to {2}, so no leave is needed.</value></data>
+  <data name="{0} 班　{1}" xml:space="preserve"><value>Crew {0} · {1}</value></data>
+  <data name="{0} 班　{1} {2}" xml:space="preserve"><value>Crew {0} · {1} {2}</value></data>
+  <data name="{0} 的班是 {1}（加班 {2}），這筆工作超出了上班時間" xml:space="preserve"><value>{0}'s shift is {1} (overtime {2}); this task goes beyond working hours</value></data>
+  <data name="{0} 的班是 {1}，這筆工作超出了上班時間" xml:space="preserve"><value>{0}'s shift is {1}; this task goes beyond working hours</value></data>
+  <data name="{0} 超過每日工時上限：{1}" xml:space="preserve"><value>{0} over the daily hour limit: {1}</value></data>
+  <data name="一次最多登記 {0} 天" xml:space="preserve"><value>At most {0} days can be recorded at a time</value></data>
+  <data name="一段休息最長 4 小時。" xml:space="preserve"><value>A break can be at most 4 hours.</value></data>
+  <data name="一起：{0}" xml:space="preserve"><value>With: {0}</value></data>
+  <data name="不在班內" xml:space="preserve"><value>Outside shift</value></data>
+  <data name="休息 {0}" xml:space="preserve"><value>Break {0}</value></data>
+  <data name="休息時間以 15 分鐘為單位。" xml:space="preserve"><value>Break times are in 15-minute steps.</value></data>
+  <data name="休息的開始和結束不能相同。" xml:space="preserve"><value>Break start and end cannot be the same.</value></data>
+  <data name="休息要在這天的時間範圍內（{0}）。" xml:space="preserve"><value>The break must be within the day's time range ({0}).</value></data>
+  <data name="假" xml:space="preserve"><value>Lv</value></data>
+  <data name="再輸入一次新密碼" xml:space="preserve"><value>Re-enter new password</value></data>
+  <data name="加" xml:space="preserve"><value>OT</value></data>
+  <data name="加班 {0}" xml:space="preserve"><value>Overtime {0}</value></data>
+  <data name="加班到 {0}" xml:space="preserve"><value>overtime until {0}</value></data>
+  <data name="加班從 {0}" xml:space="preserve"><value>overtime from {0}</value></data>
+  <data name="加班統計" xml:space="preserve"><value>Overtime summary</value></data>
+  <data name="和這個人的其他工作時間重疊" xml:space="preserve"><value>Overlaps with this person's other tasks</value></data>
+  <data name="國" xml:space="preserve"><value>PH</value></data>
+  <data name="密碼" xml:space="preserve"><value>Password</value></data>
+  <data name="密碼已更新，下次登入請用新密碼" xml:space="preserve"><value>Password updated. Use the new password next time you sign in.</value></data>
+  <data name="工作" xml:space="preserve"><value>Task</value></data>
+  <data name="工作 #{0} 人員 {1}" xml:space="preserve"><value>Task #{0} employee {1}</value></data>
+  <data name="已修改 {0} {1} 的加班。" xml:space="preserve"><value>Updated {0}'s overtime on {1}.</value></data>
+  <data name="已修改 {0} {1} 的請假。" xml:space="preserve"><value>Updated {0}'s leave on {1}.</value></data>
+  <data name="已儲存" xml:space="preserve"><value>Saved</value></data>
+  <data name="已儲存 {0} 的備註。" xml:space="preserve"><value>Saved the note for {0}.</value></data>
+  <data name="已刪除 {0} {1} {2} 的休息。" xml:space="preserve"><value>Deleted {0}'s break on {1} {2}.</value></data>
+  <data name="已刪除 {0} {1} {2} 的加班。" xml:space="preserve"><value>Deleted {0}'s overtime on {1} {2}.</value></data>
+  <data name="已刪除 {0} {1} {2} 的請假。" xml:space="preserve"><value>Deleted {0}'s leave on {1} {2}.</value></data>
+  <data name="已刪除 {0} {1} 的{2}。" xml:space="preserve"><value>Deleted {2} on {0} {1}.</value></data>
+  <data name="已恢復 {0} {1} 的預排休息。" xml:space="preserve"><value>Restored {0}'s planned breaks on {1}.</value></data>
+  <data name="已新增 {0} {1} {2} 的休息。" xml:space="preserve"><value>Added a break for {0} on {1} {2}.</value></data>
+  <data name="已有 {0} 筆工作" xml:space="preserve"><value>{0} tasks already</value></data>
+  <data name="已清除 {0} 的備註。" xml:space="preserve"><value>Cleared the note for {0}.</value></data>
+  <data name="已登記 {0} {1} 加班，共 {2} 人。" xml:space="preserve"><value>Recorded overtime on {0} {1} for {2} people.</value></data>
+  <data name="已登記 {0}。" xml:space="preserve"><value>Recorded {0}.</value></data>
+  <data name="已登記{0} {1}～{2}：{3} 人、依每天的班切成 {4} 筆，共 {5} 小時（休息日和休息時間不算）。" xml:space="preserve"><value>Recorded {0} from {1} to {2}: {3} people, split by each day's shift into {4} records, {5} hours in total (rest days and breaks not counted).</value></data>
+  <data name="已移動" xml:space="preserve"><value>Moved</value></data>
+  <data name="已複製" xml:space="preserve"><value>Copied</value></data>
+  <data name="已調整" xml:space="preserve"><value>Adjusted</value></data>
+  <data name="已調整 {0} {1} 的休息為 {2}。" xml:space="preserve"><value>Changed {0}'s break on {1} to {2}.</value></data>
+  <data name="已轉派" xml:space="preserve"><value>Reassigned</value></data>
+  <data name="帳號或密碼錯誤" xml:space="preserve"><value>Wrong username or password</value></data>
+  <data name="提醒：{0}。" xml:space="preserve"><value>Note: {0}.</value></data>
+  <data name="新密碼" xml:space="preserve"><value>New password</value></data>
+  <data name="新密碼不能和目前的一樣" xml:space="preserve"><value>The new password must differ from the current one</value></data>
+  <data name="是" xml:space="preserve"><value>Yes</value></data>
+  <data name="時間以 5 分鐘為單位" xml:space="preserve"><value>Times are in 5-minute steps</value></data>
+  <data name="時間以 5 分鐘為單位。" xml:space="preserve"><value>Times are in 5-minute steps.</value></data>
+  <data name="時間以 5 分鐘為單位，開始和結束不能相同。" xml:space="preserve"><value>Times are in 5-minute steps, and start and end cannot be the same.</value></data>
+  <data name="機台要屬於所選的產線" xml:space="preserve"><value>The equipment must belong to the selected line</value></data>
+  <data name="每段天數要在 1～60 天" xml:space="preserve"><value>Each segment must be 1–60 days</value></data>
+  <data name="每段要選上班或休息" xml:space="preserve"><value>Each segment must be Work or Break</value></data>
+  <data name="產線不存在" xml:space="preserve"><value>The line does not exist</value></data>
+  <data name="目前的密碼" xml:space="preserve"><value>Current password</value></data>
+  <data name="目前的密碼不對" xml:space="preserve"><value>The current password is incorrect</value></data>
+  <data name="管理員帳號已建立" xml:space="preserve"><value>Administrator account created</value></data>
+  <data name="結束日期" xml:space="preserve"><value>End date</value></data>
+  <data name="結束時間的分鐘只能選 00、15、30、45" xml:space="preserve"><value>End time minutes can only be 00, 15, 30 or 45</value></data>
+  <data name="結束要晚於開始" xml:space="preserve"><value>End must be later than start</value></data>
+  <data name="至少要有一段" xml:space="preserve"><value>At least one segment is required</value></data>
+  <data name="至少要有一段上班" xml:space="preserve"><value>At least one Work segment is required</value></data>
+  <data name="請假時間要在{0} {1} 之內。" xml:space="preserve"><value>Leave time must be within {0} {1}.</value></data>
+  <data name="請填結束時間" xml:space="preserve"><value>Enter an end time</value></data>
+  <data name="請填結束時間，或勾「整個班」" xml:space="preserve"><value>Enter an end time, or tick "Whole shift"</value></data>
+  <data name="請填開始時間" xml:space="preserve"><value>Enter a start time</value></data>
+  <data name="請填開始時間，或勾「整個班」" xml:space="preserve"><value>Enter a start time, or tick "Whole shift"</value></data>
+  <data name="請至少選一個人" xml:space="preserve"><value>Select at least one person</value></data>
+  <data name="請輸入新密碼" xml:space="preserve"><value>Enter a new password</value></data>
+  <data name="請輸入目前的密碼" xml:space="preserve"><value>Enter the current password</value></data>
+  <data name="請選假別" xml:space="preserve"><value>Select a leave type</value></data>
+  <data name="請選工作項目" xml:space="preserve"><value>Select a task item</value></data>
+  <data name="請選規則" xml:space="preserve"><value>Select a rule</value></data>
+  <data name="請選開始日期" xml:space="preserve"><value>Select a start date</value></data>
+  <data name="超出這個人的班 {0}" xml:space="preserve"><value>Outside this person's shift {0}</value></data>
+  <data name="超出這個人的班 {0}和加班時間" xml:space="preserve"><value>Outside this person's shift {0} and overtime</value></data>
+  <data name="超過上限" xml:space="preserve"><value>Over limit</value></data>
+  <data name="超過每月加班上限：{0}" xml:space="preserve"><value>Over the monthly overtime limit: {0}</value></data>
+  <data name="跟 {0} 的休息重疊了。" xml:space="preserve"><value>Overlaps with the break at {0}.</value></data>
+  <data name="這個人這天沒有上班，不能改休息。" xml:space="preserve"><value>This person is not working that day, so the break cannot be changed.</value></data>
+  <data name="這個人這天沒有上班，不能新增休息。" xml:space="preserve"><value>This person is not working that day, so a break cannot be added.</value></data>
+  <data name="這個人這天沒有上班，不能派工作。" xml:space="preserve"><value>This person is not working that day, so a task cannot be assigned.</value></data>
+  <data name="這個人這天沒有上班，沒有預排的休息。" xml:space="preserve"><value>This person is not working that day, so there are no planned breaks.</value></data>
+  <data name="這天沒上班" xml:space="preserve"><value>Not working that day</value></data>
+  <data name="這天沒上班（原本有派）" xml:space="preserve"><value>Not working that day (previously assigned)</value></data>
+  <data name="這天沒有上班，不能派工作：{0}" xml:space="preserve"><value>Not working that day, so tasks cannot be assigned: {0}</value></data>
+  <data name="這天沒有班表" xml:space="preserve"><value>No schedule for this day</value></data>
+  <data name="這段休息跟同一個人的其他休息時間重疊了。" xml:space="preserve"><value>This break overlaps with another break of the same person.</value></data>
+  <data name="這筆工作原本沒有派給這個人。" xml:space="preserve"><value>This task was not assigned to this person.</value></data>
+  <data name="週期輪班要有起算日" xml:space="preserve"><value>A cycle rotation needs a cycle start date</value></data>
+  <data name="開始日不能晚於這段的結束日 {0}" xml:space="preserve"><value>The start date cannot be later than this period's end date {0}</value></data>
+  <data name="開始日期" xml:space="preserve"><value>Start date</value></data>
+  <data name="開始日要在上一段的開始日 {0} 之後；要整段拿掉請用「刪除」" xml:space="preserve"><value>The start date must be after the previous period's start date {0}; to remove the whole period, use "Delete"</value></data>
+  <data name="開始日要在下一段的開始日 {0} 之前" xml:space="preserve"><value>The start date must be before the next period's start date {0}</value></data>
+  <data name="開始時間的分鐘只能選 00、15、30、45" xml:space="preserve"><value>Start time minutes can only be 00, 15, 30 or 45</value></data>
+  <data name="（整個班）" xml:space="preserve"><value>(whole shift)</value></data>
+  <data name="，" xml:space="preserve"><value>, </value></data>
+  <data name="照星期排：從星期一算起，各段天數加起來要剛好 7 天" xml:space="preserve"><value>By weekday: counting from Monday, the segment days must add up to exactly 7</value></data>
+  <data name="　" xml:space="preserve"><value> </value></data>
 </root>

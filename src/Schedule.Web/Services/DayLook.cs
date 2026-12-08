@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
@@ -11,7 +12,7 @@ public record DayLook(string Short, string Name, string Color)
     /// </summary>
     public static DayLook Of(Attendance a,
         IReadOnlyDictionary<string, ShiftType> shifts,
-        IReadOnlyDictionary<string, AttendanceType> types)
+        IReadOnlyDictionary<string, AttendanceType> types, IStringLocalizer L)
     {
         if (a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } s && shifts.TryGetValue(s, out var shift))
         {
@@ -24,10 +25,10 @@ public record DayLook(string Short, string Name, string Color)
         var name = LocalizedName.Of(type, a.AttendanceCode);
         var text = a.AttendanceCode switch
         {
-            Codes.Attendance.Off => "休",
-            Codes.Attendance.Holiday => "國",
-            Codes.Attendance.Overtime => "加",
-            Codes.Attendance.Leave => "假",
+            Codes.Attendance.Off => L["休"].Value,
+            Codes.Attendance.Holiday => L["國"].Value,
+            Codes.Attendance.Overtime => L["加"].Value,
+            Codes.Attendance.Leave => L["假"].Value,
             _ => First(name)
         };
         return new DayLook(text, name, type?.Color ?? "#FFFFFF");

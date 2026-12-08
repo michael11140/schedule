@@ -6,7 +6,7 @@
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
 
-    DayLook Look(Attendance a) => DayLook.Of(a, Model.Shifts, Model.Types);
+    DayLook Look(Attendance a) => DayLook.Of(a, Model.Shifts, Model.Types, L);
 
     // 一格的樣子：有請假時，請假的時段塗上假別顏色（由左到右＝到班到離班）；整天請假顯示假別的字
     (string Text, string Background, decimal? LeaveHours, string LeaveText) Cell(Attendance a)
@@ -27,9 +27,9 @@
                 .OrderByDescending(g => g.Sum(l => LeaveCalculator.Hours(shift, l.StartTime, l.EndTime))).First().Key;
             var type = Model.LeaveTypes.GetValueOrDefault(main);
             var color = type?.Color ?? look.Color;
-            return (type is null ? look.Short : LeaveCalculator.Short(type), LeaveCalculator.Background(color, bands), null, text);
+            return (type is null ? look.Short : LeaveCalculator.Short(type, L), LeaveCalculator.Background(color, bands), null, text);
         }
-        var shiftLook = DayLook.Of(new Attendance { AttendanceCode = Codes.Attendance.Work, ShiftCode = shift.Code }, Model.Shifts, Model.Types);
+        var shiftLook = DayLook.Of(new Attendance { AttendanceCode = Codes.Attendance.Work, ShiftCode = shift.Code }, Model.Shifts, Model.Types, L);
         return (shiftLook.Short, LeaveCalculator.Background(shift.Color, bands), hours, text);
     }
     string CellTitle(Employee e, Attendance a, decimal? ot, string leaveText)

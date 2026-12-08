@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Npgsql;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
@@ -15,7 +16,7 @@ namespace Schedule.Web.Controllers;
 /// 所有時數計算都不讀每日休息（F3）。
 /// </summary>
 [Authorize(Policy = Roles.EditorPolicy)]
-public class BreaksController(AppDbContext db) : Controller
+public class BreaksController(AppDbContext db, IStringLocalizer<SharedResource> L) : Controller
 {
     private bool Ajax => Request.Headers["X-Requested-With"] == "fetch";
 
@@ -39,13 +40,13 @@ public class BreaksController(AppDbContext db) : Controller
     public async Task<IActionResult> Create(string emp, DateOnly date, TimeOnly start, TimeOnly end)
     {
         var (a, shift) = await LoadDay(emp, date);
-        if (a is null || shift is null) return Fail(date, "這個人這天沒有上班，不能新增休息。");
+        if (a is null || shift is null) return Fail(date, L["這個人這天沒有上班，不能新增休息。"].Value);
         if (await Problem(a, shift, start, end, null) is { } err) return Fail(date, err);
 
         var now = DateTime.UtcNow;
         db.DailyBreaks.Add(new DailyBreak { EmpNo = emp, WorkDate = date, StartTime = start, EndTime = end, CreatedAt = now, UpdatedAt = now });
         if (await SaveAsync() is { } conflict) return Fail(date, conflict);
-        return Done(date, $"已新增 {a.Employee?.Name ?? emp} {date:M/d} {Text(start, end)} 的休息。");
+        return Done(date, L["已新增 {0} {1} {2} 的休息。", a.Employee?.Name ?? emp, DateText.ShortDate(date), Text(start, end)].Value);
     }
 
     /// <summary>改時間（拖曳移動、拉上下緣、點兩下編輯都用這個）；人和日期不能改。</summary>
@@ -55,14 +56,14 @@ public class BreaksController(AppDbContext db) : Controller
         var b = await db.DailyBreaks.FindAsync(id);
         if (b is null) return NotFound();
         var (a, shift) = await LoadDay(b.EmpNo, b.WorkDate);
-        if (a is null || shift is null) return Fail(b.WorkDate, "這個人這天沒有上班，不能改休息。");
+        if (a is null || shift is null) return Fail(b.WorkDate, L["這個人這天沒有上班，不能改休息。"].Value);
         if (await Problem(a, shift, start, end, id) is { } err) return Fail(b.WorkDate, err);
 
         b.StartTime = start;
         b.EndTime = end;
         b.UpdatedAt = DateTime.UtcNow;
         if (await SaveAsync() is { } conflict) return Fail(b.WorkDate, conflict);
-        return Done(b.WorkDate, $"已調整 {a.Employee?.Name ?? b.EmpNo} {b.WorkDate:M/d} 的休息為 {Text(start, end)}。");
+        return Done(b.WorkDate, L["已調整 {0} {1} 的休息為 {2}。", a.Employee?.Name ?? b.EmpNo, DateText.ShortDate(b.WorkDate), Text(start, end)].Value);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -72,7 +73,7 @@ public class BreaksController(AppDbContext db) : Controller
         if (b is null) return NotFound();
         db.DailyBreaks.Remove(b);
         await db.SaveChangesAsync();
-        return Done(b.WorkDate, $"已刪除 {b.Attendance?.Employee?.Name ?? b.EmpNo} {b.WorkDate:M/d} {Text(b.StartTime, b.EndTime)} 的休息。");
+        return Done(b.WorkDate, L["已刪除 {0} {1} {2} 的休息。", b.Attendance?.Employee?.Name ?? b.EmpNo, DateText.ShortDate(b.WorkDate), Text(b.StartTime, b.EndTime)].Value);
     }
 
     /// <summary>恢復預排：刪光這個人這天的休息，再照班別寫回。</summary>
@@ -80,7 +81,7 @@ public class BreaksController(AppDbContext db) : Controller
     public async Task<IActionResult> Restore(string emp, DateOnly date)
     {
         var (a, shift) = await LoadDay(emp, date);
-        if (a is null || shift is null) return Fail(date, "這個人這天沒有上班，沒有預排的休息。");
+        if (a is null || shift is null) return Fail(date, L["這個人這天沒有上班，沒有預排的休息。"].Value);
 
         var now = DateTime.UtcNow;
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
@@ -96,12 +97,12 @@ public class BreaksController(AppDbContext db) : Controller
         }));
         if (await SaveAsync() is { } conflict) return Fail(date, conflict);
         if (tx is not null) await tx.CommitAsync();
-        return Done(date, $"已恢復 {a.Employee?.Name ?? emp} {date:M/d} 的預排休息。");
+        return Done(date, L["已恢復 {0} {1} 的預排休息。", a.Employee?.Name ?? emp, DateText.ShortDate(date)].Value);
     }
 
     // ---------- 內部 ----------
 
-    private static string Text(TimeOnly a, TimeOnly b) => $"{a:HH\\:mm}–{b:HH\\:mm}";
+    private static string Text(TimeOnly a, TimeOnly b) => TaskTimeline.Range(a, b);
 
     /// <summary>這天上班的出勤（有班別、出勤狀態算上班）和它的班別；不是上班日回傳 (null, null)。</summary>
     private async Task<(Attendance?, ShiftType?)> LoadDay(string emp, DateOnly date)
@@ -117,14 +118,14 @@ public class BreaksController(AppDbContext db) : Controller
     private async Task<string?> Problem(Attendance a, ShiftType shift, TimeOnly start, TimeOnly end, int? ignoreId)
     {
         var window = TaskTimeline.Window(shift, a.Overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime)));
-        if (BreakPlan.Validate(shift, window, start, end) is { } err) return err;
+        if (BreakPlan.Validate(L, shift, window, start, end) is { } err) return err;
 
         // 跟同一個人其他休息比（含前後一天：跨夜的休息會蓋到隔天）
         var near = await db.DailyBreaks.AsNoTracking()
             .Where(b => b.EmpNo == a.EmpNo && b.WorkDate >= a.WorkDate.AddDays(-1) && b.WorkDate <= a.WorkDate.AddDays(1) && b.Id != (ignoreId ?? 0))
             .ToListAsync();
         if (near.FirstOrDefault(b => TimeRange.Overlaps(b.WorkDate, b.StartTime, b.EndTime, a.WorkDate, start, end)) is { } hit)
-            return $"跟 {Text(hit.StartTime, hit.EndTime)} 的休息重疊了。";
+            return L["跟 {0} 的休息重疊了。", Text(hit.StartTime, hit.EndTime)].Value;
         return null;
     }
 
@@ -138,7 +139,7 @@ public class BreaksController(AppDbContext db) : Controller
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
         {
-            return "這段休息跟同一個人的其他休息時間重疊了。";
+            return L["這段休息跟同一個人的其他休息時間重疊了。"].Value;
         }
     }
 }

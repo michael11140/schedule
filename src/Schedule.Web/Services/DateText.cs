@@ -18,6 +18,12 @@ public static class DateText
     /// <summary>2026/12/08 09:30</summary>
     public static string DateAndTime(DateTime d) => d.ToString("yyyy'/'MM'/'dd HH':'mm", CultureInfo.InvariantCulture);
 
+    /// <summary>短日期 12/8（訊息用）。</summary>
+    public static string ShortDate(DateOnly d) => d.ToString("M'/'d", CultureInfo.InvariantCulture);
+
+    /// <summary>短日期加時間 12/8 09:30（訊息用）。</summary>
+    public static string ShortDateTime(DateTime d) => d.ToString("M'/'d HH':'mm", CultureInfo.InvariantCulture);
+
     /// <summary>星期：中文「日一二三四五六」，英文 Sun…Sat。</summary>
     public static string Weekday(DayOfWeek day, IStringLocalizer L) => day switch
     {

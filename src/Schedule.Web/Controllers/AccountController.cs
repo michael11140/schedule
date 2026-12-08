@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 
@@ -44,7 +45,7 @@ public class ChangePasswordInput
     public string ConfirmPassword { get; set; } = "";
 }
 
-public class AccountController(AppDbContext db) : Controller
+public class AccountController(AppDbContext db, IStringLocalizer<SharedResource> L) : Controller
 {
     internal static readonly PasswordHasher<User> Hasher = new();
 
@@ -63,7 +64,7 @@ public class AccountController(AppDbContext db) : Controller
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == input.Username && u.IsActive);
         if (user is null || Hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password) == PasswordVerificationResult.Failed)
         {
-            ModelState.AddModelError("", "帳號或密碼錯誤");
+            ModelState.AddModelError("", L["帳號或密碼錯誤"].Value);
             return View(input);
         }
 
@@ -117,7 +118,7 @@ public class AccountController(AppDbContext db) : Controller
         await db.SaveChangesAsync();
         await SignInAsync(user);
 
-        TempData["Message"] = "管理員帳號已建立";
+        TempData["Message"] = L["管理員帳號已建立"].Value;
         return RedirectToAction("Index", "Employees", new { area = "Admin" });
     }
 
@@ -133,15 +134,15 @@ public class AccountController(AppDbContext db) : Controller
         if (ModelState.IsValid)
         {
             if (Hasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
-                ModelState.AddModelError(nameof(input.CurrentPassword), "目前的密碼不對");
+                ModelState.AddModelError(nameof(input.CurrentPassword), L["目前的密碼不對"].Value);
             else if (input.NewPassword == input.CurrentPassword)
-                ModelState.AddModelError(nameof(input.NewPassword), "新密碼不能和目前的一樣");
+                ModelState.AddModelError(nameof(input.NewPassword), L["新密碼不能和目前的一樣"].Value);
         }
         if (!ModelState.IsValid) return View(new ChangePasswordInput());
 
         user.PasswordHash = Hasher.HashPassword(user, input.NewPassword);
         await db.SaveChangesAsync();
-        TempData["Message"] = "密碼已更新，下次登入請用新密碼";
+        TempData["Message"] = L["密碼已更新，下次登入請用新密碼"].Value;
         return RedirectToAction(nameof(ChangePassword));
     }
 

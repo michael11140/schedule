@@ -43,7 +43,7 @@ public static class BreakBoard
                     .Select(x =>
                     {
                         var (top, height) = TaskTimeline.Percent(window, x.Span);
-                        return new BreakBlock(x.Row.Id, top, height, x.Span.Start, x.Span.End, TaskTimeline.TimeText(x.Row.StartTime, x.Row.EndTime));
+                        return new BreakBlock(x.Row.Id, top, height, x.Span.Start, x.Span.End, TaskTimeline.Range(x.Row.StartTime, x.Row.EndTime));
                     })
                     .Where(b => b.Height > 0)
                     .ToList();

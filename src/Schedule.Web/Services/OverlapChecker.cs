@@ -43,7 +43,7 @@ public static class OverlapChecker
         DateOnly otherDate, TimeOnly otherStart, TimeOnly otherEnd)
     {
         var range = TimeRange.Text(otherStart, otherEnd);
-        if (otherDate != checkedDate) range = $"{otherDate:M/d} {range}";
+        if (otherDate != checkedDate) range = $"{DateText.ShortDate(otherDate)} {range}";
         return L["跟{0}已登記的{1} {2} 重疊", name, isLeave ? L["請假"].Value : L["加班"].Value, range].Value;
     }
 

@@ -38,7 +38,7 @@
                     <select id="Role" name="Role" class="form-select">
                         @foreach (var r in new[] { Roles.Admin, Roles.Editor })
                         {
-                            <option value="@r" selected="@(input.Role == r)">@L[Roles.Label(r)]</option>
+                            <option value="@r" selected="@(input.Role == r)">@Roles.Label(r, L)</option>
                         }
                     </select>
                     @Html.ValidationMessage("Role", null, new { @class = "text-danger small" })
@@ -64,7 +64,7 @@
                 <td>
                     @if (u.Role == Roles.Super)
                     {
-                        @L[Roles.Label(u.Role)]
+                        @Roles.Label(u.Role, L)
                     }
                     else
                     {
@@ -72,7 +72,7 @@
                             <select name="role" class="form-select form-select-sm w-auto" aria-label="@L["等級"]" onchange="this.form.submit()">
                                 @foreach (var r in new[] { Roles.Admin, Roles.Editor })
                                 {
-                                    <option value="@r" selected="@(u.Role == r)">@L[Roles.Label(r)]</option>
+                                    <option value="@r" selected="@(u.Role == r)">@Roles.Label(r, L)</option>
                                 }
                             </select>
                         </form>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 namespace Schedule.Web.Data.Entities;
 
 /// <summary>帳號等級常數（資料表 users.role）。</summary>
@@ -26,13 +27,13 @@ public static class Roles
         _ => false
     };
 
-    /// <summary>等級的顯示名稱（中文原文，畫面用 L[] 翻譯）。</summary>
-    public static string Label(short role) => role switch
+    /// <summary>等級的顯示名稱（依介面語言）。</summary>
+    public static string Label(short role, IStringLocalizer L) => role switch
     {
-        Super => "超級管理者",
-        Admin => "管理者",
-        Editor => "編輯者",
-        _ => "未知"
+        Super => L["超級管理者"].Value,
+        Admin => L["管理者"].Value,
+        Editor => L["編輯者"].Value,
+        _ => L["未知"].Value
     };
 }
 

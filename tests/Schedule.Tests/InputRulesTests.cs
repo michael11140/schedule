@@ -234,13 +234,13 @@ public class InputRulesTests
     private static readonly DateOnly Anchor = new(2026, 12, 7);
 
     private static List<string> Fields(string rule, (string, int)[] segs, DateOnly? anchor) =>
-        CrewRules.Validate(rule, segs, anchor).Select(p => p.Field + ":" + p.Message).ToList();
+        CrewRules.Validate(new PassThroughLocalizer(), rule, segs, anchor).Select(p => p.Field + ":" + p.Message).ToList();
 
     [Fact]
     public void 班組_合法的週期與星期規則不報錯()
     {
-        Assert.Empty(CrewRules.Validate(Codes.RuleType.Cycle, [Work(4), Off(2)], Anchor));
-        Assert.Empty(CrewRules.Validate(Codes.RuleType.Weekly, [Work(5), Off(2)], null));
+        Assert.Empty(CrewRules.Validate(new PassThroughLocalizer(), Codes.RuleType.Cycle, [Work(4), Off(2)], Anchor));
+        Assert.Empty(CrewRules.Validate(new PassThroughLocalizer(), Codes.RuleType.Weekly, [Work(5), Off(2)], null));
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class InputRulesTests
         Assert.Contains("Segments:照星期排：從星期一算起，各段天數加起來要剛好 7 天", Fields(Codes.RuleType.Weekly, [Work(5), Off(1)], null));
         Assert.DoesNotContain("Segments:照星期排：從星期一算起，各段天數加起來要剛好 7 天", Fields(Codes.RuleType.Weekly, [Work(5), Off(2)], null));
         // 週期輪班不受 7 天限制
-        Assert.Empty(CrewRules.Validate(Codes.RuleType.Cycle, [Work(4), Off(2)], Anchor));
+        Assert.Empty(CrewRules.Validate(new PassThroughLocalizer(), Codes.RuleType.Cycle, [Work(4), Off(2)], Anchor));
     }
 
     [Fact]

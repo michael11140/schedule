@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
@@ -114,8 +115,8 @@ public static class LeaveCalculator
     }
 
     /// <summary>整天請假時格子顯示的字。</summary>
-    public static string Short(LeaveType t) =>
-        string.IsNullOrWhiteSpace(t.ShortName) ? (LocalizedName.Of(t) is { Length: > 0 } n ? n[..1] : "假") : t.ShortName;
+    public static string Short(LeaveType t, IStringLocalizer L) =>
+        string.IsNullOrWhiteSpace(t.ShortName) ? (LocalizedName.Of(t) is { Length: > 0 } n ? n[..1] : L["假"].Value) : t.ShortName;
 
     private static IEnumerable<(int, int)> Breaks(ShiftType s)
     {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data;
 using Schedule.Web.Data.Entities;
 using Schedule.Web.Services;
@@ -38,7 +39,7 @@ public class MonthViewModel
 }
 
 /// <summary>月班表：每人一列、每天一格。不用登入。</summary>
-public class ScheduleController(AppDbContext db, TimeProvider clock) : Controller
+public class ScheduleController(AppDbContext db, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
 {
     public async Task<IActionResult> Index(int? year, int? month)
     {
@@ -65,8 +66,8 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
                 .AsSplitQuery().ToListAsync())
             .OrderBy(t => t.StartTime is null ? 0 : 1).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
             .SelectMany(t => t.Assignees.Select(x => (Key: (x.EmpNo, t.WorkDate),
-                Text: $"{TaskTimeline.TimeText(t.StartTime, t.EndTime)} {TasksController.Label(t)}"
-                    + (string.IsNullOrEmpty(t.Description) ? "" : $"（{t.Description}）"))))
+                Text: $"{TaskTimeline.TimeText(t.StartTime, t.EndTime, L)} {TasksController.Label(t)}"
+                    + (string.IsNullOrEmpty(t.Description) ? "" : L["（{0}）", t.Description].Value))))
             .GroupBy(x => x.Key)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Text).ToList());
 
@@ -90,7 +91,7 @@ public class ScheduleController(AppDbContext db, TimeProvider clock) : Controlle
             .GroupBy(x => x.Key)
             .OrderBy(g => g.Key.Crew).ThenBy(g => g.Key.Shift)
             .Select(g => new MonthGroup(
-                $"{g.Key.Crew} 班　{(shifts.TryGetValue(g.Key.Shift, out var s) ? LocalizedName.Of(s) : "")}",
+                L["{0} 班　{1}", g.Key.Crew, shifts.TryGetValue(g.Key.Shift, out var s) ? LocalizedName.Of(s) : ""].Value,
                 g.Select(x => x.Row).OrderBy(r => r.Employee.EmpNo).ToList()))
             .ToList();
 

@@ -65,7 +65,7 @@ public static class AuditDiff
         TableName = "attendances",
         RecordKey = $"generate:{from:yyyy-MM-dd}~{to:yyyy-MM-dd}",
         Action = "C",
-        Display = $"產生班表 {from:yyyy/MM/dd}–{to:yyyy/MM/dd}",
+        Display = $"產生班表 {from:yyyy/MM/dd}–{to:yyyy/MM/dd}", // i18n-skip：存進資料庫的內容，畫面用 Localize 翻
         After = ToJson(new Dictionary<string, object?> { ["inserted"] = inserted, ["updated"] = updated, ["deleted"] = deleted })
     };
 
@@ -81,17 +81,42 @@ public static class AuditDiff
         var who = string.IsNullOrEmpty(empName) ? S("emp_no") : empName;
         var text = table switch
         {
-            "overtimes" => $"加班 {who} {Date()} {Span()}",
-            "leaves" => $"請假 {who} {Date()} {S("leave_code")} {Span()}",
-            "tasks" => $"工作 {Date()} " + (S("start_time") == "" ? "（整個班）" : Span())
+            "overtimes" => $"加班 {who} {Date()} {Span()}", // i18n-skip
+            "leaves" => $"請假 {who} {Date()} {S("leave_code")} {Span()}", // i18n-skip
+            "tasks" => $"工作 {Date()} " + (S("start_time") == "" ? "（整個班）" : Span()) // i18n-skip
                        + (TaskLabel(taskLabel, values) is { Length: > 0 } label ? " " + label : ""),
-            "task_assignees" => $"工作 #{S("task_id")} 人員 {who}",
-            "daily_notes" => $"每日備註 {Date()}",
-            "attendances" => $"出勤 {who} {Date()} {S("attendance_code")}",
-            "daily_breaks" => $"休息 {who} {Date()} {Span()}",
+            "task_assignees" => $"工作 #{S("task_id")} 人員 {who}", // i18n-skip
+            "daily_notes" => $"每日備註 {Date()}", // i18n-skip
+            "attendances" => $"出勤 {who} {Date()} {S("attendance_code")}", // i18n-skip
+            "daily_breaks" => $"休息 {who} {Date()} {Span()}", // i18n-skip
             _ => table
         };
         return text.Length <= 200 ? text : text[..200];
+    }
+
+    /// <summary>
+    /// 修改歷史畫面用：把資料庫存的可讀文字（<see cref="Display"/> 寫入當下的中文）依介面語言翻譯。
+    /// 只翻固定的詞（開頭的資料種類、「人員」、「整個班」），人名、日期、時間、代碼不動。中文介面原樣回傳。
+    /// </summary>
+    public static string Localize(string display, Microsoft.Extensions.Localization.IStringLocalizer L)
+    {
+        var assignee = System.Text.RegularExpressions.Regex.Match(display, @"^工作 #(\d+) 人員 (.*)$"); // i18n-skip：比對資料庫存的中文
+        if (assignee.Success) return L["工作 #{0} 人員 {1}", assignee.Groups[1].Value, assignee.Groups[2].Value].Value;
+        var space = display.IndexOf(' ');
+        var head = space < 0 ? display : display[..space];
+        var rest = space < 0 ? "" : display[space..];
+        var title = head switch
+        {
+            "產生班表" => L["產生班表"].Value, // i18n-skip
+            "加班" => L["加班"].Value, // i18n-skip
+            "請假" => L["請假"].Value, // i18n-skip
+            "工作" => L["工作"].Value, // i18n-skip
+            "每日備註" => L["每日備註"].Value, // i18n-skip
+            "出勤" => L["出勤"].Value, // i18n-skip
+            "休息" => L["休息"].Value, // i18n-skip
+            _ => head,
+        };
+        return title + rest.Replace("（整個班）", L["（整個班）"].Value); // i18n-skip
     }
 
     /// <summary>
