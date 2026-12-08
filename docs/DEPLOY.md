@@ -8,7 +8,7 @@
 
 | 步驟 | 在哪台做 | 做什麼 | 做幾次 |
 |---|---|---|---|
-| 1 | 正式機 | 安裝 PostgreSQL 17，開放給公司內網 | 一次 |
+| 1 | 正式機 | 安裝 PostgreSQL 17，開放給內網 | 一次 |
 | 2 | 正式機 | 建 `schedule` 資料庫和兩個帳號，確認能開 `btree_gist` | 一次 |
 | 3 | 開發機 | 打包程式、產生建資料表的 SQL 檔 | 每次上新版 |
 | 4 | 正式機 | 放程式、放設定檔 | 一次（之後更新見步驟 9） |
@@ -40,13 +40,13 @@
 
 | 填 | 涵蓋 | 什麼時候用 |
 |---|---|---|
-| `10.0.0.0/8` | 10.任何.任何.任何 | 公司電腦都是 10 開頭 |
+| `10.0.0.0/8` | 10.任何.任何.任何 | 內網電腦都是 10 開頭 |
 | `10.20.0.0/16` | 10.20.任何.任何 | 只開放 10.20 開頭的 |
 | `10.20.30.0/24` | 10.20.30.任何 | 只開放同一個網段（通常是同一層樓、同一個部門） |
-| `172.16.0.0/12` | 172.16～172.31 開頭 | 公司電腦是 172 開頭 |
-| `192.168.0.0/16` | 192.168.任何.任何 | 公司電腦是 192.168 開頭 |
+| `172.16.0.0/12` | 172.16～172.31 開頭 | 內網電腦是 172 開頭 |
+| `192.168.0.0/16` | 192.168.任何.任何 | 內網電腦是 192.168 開頭 |
 
-**怎麼知道公司是幾開頭**：在幾台同事的電腦（不同樓層、部門）開 PowerShell 打 `ipconfig`，看「IPv4 位址」那一行，找出它們共同的開頭。不確定就問資訊部「公司內網的網段是什麼」，他們會給你像上表那樣的寫法。
+**怎麼知道內網是幾開頭**：在幾台同事的電腦（不同樓層、部門）開 PowerShell 打 `ipconfig`，看「IPv4 位址」那一行，找出它們共同的開頭。不確定就問資訊部「內網的網段是什麼」，他們會給你像上表那樣的寫法。
 
 **要開放好幾段**（例如 10 開頭和 192.168 開頭都要）：
 
@@ -59,7 +59,7 @@
 
 **不要填 `0.0.0.0/0`**（意思是「任何地方」），也不要把 `-RemoteAddress` 拿掉。正式機只要有一張網卡碰得到外面，全世界都能來試資料庫密碼。
 
-**要注意**：公司的 VPN、ZeroTier 等遠端連線如果也是同樣開頭（例如 10 開頭），那些連線也會被放行。不希望這樣的話，問資訊部，改填更小的範圍。
+**要注意**：VPN、ZeroTier 等遠端連線如果也是同樣開頭（例如 10 開頭），那些連線也會被放行。不希望這樣的話，問資訊部，改填更小的範圍。
 
 **之後要改**：
 - `pg_hba.conf`：改完重啟資料庫，`Restart-Service postgresql-x64-17`。
@@ -85,7 +85,7 @@
 
 安裝畫面的選擇和 README「1. 安裝 PostgreSQL 17」相同（Locale 選 **C**、Port 保留 5432、postgres 密碼自己記住）。
 
-裝完後，開放給**公司內網**連線（有資料庫帳號的人可以直接查資料），但不能對外：
+裝完後，開放給**內網**連線（有資料庫帳號的人可以直接查資料），但不能對外：
 
 1. 用系統管理員身分編輯 `C:\Program Files\PostgreSQL\17\data\postgresql.conf`：`listen_addresses = '*'`（行首有 `#` 要刪掉）。
    意思是所有網路卡都接受連線；誰能真的登入由下一點決定。
@@ -97,7 +97,7 @@
 host    schedule    all    <內網網段>    scram-sha-256
 ```
 
-例：公司電腦都是 10 開頭（這行可以直接貼進檔案）：
+例：內網電腦都是 10 開頭（這行可以直接貼進檔案）：
 
 ```text
 host    schedule    all    10.0.0.0/8    scram-sha-256
@@ -125,7 +125,7 @@ Restart-Service postgresql-x64-17
 New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Protocol TCP -LocalPort 5432 -RemoteAddress <內網網段> -Action Allow
 ```
 
-例：公司電腦都是 10 開頭（可以直接執行）：
+例：內網電腦都是 10 開頭（可以直接執行）：
 
 ```powershell
 New-NetFirewallRule -DisplayName "PostgreSQL (內網)" -Direction Inbound -Protocol TCP -LocalPort 5432 -RemoteAddress 10.0.0.0/8 -Action Allow
@@ -278,7 +278,7 @@ powershell -ExecutionPolicy Bypass -File "D:\Schedule\deploy\set-service-passwor
 New-NetFirewallRule -DisplayName "排班系統網站" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress <內網網段> -Action Allow
 ```
 
-例：公司電腦都是 10 開頭（可以直接執行）：
+例：內網電腦都是 10 開頭（可以直接執行）：
 
 ```powershell
 New-NetFirewallRule -DisplayName "排班系統網站" -Direction Inbound -Protocol TCP -LocalPort 8080 -RemoteAddress 10.0.0.0/8 -Action Allow
