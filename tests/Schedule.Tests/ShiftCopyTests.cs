@@ -12,7 +12,7 @@ public class ShiftCopyTests
         AttendStart = new(8, 0), AttendEnd = new(17, 0), RegularStart = new(8, 0), RegularEnd = new(16, 0),
         FixedOtStart = new(16, 0), FixedOtEnd = new(17, 0),
         Break1Start = new(12, 0), Break1End = new(13, 0), Break2Start = new(15, 0), Break2End = new(15, 15),
-        MonthlyOtCap = 40, DailyHourCap = 10, WorksOnHolidays = false, Color = "#112233", IsActive = false,
+        MonthlyOtCap = 40, AbnormalOtCap = 55, FinalOtCap = 70, DailyHourCap = 10, WorksOnHolidays = false, Color = "#112233", IsActive = false,
     };
 
     [Fact]
@@ -28,7 +28,7 @@ public class ShiftCopyTests
         Assert.Equal(s.FixedOtStart, i.FixedOtStart); Assert.Equal(s.FixedOtEnd, i.FixedOtEnd);
         Assert.Equal(s.Break1Start, i.Break1Start); Assert.Equal(s.Break1End, i.Break1End);
         Assert.Equal(s.Break2Start, i.Break2Start); Assert.Equal(s.Break2End, i.Break2End);
-        Assert.Equal(40, i.MonthlyOtCap); Assert.Equal(10, i.DailyHourCap);
+        Assert.Equal(40, i.MonthlyOtCap); Assert.Equal(55, i.AbnormalOtCap); Assert.Equal(70, i.FinalOtCap); Assert.Equal(10, i.DailyHourCap);
         Assert.False(i.WorksOnHolidays); Assert.Equal("#112233", i.Color); Assert.False(i.IsActive);
     }
 

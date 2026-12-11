@@ -15,7 +15,8 @@ public static class ShiftCopy
         AttendStart = s.AttendStart, AttendEnd = s.AttendEnd, RegularStart = s.RegularStart, RegularEnd = s.RegularEnd,
         FixedOtStart = s.FixedOtStart, FixedOtEnd = s.FixedOtEnd,
         Break1Start = s.Break1Start, Break1End = s.Break1End, Break2Start = s.Break2Start, Break2End = s.Break2End,
-        MonthlyOtCap = s.MonthlyOtCap, DailyHourCap = s.DailyHourCap, WorksOnHolidays = s.WorksOnHolidays,
+        MonthlyOtCap = s.MonthlyOtCap, AbnormalOtCap = s.AbnormalOtCap, FinalOtCap = s.FinalOtCap,
+DailyHourCap = s.DailyHourCap, WorksOnHolidays = s.WorksOnHolidays,
         Color = s.Color, IsActive = s.IsActive,
     };
 

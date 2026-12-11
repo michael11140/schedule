@@ -655,4 +655,11 @@
   <data name="格式：年/月/日，例如 2026/12/07（也可以打 20261207）" xml:space="preserve"><value>Format: YYYY/MM/DD, e.g. 2026/12/07 (20261207 also works)</value></data>
   <data name="選月份" xml:space="preserve"><value>Pick a month</value></data>
   <data name="從月曆選日期" xml:space="preserve"><value>Pick from calendar</value></data>
+  <data name="異常上限（小時）" xml:space="preserve"><value>Abnormal limit (h)</value></data>
+  <data name="最終上限（小時）" xml:space="preserve"><value>Final limit (h)</value></data>
+  <data name="異常上限要在 0～999 小時" xml:space="preserve"><value>The abnormal limit must be between 0 and 999 hours</value></data>
+  <data name="最終上限要在 0～999 小時" xml:space="preserve"><value>The final limit must be between 0 and 999 hours</value></data>
+  <data name="異常上限不能小於每月加班上限" xml:space="preserve"><value>The abnormal limit cannot be lower than the monthly overtime limit</value></data>
+  <data name="最終上限不能小於異常上限" xml:space="preserve"><value>The final limit cannot be lower than the abnormal limit</value></data>
+  <data name="月加班上限／異常／最終" xml:space="preserve"><value>Monthly overtime limit / abnormal / final</value></data>
 </root>

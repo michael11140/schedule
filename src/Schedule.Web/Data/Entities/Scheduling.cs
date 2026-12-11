@@ -19,6 +19,10 @@ public class ShiftType
     public TimeOnly? Break2Start { get; set; }
     public TimeOnly? Break2End { get; set; }
     public decimal MonthlyOtCap { get; set; } = 46;
+    /// <summary>異常上限：月加班超過這個時數算「超過異常」（只提醒，不擋）。</summary>
+    public decimal AbnormalOtCap { get; set; } = 60;
+    /// <summary>最終上限：月加班超過這個時數算「超過最終」（只提醒，不擋）。</summary>
+    public decimal FinalOtCap { get; set; } = 80;
     /// <summary>每天工時上限（上班時數扣休息＋加班），超過時登記加班會提醒。</summary>
     public decimal DailyHourCap { get; set; } = 12;
     /// <summary>國定假日要不要出勤：false＝國定假日那天放假（例如常日班）；true＝照常上班，整班算加班。</summary>

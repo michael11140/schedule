@@ -767,6 +767,13 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("code");
 
+                    b.Property<decimal>("AbnormalOtCap")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasDefaultValue(60m)
+                        .HasColumnName("abnormal_ot_cap");
+
                     b.Property<TimeOnly>("AttendEnd")
                         .HasColumnType("time without time zone")
                         .HasColumnName("attend_end");
@@ -803,6 +810,13 @@ namespace Schedule.Web.Data.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasDefaultValue(12m)
                         .HasColumnName("daily_hour_cap");
+
+                    b.Property<decimal>("FinalOtCap")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)")
+                        .HasDefaultValue(80m)
+                        .HasColumnName("final_ot_cap");
 
                     b.Property<TimeOnly?>("FixedOtEnd")
                         .HasColumnType("time without time zone")

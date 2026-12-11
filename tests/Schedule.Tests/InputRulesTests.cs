@@ -303,4 +303,17 @@ public class InputRulesTests
         Assert.Equal(("Admin", "Employees", "Index"), new SetupStatus(true, true, true, 0, false).NextTarget);
         Assert.Equal(("Admin", "Generate", "Index"), new SetupStatus(true, true, true, 3, false).NextTarget);
     }
+
+    // ---- 班別三個每月加班上限的順序 ----
+
+    [Theory]
+    [InlineData(46, 60, 80, ShiftRules.CapCheck.Ok)]
+    [InlineData(46, 46, 46, ShiftRules.CapCheck.Ok)]      // 可以相等
+    [InlineData(46, 45.5, 80, ShiftRules.CapCheck.AbnormalBelowCap)]
+    [InlineData(46, 60, 59.5, ShiftRules.CapCheck.FinalBelowAbnormal)]
+    [InlineData(46, 40, 30, ShiftRules.CapCheck.AbnormalBelowCap)] // 兩個都錯：先報異常
+    public void 班別加班上限_順序(double cap, double abnormal, double final, ShiftRules.CapCheck expected)
+    {
+        Assert.Equal(expected, ShiftRules.CheckCaps((decimal)cap, (decimal)abnormal, (decimal)final));
+    }
 }

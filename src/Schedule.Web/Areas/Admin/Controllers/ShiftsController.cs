@@ -40,6 +40,12 @@ public class ShiftInput
     [Range(0, 999, ErrorMessage = "月加班上限要在 0～999 小時")] [Display(Name = "每月加班上限（小時）")]
     public decimal MonthlyOtCap { get; set; } = 46;
 
+    [Range(0, 999, ErrorMessage = "異常上限要在 0～999 小時")] [Display(Name = "異常上限（小時）")]
+    public decimal AbnormalOtCap { get; set; } = 60;
+
+    [Range(0, 999, ErrorMessage = "最終上限要在 0～999 小時")] [Display(Name = "最終上限（小時）")]
+    public decimal FinalOtCap { get; set; } = 80;
+
     [Range(1, 24, ErrorMessage = "每日工時上限要在 1～24 小時")] [Display(Name = "每日工時上限（小時）")]
     public decimal DailyHourCap { get; set; } = 12;
 
@@ -142,6 +148,15 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator, IStr
         Pair(i.FixedOtStart, i.FixedOtEnd, nameof(ShiftInput.FixedOtStart), nameof(ShiftInput.FixedOtEnd), L["固定加班"].Value);
         Pair(i.Break1Start, i.Break1End, nameof(ShiftInput.Break1Start), nameof(ShiftInput.Break1End), L["休息 1"].Value);
         Pair(i.Break2Start, i.Break2End, nameof(ShiftInput.Break2Start), nameof(ShiftInput.Break2End), L["休息 2"].Value);
+        switch (ShiftRules.CheckCaps(i.MonthlyOtCap, i.AbnormalOtCap, i.FinalOtCap))
+        {
+            case ShiftRules.CapCheck.AbnormalBelowCap:
+                ModelState.AddModelError(nameof(ShiftInput.AbnormalOtCap), L["異常上限不能小於每月加班上限"].Value);
+                break;
+            case ShiftRules.CapCheck.FinalBelowAbnormal:
+                ModelState.AddModelError(nameof(ShiftInput.FinalOtCap), L["最終上限不能小於異常上限"].Value);
+                break;
+        }
         if (ShiftRules.Break2NeedsBreak1(i.Break1Start, i.Break2Start))
             ModelState.AddModelError(nameof(ShiftInput.Break1Start), L["請先填休息 1，再填休息 2"].Value);
     }
@@ -176,6 +191,8 @@ public class ShiftsController(AppDbContext db, ScheduleGenerator generator, IStr
         s.Break2Start = i.Break2Start;
         s.Break2End = i.Break2End;
         s.MonthlyOtCap = i.MonthlyOtCap;
+        s.AbnormalOtCap = i.AbnormalOtCap;
+        s.FinalOtCap = i.FinalOtCap;
         s.DailyHourCap = i.DailyHourCap;
         s.WorksOnHolidays = i.WorksOnHolidays;
         s.Color = i.Color.ToUpperInvariant();

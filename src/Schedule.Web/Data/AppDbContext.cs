@@ -55,6 +55,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.NameEn).HasMaxLength(50);
             e.Property(x => x.ShortName).HasMaxLength(2);
             e.Property(x => x.MonthlyOtCap).HasPrecision(5, 1).HasDefaultValue(46m);
+            e.Property(x => x.AbnormalOtCap).HasPrecision(5, 1).HasDefaultValue(60m);
+            e.Property(x => x.FinalOtCap).HasPrecision(5, 1).HasDefaultValue(80m);
             e.Property(x => x.DailyHourCap).HasPrecision(4, 1).HasDefaultValue(12m);
             e.Property(x => x.WorksOnHolidays).HasDefaultValue(true);
             e.Property(x => x.Color).HasMaxLength(7);

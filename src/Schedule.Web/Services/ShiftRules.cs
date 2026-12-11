@@ -13,6 +13,15 @@ public static class ShiftRules
         return start == end ? PairCheck.Same : PairCheck.Ok;
     }
 
+    public enum CapCheck { Ok, AbnormalBelowCap, FinalBelowAbnormal }
+
+    /// <summary>每月加班上限 ≤ 異常上限 ≤ 最終上限（可以相等）。先檢查異常，再檢查最終。</summary>
+    public static CapCheck CheckCaps(decimal cap, decimal abnormal, decimal final)
+    {
+        if (abnormal < cap) return CapCheck.AbnormalBelowCap;
+        return final < abnormal ? CapCheck.FinalBelowAbnormal : CapCheck.Ok;
+    }
+
     /// <summary>休息 2 有填的話，休息 1 也要有。</summary>
     public static bool Break2NeedsBreak1(TimeOnly? break1Start, TimeOnly? break2Start) => break2Start is not null && break1Start is null;
 }
