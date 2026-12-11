@@ -1,0 +1,11 @@
+@using Schedule.Web.Services
+@model MonthOvertime
+@{
+    var len = Model.FinalCap * 1.125m;
+    string P(decimal v) => len > 0 ? (Math.Min(v, len) / len * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%" : "0%";
+}
+<div class="ot-scale" aria-hidden="true">
+    <span style="left:@P(Model.Cap)">@L["上限"]</span>
+    <span style="left:@P(Model.AbnormalCap)">@L["異常"]</span>
+    <span style="left:@P(Model.FinalCap)">@L["最終"]</span>
+</div>

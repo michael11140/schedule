@@ -76,16 +76,30 @@
                 {
                     <div class="text-muted small">@L["這個月沒有加班。"]</div>
                 }
+                @{
+                    // 大家的三個上限都一樣：刻度標題只在表頭標一次；有人不同：標在每個人自己的條下方
+                    var uniform = Model.Totals.Select(t => (t.Total.Cap, t.Total.AbnormalCap, t.Total.FinalCap)).Distinct().Count() <= 1;
+                }
+                @if (uniform && Model.Totals.Count > 0)
+                {
+                    <div class="ot-total ot-total-head">
+                        <span></span>
+                        <partial name="_OtScale" model="Model.Totals[0].Total" />
+                        <span></span>
+                    </div>
+                }
                 @foreach (var t in Model.Totals)
                 {
-                    var pct = t.Total.Cap > 0 ? Math.Min(100, (double)(t.Total.Total / t.Total.Cap) * 100) : 100;
+                    var lv = t.Total.Level;
                     <div class="ot-total" title="@L["固定 {0} ＋ 登記 {1}", OvertimeCalculator.Format(t.Total.Fixed), OvertimeCalculator.Format(t.Total.Registered)]@(t.Total.Holiday > 0 ? L[" ＋ 國定假日 {0}", OvertimeCalculator.Format(t.Total.Holiday)].Value : "") @L["小時"]">
                         <span class="text-truncate">@t.Name</span>
-                        <div class="progress" role="progressbar" aria-label="@L["{0} 加班時數", t.Name]">
-                            <div class="progress-bar @(t.Total.IsOver ? "bg-danger" : "bg-success")" style="width:@pct.ToString("0")%"></div>
+                        <div>
+                            <partial name="_OtBar" model="t.Total" />
+                            @if (!uniform) { <partial name="_OtScale" model="t.Total" /> }
                         </div>
-                        <span class="@(t.Total.IsOver ? "text-danger fw-semibold" : "")">
-                            @OvertimeCalculator.Format(t.Total.Total) / @OvertimeCalculator.Format(t.Total.Cap)
+                        <span class="@OtLevelUi.Css(lv)">
+                            @OvertimeCalculator.Format(t.Total.Total) @L["小時"]
+                            @if (lv != OtLevel.Within) { <span class="small d-block">@L.Text(lv)</span> }
                         </span>
                     </div>
                 }

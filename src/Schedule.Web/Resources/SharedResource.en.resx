@@ -664,4 +664,6 @@
   <data name="月加班上限／異常／最終" xml:space="preserve"><value>Monthly overtime limit / abnormal / final</value></data>
   <data name="超過異常" xml:space="preserve"><value>Over abnormal limit</value></data>
   <data name="超過最終" xml:space="preserve"><value>Over final limit</value></data>
+  <data name="異常" xml:space="preserve"><value>Abnormal</value></data>
+  <data name="最終" xml:space="preserve"><value>Final</value></data>
 </root>

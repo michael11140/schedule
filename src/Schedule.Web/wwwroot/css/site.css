@@ -55,8 +55,8 @@ body { font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif; 
 .ot-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; max-height: 280px; overflow: auto; border: 1px solid #dee2e6; border-radius: .375rem; padding: .5rem .75rem; color: #6c757d; }
 .ot-person { display: flex; align-items: center; gap: .45rem; font-size: .9rem; color: #212529; cursor: pointer; padding: 2px 0; }
 .ot-person.off { color: #6c757d; }
-.ot-total { display: grid; grid-template-columns: 6em minmax(0, 1fr) 6.5em; gap: .6rem; align-items: center; font-size: .85rem; margin-bottom: .45rem; }
-.ot-total .progress { height: 8px; }
+.ot-total { display: grid; grid-template-columns: 6em minmax(0, 1fr) 7em; gap: .6rem; align-items: center; font-size: .85rem; margin-bottom: .45rem; }
+.ot-total-head { margin-bottom: 0; }
 .ot-total > span:last-child { text-align: right; }
 .sched td.cell { line-height: 1.1; }
 .sched td.cell .ot { display: block; font-size: 10px; font-weight: 600; color: #a32d2d; }

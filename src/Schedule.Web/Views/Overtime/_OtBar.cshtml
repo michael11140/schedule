@@ -1,0 +1,18 @@
+@using Schedule.Web.Services
+@model MonthOvertime
+@{
+    // 條的全長 = 最終上限 × 1.125；底色三段、上限／異常／最終刻度線、中間一條依等級變色的累計條
+    var len = Model.FinalCap * 1.125m;
+    string P(decimal v) => len > 0 ? (Math.Min(v, len) / len * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%" : "0%";
+    var cap = Math.Min(Model.Cap, Model.FinalCap);
+    var abn = Math.Min(Model.AbnormalCap, Model.FinalCap);
+}
+<div class="ot-bar" role="img" aria-label="@L["{0} 加班時數", OvertimeCalculator.Format(Model.Total)]">
+    <div class="ot-seg ot-seg-1" style="left:0;width:@P(cap)"></div>
+    <div class="ot-seg ot-seg-2" style="left:@P(cap);width:@P(Math.Max(0, abn - cap))"></div>
+    <div class="ot-seg ot-seg-3" style="left:@P(abn);width:@P(Math.Max(0, Model.FinalCap - abn))"></div>
+    <div class="ot-fill ot-dot-lv@((int)Model.Level)" style="width:@P(Model.Total)"></div>
+    <div class="ot-tick" style="left:@P(cap)"></div>
+    <div class="ot-tick" style="left:@P(abn)"></div>
+    <div class="ot-tick ot-tick-final" style="left:@P(Model.FinalCap)"></div>
+</div>
