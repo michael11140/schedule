@@ -740,3 +740,7 @@ window.t = (key, ...args) => {
     box.append(close);
     main.prepend(box);
 })();
+
+// 月加班等級（和 OvertimeCalculator.Level 同一套）：0 上限內、1 超過上限、2 超過異常、3 超過最終；等於上限不算超過。
+window.otLevel = (total, cap, abnormal, final) => total > final ? 3 : total > abnormal ? 2 : total > cap ? 1 : 0;
+window.otLimit = (level, p) => level === 3 ? p.finalCap : level === 2 ? p.abnormalCap : p.cap;

@@ -30,6 +30,10 @@ public static class OtLevelUi
 
     /// <summary>文字色 class（site.css 的 .ot-lv1／.ot-lv2／.ot-lv3）；上限內回傳空字串。</summary>
     public static string Css(OtLevel level) => level == OtLevel.Within ? "" : $"ot-lv{(int)level}";
+
+    /// <summary>這個等級對應被超過的那個上限（超過上限→上限、超過異常→異常上限、超過最終→最終上限）。</summary>
+    public static decimal Limit(OtLevel level, decimal cap, decimal abnormal, decimal final) =>
+        level switch { OtLevel.OverFinal => final, OtLevel.OverAbnormal => abnormal, _ => cap };
 }
 
 /// <summary>加班時數計算（不碰資料庫，方便測試）。</summary>

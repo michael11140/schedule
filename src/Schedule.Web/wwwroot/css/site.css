@@ -177,3 +177,4 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 /* 統計頁整列底色：超過異常淡紅；超過最終淡紅＋左邊框加粗 */
 tr.ot-row-lv2 > td, tr.ot-row-lv3 > td { background-color: #fbeaec; }
 tr.ot-row-lv3 > td:first-child { border-left: 5px solid #b02a37; }
+.ot-after { color: #495057; white-space: nowrap; }

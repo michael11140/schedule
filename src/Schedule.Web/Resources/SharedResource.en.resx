@@ -666,4 +666,8 @@
   <data name="超過最終" xml:space="preserve"><value>Over final limit</value></data>
   <data name="異常" xml:space="preserve"><value>Abnormal</value></data>
   <data name="最終" xml:space="preserve"><value>Final</value></data>
+  <data name="登記後 {0} 小時" xml:space="preserve"><value>After registering: {0} h</value></data>
+  <data name="{0}：{1}" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="加班原因" xml:space="preserve"><value>Overtime reason</value></data>
+  <data name="3. 加班原因（選填）" xml:space="preserve"><value>3. Overtime reason (optional)</value></data>
 </root>

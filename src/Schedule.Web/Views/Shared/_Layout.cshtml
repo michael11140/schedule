@@ -101,7 +101,7 @@
             @if (TempData["Warning"] is string warn)
             {
                 <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    @warn
+                    @foreach (var line in warn.Split('\n')) { <div>@line</div> }
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="@L["關閉"]"></button>
                 </div>
             }

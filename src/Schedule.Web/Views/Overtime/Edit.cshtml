@@ -5,6 +5,7 @@
 @{
     ViewData["Title"] = L["編輯加班"].Value;
     var ot = (Overtime)ViewBag.Ot;
+    var info = ViewBag.OtInfo;
 }
 
 <div class="d-flex align-items-center mb-3 gap-3">
@@ -36,12 +37,13 @@
                     <input asp-for="BreakMinutes" type="number" min="0" step="15" class="form-control" />
                     <span asp-validation-for="BreakMinutes" class="text-danger small d-block"></span>
                 </div>
-                <div class="col-12">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
+                <div class="col-12">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span> <span class="ms-3" id="ot-after"></span></div>
                 <div class="col-12">
                     <label asp-for="Note" class="form-label"></label>
                     <input asp-for="Note" class="form-control" />
                     <span asp-validation-for="Note" class="text-danger small"></span>
                 </div>
+                <div class="col-12" id="ot-warn-row" hidden><div id="ot-warn" class="alert alert-warning small py-2 mb-0"></div></div>
             </div>
             <button type="submit" class="btn btn-primary mt-4">@L["儲存"]</button>
         </form>
@@ -60,19 +62,44 @@
     const end = document.getElementById('End');
     const brk = document.getElementById('BreakMinutes');
     const out = document.getElementById('ot-hours');
-    const TXT = @Json.Serialize(new { same = L["開始和結束相同"].Value, hour = L["小時"].Value, rest = L["（區間 {0} － 休息 {1}）"].Value });
+    const TXT = @Json.Serialize(new
+    {
+        same = L["開始和結束相同"].Value, hour = L["小時"].Value, rest = L["（區間 {0} － 休息 {1}）"].Value,
+        after = L["登記後 {0} 小時"].Value,
+        lv = new[] { "", L["超過上限"].Value, L["超過異常"].Value, L["超過最終"].Value },
+        lineFmt = L["{0}：{1}"].Value,
+        item = L["{0} {1} / {2} 小時"].Value,
+    });
+    // 本月累計（含這筆原本的時數）、三個上限；登記後 = 累計 − 原本這筆 + 新時數
+    const INFO = @Json.Serialize((object)info);
+    const afterEl = document.getElementById('ot-after');
+    const warnRow = document.getElementById('ot-warn-row');
+    const warn = document.getElementById('ot-warn');
+    const fillFmt = (t, ...a) => t.replace(/\{(\d)\}/g, (_, i) => a[i]);
     const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
     const fmt = h => String(Math.round(h * 100) / 100);
     // 時數＝區間－休息（最少 0）
     function update() {
+        afterEl.replaceChildren(); warnRow.hidden = true;
         if (!start.value || !end.value) { out.textContent = '—'; return; }
         const a = minutes(start.value);
         let b = minutes(end.value);
         if (a === b) { out.textContent = TXT.same; return; }
         if (b < a) b += 1440;
         const rest = Number(brk.value) || 0;
-        out.textContent = fmt(Math.max(0, b - a - rest) / 60) + ' ' + TXT.hour
+        const h = Math.max(0, b - a - rest) / 60;
+        out.textContent = fmt(h) + ' ' + TXT.hour
             + (rest ? ' ' + TXT.rest.replace('{0}', fmt((b - a) / 60)).replace('{1}', fmt(rest / 60)) : '');
+        const total = INFO.total - INFO.orig + h;
+        const lv = window.otLevel(total, INFO.cap, INFO.abnormalCap, INFO.finalCap);
+        afterEl.append(fillFmt(TXT.after, fmt(total)));
+        if (!lv) return;
+        afterEl.append(' ', Object.assign(document.createElement('span'), { textContent: TXT.lv[lv], className: 'ot-lv' + lv }));
+        warn.replaceChildren(Object.assign(document.createElement('div'), {
+            className: 'ot-lv' + lv,
+            textContent: fillFmt(TXT.lineFmt, TXT.lv[lv], fillFmt(TXT.item, INFO.name, fmt(total), fmt(window.otLimit(lv, INFO))))
+        }));
+        warnRow.hidden = false;
     }
     start.addEventListener('input', update);
     end.addEventListener('input', update);

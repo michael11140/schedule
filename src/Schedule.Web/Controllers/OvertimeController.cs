@@ -27,7 +27,7 @@ public class OvertimeInput
     [Display(Name = "休息分鐘")]
     public int? BreakMinutes { get; set; }
 
-    [Display(Name = "備註"), StringLength(200)]
+    [Display(Name = "加班原因"), StringLength(200)]
     public string? Note { get; set; }
 }
 
@@ -120,12 +120,14 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             var t = totals.GetValueOrDefault(e.EmpNo);
             var total = t?.Total ?? 0;
             var cap = t?.Cap ?? OvertimeCalculator.DefaultCap;
+            var abnormalCap = t?.AbnormalCap ?? OvertimeCalculator.DefaultAbnormalCap;
+            var finalCap = t?.FinalCap ?? OvertimeCalculator.DefaultFinalCap;
             if (!attendances.TryGetValue(e.EmpNo, out var a))
                 return new
                 {
                     empNo = e.EmpNo, name = e.Name, hasSchedule = false,
                     label = L["這天沒有班表"].Value, color = "", working = false,
-                    total, cap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, end = (string?)null,
+                    total, cap, abnormalCap, finalCap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, end = (string?)null,
                     breaks = BreaksOf(e.EmpNo)
                 };
 
@@ -137,7 +139,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 empNo = e.EmpNo, name = e.Name, hasSchedule = true,
                 label = look.Name, color = look.Color,
                 working = a.AttendanceCode is Codes.Attendance.Work or Codes.Attendance.Overtime,
-                total, cap, dayHours, dayCap,
+                total, cap, abnormalCap, finalCap, dayHours, dayCap,
                 // 當天班別的離班時間，表單用來帶入加班開始時間
                 end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
                     ? st.AttendEnd.ToString("HH:mm") : null,
@@ -214,6 +216,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             .FirstOrDefaultAsync(o => o.Id == id);
         if (ot is null) return NotFound();
         ViewBag.Ot = ot;
+        ViewBag.OtInfo = await EditInfo(ot);
         return View(new OvertimeInput
         {
             Date = ot.WorkDate, EmpNos = [ot.EmpNo], Start = ot.StartTime, End = ot.EndTime,
@@ -242,6 +245,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         if (!ModelState.IsValid)
         {
             ViewBag.Ot = ot;
+            ViewBag.OtInfo = await EditInfo(ot);
             return View(input);
         }
 
@@ -257,6 +261,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             ot = (await db.Overtimes.Include(o => o.Attendance).ThenInclude(a => a!.Employee).FirstOrDefaultAsync(o => o.Id == id))!;
             ModelState.AddModelError(nameof(input.Start), await ConcurrentMessage([ot.EmpNo], ot.WorkDate, input.Start!.Value, input.End!.Value, id));
             ViewBag.Ot = ot;
+            ViewBag.OtInfo = await EditInfo(ot);
             return View(input);
         }
 
@@ -362,12 +367,34 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 L["{0} {1} / {2} 小時", Name(x.EmpNo), F(x.H.Hours), F(x.H.Cap)].Value))].Value);
 
         var totals = await MonthTotals(first, shifts);
-        var monthOver = emps.Select(e => totals.GetValueOrDefault(e)).Where(t => t is { IsOver: true }).ToList();
-        if (monthOver.Count > 0)
-            messages.Add(L["超過每月加班上限：{0}", string.Join(L["、"].Value, monthOver.Select(t =>
-                L["{0} {1} / {2} 小時", Name(t!.EmpNo), F(t.Total), F(t.Cap)].Value))].Value);
+        // 依嚴重程度分行：超過最終在最上面，其次超過異常、超過上限
+        var monthRows = emps.Select(e => totals.GetValueOrDefault(e)).Where(t => t is { IsOver: true }).Select(t => t!).ToList();
+        foreach (var lv in new[] { OtLevel.OverFinal, OtLevel.OverAbnormal, OtLevel.OverCap })
+        {
+            var hit = monthRows.Where(t => t.Level == lv).ToList();
+            if (hit.Count > 0)
+                messages.Add(L["{0}：{1}", L.Text(lv), string.Join(L["、"].Value, hit.Select(t =>
+                    L["{0} {1} / {2} 小時", Name(t.EmpNo), F(t.Total), F(OtLevelUi.Limit(lv, t.Cap, t.AbnormalCap, t.FinalCap))].Value))].Value);
+        }
 
-        if (messages.Count > 0) TempData["Warning"] = string.Join(L["　"].Value, messages);
+        if (messages.Count > 0) TempData["Warning"] = string.Join("\n", messages);
+    }
+
+    /// <summary>編輯表單用：這個人當月的累計（含這筆）、三個上限、這筆原本的時數；JS 扣掉原本的再加新的算「登記後」。</summary>
+    private async Task<object> EditInfo(Overtime ot)
+    {
+        var first = new DateOnly(ot.WorkDate.Year, ot.WorkDate.Month, 1);
+        var (shifts, _) = await LoadLooks();
+        var t = (await MonthTotals(first, shifts)).GetValueOrDefault(ot.EmpNo);
+        return new
+        {
+            total = t?.Total ?? 0,
+            cap = t?.Cap ?? OvertimeCalculator.DefaultCap,
+            abnormalCap = t?.AbnormalCap ?? OvertimeCalculator.DefaultAbnormalCap,
+            finalCap = t?.FinalCap ?? OvertimeCalculator.DefaultFinalCap,
+            orig = OvertimeCalculator.Hours(ot),
+            name = ot.Attendance?.Employee?.Name ?? ot.EmpNo,
+        };
     }
 
     private async Task<(Dictionary<string, ShiftType>, Dictionary<string, AttendanceType>)> LoadLooks() =>

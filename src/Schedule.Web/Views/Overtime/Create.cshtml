@@ -52,8 +52,8 @@
             </div>
             <div class="mt-2">@L["時數"]：<span class="fw-semibold" id="ot-hours">—</span></div>
 
-            <h3 class="ot-step mt-4">@L["3. 備註（選填）"]</h3>
-            <input asp-for="Input.Note" class="form-control" placeholder="@L["趕貨"]" aria-label="@L["備註"]" />
+            <h3 class="ot-step mt-4">@L["3. 加班原因（選填）"]</h3>
+            <input asp-for="Input.Note" class="form-control" placeholder="@L["趕貨"]" aria-label="@L["加班原因"]" />
             <span asp-validation-for="Input.Note" class="text-danger small"></span>
             <div id="ot-warn" class="alert alert-warning small py-2 mt-2 mb-0" hidden></div>
             <button type="submit" class="btn btn-primary mt-3">@L["登記"]</button>
@@ -79,7 +79,9 @@
         changeDay = L["（換一天，或先產生班表）"].Value,
         dayOver = L["登記後會超過每日工時上限（仍可登記）："].Value,
         dayOverItem = L["{0} 當天 {1} / {2} 小時"].Value,
-        monthOver = L["登記後會超過每月加班上限（仍可登記）："].Value,
+        after = L["登記後 {0} 小時"].Value,
+        lv = new[] { "", L["超過上限"].Value, L["超過異常"].Value, L["超過最終"].Value },
+        lineFmt = L["{0}：{1}"].Value,
         monthOverItem = L["{0} {1} / {2} 小時"].Value,
         fromEnd = L["從下班 {0} 開始"].Value,
         isEnd = L["＝當天下班時間"].Value,
@@ -96,6 +98,7 @@
     const warn = document.getElementById('ot-warn');
     const selected = new Set(JSON.parse(box.dataset.selected || '[]'));
     let people = [];
+    const afterEls = new Map();   // 工號 → 人名旁「登記後 X h」的位置
 
     const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
     const fmt = h => String(Math.round(h * 100) / 100);
@@ -143,14 +146,35 @@
         const checked = people.filter(p => selected.has(p.empNo) && box.querySelector(`input[value="${CSS.escape(p.empNo)}"]`));
         count.textContent = checked.length ? fillFmt(TXT.picked, checked.length) : '';
         const dayOver = h ? checked.filter(p => p.dayHours + h > p.dayCap) : [];
-        const over = h ? checked.filter(p => p.total + h > p.cap) : [];
+        // 登記後累計 = 目前累計 + 這次的時數；每個勾選的人算等級，人名旁顯示「登記後 X h」＋狀態（上限內不顯示狀態）
+        const after = p => p.total + (h || 0);
+        const levelOf = p => window.otLevel(after(p), p.cap, p.abnormalCap, p.finalCap);
+        for (const [emp, el] of afterEls) {
+            const p = people.find(x => x.empNo === emp);
+            const on = p && h !== null && selected.has(emp);
+            el.replaceChildren();
+            if (!on) continue;
+            const lv = levelOf(p);
+            el.append(fillFmt(TXT.after, fmt(after(p))));
+            if (lv) {
+                el.append(' ', Object.assign(document.createElement('span'), { textContent: TXT.lv[lv], className: 'ot-lv' + lv }));
+            }
+        }
         const msgs = [];
         const noSchedule = checked.filter(p => !p.hasSchedule);
         if (noSchedule.length) msgs.push(TXT.noSchedule + noSchedule.map(p => p.name).join(TXT.sep) + TXT.changeDay);
         if (dayOver.length) msgs.push(TXT.dayOver + dayOver.map(p => fillFmt(TXT.dayOverItem, p.name, fmt(p.dayHours + h), fmt(p.dayCap))).join(TXT.sep));
-        if (over.length) msgs.push(TXT.monthOver + over.map(p => fillFmt(TXT.monthOverItem, p.name, fmt(p.total + h), fmt(p.cap))).join(TXT.sep));
-        warn.hidden = msgs.length === 0;
-        warn.replaceChildren(...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
+        // 月累計依嚴重程度分行（超過最終在最上面）：「超過異常：小明 62 / 60 小時」
+        const monthLines = [];
+        for (const lv of [3, 2, 1]) {
+            const hit = h ? checked.filter(p => levelOf(p) === lv) : [];
+            if (hit.length) monthLines.push([lv, fillFmt(TXT.lineFmt, TXT.lv[lv],
+                hit.map(p => fillFmt(TXT.monthOverItem, p.name, fmt(after(p)), fmt(window.otLimit(lv, p)))).join(TXT.sep))]);
+        }
+        warn.hidden = msgs.length === 0 && monthLines.length === 0;
+        warn.replaceChildren(
+            ...monthLines.map(([lv, m]) => Object.assign(document.createElement('div'), { textContent: m, className: 'ot-lv' + lv })),
+            ...msgs.map(m => Object.assign(document.createElement('div'), { textContent: m })));
         suggest(checked);
     }
 
@@ -186,6 +210,7 @@
 
     function render() {
         box.replaceChildren();
+        afterEls.clear();
         if (!people.length) { box.textContent = TXT.noPeople; update(); return; }
         const q = search.value.trim().toLowerCase();
         for (const p of people) {
@@ -206,7 +231,10 @@
             pill.className = 'day-pill ms-auto' + (p.hasSchedule ? '' : ' none');
             if (p.hasSchedule) pill.style.background = p.color;
             pill.textContent = p.label;
-            label.append(cb, name, pill);
+            const afterEl = document.createElement('small');
+            afterEl.className = 'ot-after';
+            afterEls.set(p.empNo, afterEl);
+            label.append(cb, name, afterEl, pill);
             box.append(label);
         }
         update();
