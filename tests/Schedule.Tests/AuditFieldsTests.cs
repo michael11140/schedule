@@ -27,4 +27,12 @@ public class AuditFieldsTests
         foreach (var col in AuditFields.Columns)
             Assert.False(string.IsNullOrEmpty(AuditFields.Label(col, new PassThroughLocalizer())), col);
     }
+
+    [Fact]
+    public void 加班的note叫加班原因_其他表叫備註()
+    {
+        Assert.Equal("加班原因", AuditFields.Label("note", new PassThroughLocalizer(), "overtimes"));
+        Assert.Equal("備註", AuditFields.Label("note", new PassThroughLocalizer(), "leaves"));
+        Assert.Equal("備註", AuditFields.Label("note", new PassThroughLocalizer()));
+    }
 }

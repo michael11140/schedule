@@ -65,7 +65,7 @@
                     @foreach (var c in r.Changes)
                     {
                         <div>
-                            <span class="text-muted">@(AuditFields.Label(c.Field, L) ?? c.Field)</span>:
+                            <span class="text-muted">@(AuditFields.Label(c.Field, L, r.Log.TableName) ?? c.Field)</span>:
                             @if (r.Log.Action == "U") { <span>@(c.Before ?? "∅") → @(c.After ?? "∅")</span> }
                             else if (r.Log.Action == "D") { <span>@(c.Before ?? "∅")</span> }
                             else { <span>@(c.After ?? "∅")</span> }

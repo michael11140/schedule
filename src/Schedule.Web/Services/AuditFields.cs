@@ -12,8 +12,8 @@ public static class AuditFields
         "line_code", "equipment_code", "description", "task_id", "content", "crew_code", "shift_code", "attendance_code", "is_manual",
     ];
 
-    /// <summary>欄位的顯示名；對照不到回 null（畫面照原樣顯示欄名）。</summary>
-    public static string? Label(string column, IStringLocalizer L) => column switch
+    /// <summary>欄位的顯示名；對照不到回 null（畫面照原樣顯示欄名）。加班的 note 叫「加班原因」，其他表叫「備註」。</summary>
+    public static string? Label(string column, IStringLocalizer L, string? table = null) => column switch
     {
         "id" => L["編號"].Value,
         "emp_no" => L["工號"].Value,
@@ -21,6 +21,7 @@ public static class AuditFields
         "start_time" => L["開始"].Value,
         "end_time" => L["結束"].Value,
         "break_minutes" => L["休息分鐘"].Value,
+        "note" when table == "overtimes" => L["加班原因"].Value,
         "note" => L["備註"].Value,
         "leave_code" => L["假別"].Value,
         "item_code" => L["工作項目"].Value,
