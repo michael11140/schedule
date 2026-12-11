@@ -5,7 +5,14 @@
     var prev = Model.First.AddMonths(-1);
     var next = Model.First.AddMonths(1);
     string F(decimal v) => OvertimeCalculator.Format(v);
-    var over = Model.Rows.Count(r => r.Ot.IsOver);
+    // 摘要：每個人只算在他目前的那一級（超過最終的不重複算在超過上限）；0 的類別省略
+    var nCap = Model.Rows.Count(r => r.Ot.Level == OtLevel.OverCap);
+    var nAbnormal = Model.Rows.Count(r => r.Ot.Level == OtLevel.OverAbnormal);
+    var nFinal = Model.Rows.Count(r => r.Ot.Level == OtLevel.OverFinal);
+    var summary = new List<string>();
+    if (nCap > 0) summary.Add(L["超過上限 {0} 人", nCap].Value);
+    if (nAbnormal > 0) summary.Add(L["超過異常 {0} 人", nAbnormal].Value);
+    if (nFinal > 0) summary.Add(L["超過最終 {0} 人", nFinal].Value);
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
@@ -20,9 +27,9 @@
        class="btn btn-outline-primary btn-sm ms-auto @(Model.Rows.Count == 0 ? "disabled" : "")">@L["匯出 CSV"]</a>
 </div>
 
-@if (over > 0)
+@if (summary.Count > 0)
 {
-    <p class="small text-danger fw-semibold">@L["有 {0} 人超過上限。", over]</p>
+    <p class="small fw-semibold">@string.Join(L["、"].Value, summary)</p>
 }
 
 <div class="card table-responsive" style="max-width: 56rem">
@@ -34,25 +41,28 @@
                 <th class="text-end">@L["登記加班"]</th>
                 <th class="text-end">@L["國定假日"]</th>
                 <th class="text-end">@L["合計"]</th>
+                <th>@L["狀態"]</th>
                 <th class="text-end">@L["上限"]</th>
             </tr>
         </thead>
         <tbody>
         @if (Model.Rows.Count == 0)
         {
-            <tr><td colspan="6" class="text-center text-muted py-4">@L["這個月還沒有班表。"]</td></tr>
+            <tr><td colspan="7" class="text-center text-muted py-4">@L["這個月還沒有班表。"]</td></tr>
         }
         @foreach (var r in Model.Rows)
         {
-            <tr class="@(r.Ot.IsOver ? "table-danger" : "")">
+            var lv = r.Ot.Level;
+            <tr class="@(lv >= OtLevel.OverAbnormal ? $"ot-row-lv{(int)lv}" : "")">
                 <td class="text-nowrap">@r.Name <span class="text-muted small">@r.EmpNo</span></td>
                 <td class="text-end">@F(r.Ot.Fixed)</td>
                 <td class="text-end">@F(r.Ot.Registered)</td>
                 <td class="text-end">@F(r.Ot.Holiday)</td>
-                <td class="text-end fw-semibold @(r.Ot.IsOver ? "text-danger" : "")">
+                <td class="text-end fw-semibold @OtLevelUi.Css(lv)">
                     @F(r.Ot.Total)@if (r.Ot.IsOver) { <span class="small"> @L["超過 {0}", F(r.Ot.Total - r.Ot.Cap)]</span> }
                 </td>
-                <td class="text-end text-muted">@F(r.Ot.Cap)</td>
+                <td class="text-nowrap @OtLevelUi.Css(lv)">@L.Text(lv)</td>
+                <td class="text-end text-muted text-nowrap">@F(r.Ot.Cap) / @F(r.Ot.AbnormalCap) / @F(r.Ot.FinalCap)</td>
             </tr>
         }
         </tbody>

@@ -672,4 +672,9 @@
   <data name="3. 加班原因（選填）" xml:space="preserve"><value>3. Overtime reason (optional)</value></data>
   <data name="{0} 加班 {1} 小時，會超過最終上限（這個月原本離最終上限還有 {2} 小時）" xml:space="preserve"><value>{0} would work {1} h of overtime, over the final limit ({2} h was left before the final limit that month)</value></data>
   <data name="{0} 加班 {1} 小時，會超過異常上限（這個月原本離異常上限還有 {2} 小時）" xml:space="preserve"><value>{0} would work {1} h of overtime, over the abnormal limit ({2} h was left before the abnormal limit that month)</value></data>
+  <data name="超過上限 {0} 人" xml:space="preserve"><value>{0} over the limit</value></data>
+  <data name="超過異常 {0} 人" xml:space="preserve"><value>{0} over the abnormal limit</value></data>
+  <data name="超過最終 {0} 人" xml:space="preserve"><value>{0} over the final limit</value></data>
+  <data name="異常上限" xml:space="preserve"><value>Abnormal limit</value></data>
+  <data name="最終上限" xml:space="preserve"><value>Final limit</value></data>
 </root>

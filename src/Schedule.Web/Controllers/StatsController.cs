@@ -58,17 +58,17 @@ public class StatsController(AppDbContext db, TimeProvider clock, IStringLocaliz
             .ToList();
     }
 
-    /// <summary>CSV 內容（不含 BOM）：表頭＋每人一列，時數最多兩位小數，是否超過寫「是」或空白；表頭、「是」依介面語言。</summary>
+    /// <summary>CSV 內容（不含 BOM）：表頭＋每人一列，時數最多兩位小數，狀態寫「超過上限／超過異常／超過最終」，上限內留空；表頭、狀態依介面語言。</summary>
     public static string ToCsv(IEnumerable<StatsRow> rows, IStringLocalizer L)
     {
         static string H(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
         static string Q(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         string[] header = [L["工號"].Value, L["姓名"].Value, L["固定加班"].Value, L["登記加班"].Value, L["國定假日"].Value,
-            L["合計"].Value, L["上限"].Value, L["超過上限"].Value];
+            L["合計"].Value, L["上限"].Value, L["異常上限"].Value, L["最終上限"].Value, L["狀態"].Value];
         var sb = new StringBuilder(string.Join(",", header.Select(Q)) + "\r\n");
         foreach (var r in rows)
             sb.Append(string.Join(",", Q(r.EmpNo), Q(r.Name), H(r.Ot.Fixed), H(r.Ot.Registered), H(r.Ot.Holiday),
-                H(r.Ot.Total), H(r.Ot.Cap), r.Ot.IsOver ? Q(L["是"].Value) : "")).Append("\r\n");
+                H(r.Ot.Total), H(r.Ot.Cap), H(r.Ot.AbnormalCap), H(r.Ot.FinalCap), Q(L.Text(r.Ot.Level)))).Append("\r\n");
         return sb.ToString();
     }
 }
