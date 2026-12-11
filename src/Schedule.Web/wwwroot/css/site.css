@@ -155,3 +155,25 @@ body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
 .date-box .date-text { min-width: 8.5em; max-width: 11em; }
 .date-box .date-native { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .date-box .date-pick { padding-left: .5rem; padding-right: .5rem; }
+/* 月加班等級：超過上限（黃）、超過異常（紅）、超過最終（深紅）。上限內不加 class（灰） */
+.ot-lv1 { color: #997404; }
+.ot-lv2 { color: #b02a37; }
+.ot-lv3 { color: #b02a37; font-weight: 700; }
+.ot-dot-lv0 { background: #495057; }
+.ot-dot-lv1 { background: #e0a800; }
+.ot-dot-lv2 { background: #dc3545; }
+.ot-dot-lv3 { background: #b02a37; }
+/* 加班清單的月累計條（子彈圖）：底色三段、上限／異常／最終刻度線、中間一條會變色的累計條 */
+.ot-bar { position: relative; height: 18px; min-width: 140px; border-radius: 2px; overflow: hidden; background: #fafbfc; }
+.ot-seg { position: absolute; top: 0; bottom: 0; }
+.ot-seg-1 { background: #f1f3f5; }
+.ot-seg-2 { background: #e2e5e9; }
+.ot-seg-3 { background: #cfd4da; }
+.ot-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: #6c757d; }
+.ot-tick-final { width: 2px; background: #212529; }
+.ot-fill { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 1px; }
+.ot-scale { position: relative; height: 1.1em; font-size: .7rem; color: #6c757d; line-height: 1.1em; white-space: nowrap; }
+.ot-scale > span { position: absolute; transform: translateX(-50%); }
+/* 統計頁整列底色：超過異常淡紅；超過最終淡紅＋左邊框加粗 */
+tr.ot-row-lv2 > td, tr.ot-row-lv3 > td { background-color: #fbeaec; }
+tr.ot-row-lv3 > td:first-child { border-left: 5px solid #b02a37; }

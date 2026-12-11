@@ -143,4 +143,60 @@ public class OvertimeCalculatorTests
         Assert.False(totals["E1"].IsOver);       // 剛好 10，不算超過
         Assert.Equal(0m, totals["E2"].Total);
     }
+
+    // ---- 月加班等級（46 / 60 / 80）----
+
+    [Theory]
+    [InlineData(0, OtLevel.Within)]
+    [InlineData(46, OtLevel.Within)]          // 剛好等於上限不算超過
+    [InlineData(46.5, OtLevel.OverCap)]
+    [InlineData(60, OtLevel.OverCap)]         // 剛好等於異常不算超過異常
+    [InlineData(60.5, OtLevel.OverAbnormal)]
+    [InlineData(80, OtLevel.OverAbnormal)]    // 剛好等於最終不算超過最終
+    [InlineData(80.5, OtLevel.OverFinal)]
+    public void Level_邊界(double total, OtLevel expected)
+    {
+        Assert.Equal(expected, OvertimeCalculator.Level((decimal)total, 46, 60, 80));
+    }
+
+    [Fact]
+    public void Level_三個上限相同時一超過就是最終()
+    {
+        Assert.Equal(OtLevel.Within, OvertimeCalculator.Level(50, 50, 50, 50));
+        Assert.Equal(OtLevel.OverFinal, OvertimeCalculator.Level(50.5m, 50, 50, 50));
+    }
+
+    [Fact]
+    public void MonthTotals_帶三個上限和等級_月底換班用最後一個班別()
+    {
+        var shifts = new Dictionary<string, ShiftType>
+        {
+            ["DAY"] = new() { Code = "DAY", MonthlyOtCap = 46, AbnormalOtCap = 60, FinalOtCap = 80 },
+            ["NIGHT"] = new() { Code = "NIGHT", MonthlyOtCap = 40, AbnormalOtCap = 50, FinalOtCap = 70 },
+        };
+        var attendances = new[]
+        {
+            new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "DAY", AttendanceCode = Codes.Attendance.Work },
+            new Attendance { EmpNo = "E1", WorkDate = D(2), ShiftCode = "NIGHT", AttendanceCode = Codes.Attendance.Work },
+        };
+        var overtimes = new[] { new Overtime { EmpNo = "E1", WorkDate = D(1), StartTime = T(18), EndTime = T(18) .AddHours(5) } };
+        var t = OvertimeCalculator.MonthTotals(attendances, overtimes, shifts)["E1"];
+        Assert.Equal((40m, 50m, 70m), (t.Cap, t.AbnormalCap, t.FinalCap));
+        Assert.Equal(OtLevel.Within, t.Level);
+        Assert.Equal(OtLevel.OverAbnormal, new MonthOvertime("E1", 0, 55, 40, 0, 50, 70).Level);
+    }
+
+    [Fact]
+    public void MonthTotals_沒有班別時用預設上限()
+    {
+        var t = OvertimeCalculator.MonthTotals([], [new Overtime { EmpNo = "E9", WorkDate = D(1), StartTime = T(8), EndTime = T(10) }], Shifts)["E9"];
+        Assert.Equal((46m, 60m, 80m), (t.Cap, t.AbnormalCap, t.FinalCap));
+    }
+
+    [Fact]
+    public void OtLevelUi_上限內沒有class()
+    {
+        Assert.Equal("", OtLevelUi.Css(OtLevel.Within));
+        Assert.Equal("ot-lv3", OtLevelUi.Css(OtLevel.OverFinal));
+    }
 }

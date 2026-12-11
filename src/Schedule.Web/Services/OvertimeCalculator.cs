@@ -1,19 +1,51 @@
+using Microsoft.Extensions.Localization;
 using Schedule.Web.Data.Entities;
 
 namespace Schedule.Web.Services;
 
-/// <summary>某人某月的加班時數：班別固定加班＋登記的加班＋國定假日出勤（整班），和上限比較。</summary>
-public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap, decimal Holiday = 0)
+/// <summary>月加班的等級：0 上限內、1 超過上限、2 超過異常、3 超過最終（等於上限不算超過）。</summary>
+public enum OtLevel { Within = 0, OverCap = 1, OverAbnormal = 2, OverFinal = 3 }
+
+/// <summary>某人某月的加班時數：班別固定加班＋登記的加班＋國定假日出勤（整班），和三個上限比較。</summary>
+public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap, decimal Holiday = 0,
+    decimal AbnormalCap = OvertimeCalculator.DefaultAbnormalCap, decimal FinalCap = OvertimeCalculator.DefaultFinalCap)
 {
     public decimal Total => Fixed + Registered + Holiday;
+    /// <summary>超過每月加班上限（＝等級 1 以上）。</summary>
     public bool IsOver => Total > Cap;
+    public OtLevel Level => OvertimeCalculator.Level(Total, Cap, AbnormalCap, FinalCap);
+}
+
+/// <summary>等級在畫面上的文字與 CSS class（所有頁面共用）。</summary>
+public static class OtLevelUi
+{
+    /// <summary>狀態文字；上限內回傳空字串。</summary>
+    public static string Text(this IStringLocalizer L, OtLevel level) => level switch
+    {
+        OtLevel.OverCap => L["超過上限"].Value,
+        OtLevel.OverAbnormal => L["超過異常"].Value,
+        OtLevel.OverFinal => L["超過最終"].Value,
+        _ => "",
+    };
+
+    /// <summary>文字色 class（site.css 的 .ot-lv1／.ot-lv2／.ot-lv3）；上限內回傳空字串。</summary>
+    public static string Css(OtLevel level) => level == OtLevel.Within ? "" : $"ot-lv{(int)level}";
 }
 
 /// <summary>加班時數計算（不碰資料庫，方便測試）。</summary>
 public static class OvertimeCalculator
 {
-    /// <summary>沒有班別可以參考時的每月上限。</summary>
+    /// <summary>沒有班別可以參考時的每月上限、異常上限、最終上限。</summary>
     public const decimal DefaultCap = 46;
+    public const decimal DefaultAbnormalCap = 60;
+    public const decimal DefaultFinalCap = 80;
+
+    /// <summary>月加班等級：超過（嚴格大於）才算，剛好等於不算。</summary>
+    public static OtLevel Level(decimal total, decimal cap, decimal abnormal, decimal final) =>
+        total > final ? OtLevel.OverFinal
+        : total > abnormal ? OtLevel.OverAbnormal
+        : total > cap ? OtLevel.OverCap
+        : OtLevel.Within;
 
     /// <summary>換成「從當天 0 點起算的分鐘」；結束早於（或等於）開始代表跨夜。</summary>
     public static (int Start, int End) Span(TimeOnly start, TimeOnly end)
@@ -95,16 +127,16 @@ public static class OvertimeCalculator
         foreach (var g in attendances.GroupBy(a => a.EmpNo))
         {
             decimal fixedHours = 0, holidayHours = 0;
-            var cap = DefaultCap;
+            var cap = DefaultCap; var abnormal = DefaultAbnormalCap; var final = DefaultFinalCap;
             foreach (var a in g.OrderBy(a => a.WorkDate))
             {
                 if (a.ShiftCode is null || !shifts.TryGetValue(a.ShiftCode, out var shift)) continue;
-                cap = shift.MonthlyOtCap;
+                (cap, abnormal, final) = (shift.MonthlyOtCap, shift.AbnormalOtCap, shift.FinalOtCap);
                 if (a.AttendanceCode != Codes.Attendance.Work) continue;
                 fixedHours += FixedHours(shift);
                 if (holidays?.Contains(a.WorkDate) == true) holidayHours += ShiftWorkHours(shift);
             }
-            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap, holidayHours);
+            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap, holidayHours, abnormal, final);
         }
         // 有加班紀錄但當月沒有出勤資料的人（理論上不會發生，保險起見）
         foreach (var (emp, hours) in registered)
