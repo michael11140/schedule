@@ -62,8 +62,9 @@ public record TaskShiftGroup(string Title, string Time, int Start, int GrowMin, 
     public int Unassigned => People.Count(r => r.Bars.Count == 0);
 }
 
-/// <summary>某人這天還能再加班幾分鐘：Day 依每日工時上限、Month 依每月加班上限（負的＝已經超過）。</summary>
-public record OvertimeRoom(int Day, int Month);
+/// <summary>某人這天還能再加班幾分鐘：Day 依每日工時上限、Month 依每月加班上限（負的＝已經超過）；另帶當月累計與三個上限，用來判斷會超過哪一段。</summary>
+public record OvertimeRoom(int Day, int Month, decimal MonthTotal = 0,
+    decimal Cap = OvertimeCalculator.DefaultCap, decimal AbnormalCap = OvertimeCalculator.DefaultAbnormalCap, decimal FinalCap = OvertimeCalculator.DefaultFinalCap);
 
 /// <summary>畫分配表（_TaskBoard）用：分組、日期、能不能點格子新增和點工作修改。</summary>
 public record TaskBoardModel(DateOnly Date, List<TaskShiftGroup> Groups, bool Editable);
@@ -227,7 +228,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     }
 
     /// <summary>要報的加班：哪個人、超出的時段（班的時間軸上的分鐘）；Warning 有值表示會超過上限（只提醒，照樣報）。</summary>
-    private record OvertimePlan(Attendance Attendance, ShiftType Shift, List<TimeSpanOnShift> Gaps, string? Warning, string? Conflict = null);
+    private record OvertimePlan(Attendance Attendance, ShiftType Shift, List<TimeSpanOnShift> Gaps, string? Warning, string? Conflict = null, OtLevel Level = OtLevel.Within);
 
     private IStringLocalizer<SharedResource> L => HttpContext.RequestServices.GetRequiredService<IStringLocalizer<SharedResource>>();
 
@@ -278,11 +279,17 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var room = (await OvertimeRooms(db, day, [a], shifts))[emp];
         var name = a.Employee?.Name ?? emp;
         string H(int minutes) => OvertimeCalculator.Format(Math.Max(0, minutes) / 60m);
+        // 報了之後這個月的累計會到哪一段：只提醒不擋
+        var monthLevel = OvertimeCalculator.Level(room.MonthTotal + need / 60m, room.Cap, room.AbnormalCap, room.FinalCap);
         string? warning = need > room.Day
             ? L["{0} 加班 {1} 小時，超過每日工時上限（這天原本還能加 {2} 小時）", name, H(need), H(room.Day)].Value
-            : need > room.Month
-                ? L["{0} 加班 {1} 小時，超過每月加班上限（這個月原本還能加 {2} 小時）", name, H(need), H(room.Month)].Value
-                : null;
+            : monthLevel switch
+            {
+                OtLevel.OverFinal => L["{0} 加班 {1} 小時，會超過最終上限（這個月原本離最終上限還有 {2} 小時）", name, H(need), H((int)Math.Floor((room.FinalCap - room.MonthTotal) * 60))].Value,
+                OtLevel.OverAbnormal => L["{0} 加班 {1} 小時，會超過異常上限（這個月原本離異常上限還有 {2} 小時）", name, H(need), H((int)Math.Floor((room.AbnormalCap - room.MonthTotal) * 60))].Value,
+                OtLevel.OverCap => L["{0} 加班 {1} 小時，超過每月加班上限（這個月原本還能加 {2} 小時）", name, H(need), H(room.Month)].Value,
+                _ => null,
+            };
         // 要報的時段不能和這個人已登記的加班重疊（包含前一天跨夜到今天、今天跨夜到隔天的）
         string? conflict = null;
         foreach (var g in gaps)
@@ -291,7 +298,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 conflict = OverlapChecker.Message(L, name, day, hit);
                 break;
             }
-        return new OvertimePlan(a, shift, gaps, warning, conflict);
+        return new OvertimePlan(a, shift, gaps, warning, conflict, need > room.Day ? OtLevel.Within : monthLevel);
     }
 
     /// <summary>表單勾了「幫他報加班」：每個派的人各自算要報的加班；超過上限只提醒（見 CapWarnings）。</summary>
@@ -306,7 +313,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
     }
 
     private static string? CapWarnings(List<OvertimePlan> plans) =>
-        plans.Any(p => p.Warning is not null) ? string.Join("；", plans.Select(p => p.Warning).OfType<string>()) : null;
+        plans.Any(p => p.Warning is not null) ? string.Join("；", plans.Where(p => p.Warning is not null).OrderByDescending(p => p.Level).Select(p => p.Warning!)) : null;
 
     private async Task<string?> ApplyOvertimes(List<OvertimePlan> plans)
     {
@@ -370,7 +377,9 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         {
             var (hours, cap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves);
             var m = totals.GetValueOrDefault(a.EmpNo);
-            return new OvertimeRoom((int)Math.Floor((cap - hours) * 60), m is null ? int.MaxValue : (int)Math.Floor((m.Cap - m.Total) * 60));
+            return m is null
+                ? new OvertimeRoom((int)Math.Floor((cap - hours) * 60), int.MaxValue)
+                : new OvertimeRoom((int)Math.Floor((cap - hours) * 60), (int)Math.Floor((m.Cap - m.Total) * 60), m.Total, m.Cap, m.AbnormalCap, m.FinalCap);
         });
     }
 
