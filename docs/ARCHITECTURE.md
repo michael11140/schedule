@@ -284,12 +284,12 @@
 |---|---|---|---|
 | `Index(int? year, int? month, string? emp)` | `/Overtime?year=2026&month=12&emp=E001` | 這個月的加班清單（可篩選人員）和每人本月累計；上方「＋ 新增加班」 | [Overtime/Index.cshtml](#v-overtime-index) |
 | `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? break)` GET | `/Overtime/Create?date=2026-12-05`，月班表休息日格子點兩下是 `?emp=…&date=…&start=07:30&end=19:30&break=60` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號）。帶 `emp`、`start`、`end`、`break` 時預填那個人、時段和休息分鐘；預填的時段如果和他已登記的加班重疊，直接顯示友善訊息 | [Overtime/Create.cshtml](#v-overtime-create) |
-| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、`breaks`（他的班別的休息時段，休息日用前後最近的班別，表單 JS 算預設休息用）、當天下班時間、當天已有工時與每日上限、本月加班累計與每月上限。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
-| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、休息分鐘（`BreakMinutes`）要是 15 的倍數而且比加班區間短（`CheckBreak`）、不能和這個人已有的加班重疊（`OverlapChecker.FindOvertime`，連前一天跨夜到今天、今天跨夜到隔天的都比）。存檔時資料庫的排除條件（見[加班休息與重疊檢查](#overlap-note)）若在併發時擋下，改顯示撞到哪一筆的訊息（`ConcurrentMessage`）。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒 | 回清單；有錯就重新顯示新增頁 |
-| `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間、休息分鐘和備註（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、休息、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
+| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、`breaks`（他的班別的休息時段，休息日用前後最近的班別，表單 JS 算預設休息用）、當天下班時間、當天已有工時與每日上限、本月加班累計與三個上限（`cap`、`abnormalCap`、`finalCap`）。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
+| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、休息分鐘（`BreakMinutes`）要是 15 的倍數而且比加班區間短（`CheckBreak`）、不能和這個人已有的加班重疊（`OverlapChecker.FindOvertime`，連前一天跨夜到今天、今天跨夜到隔天的都比）。存檔時資料庫的排除條件（見[加班休息與重疊檢查](#overlap-note)）若在併發時擋下，改顯示撞到哪一筆的訊息（`ConcurrentMessage`）。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒（依等級分行） | 回清單；有錯就重新顯示新增頁 |
+| `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間、休息分鐘和加班原因（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、休息、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
 | `Delete(int id)` POST | `/Overtime/Delete/{id}` | 刪除一筆。如果是休息日加班的最後一筆，那天還原成輪休、取消手動標記，再用 `ScheduleGenerator` 重算這一天 | 回清單 |
 
-- **上限提醒只提醒不擋**：`WarnOverCap` 在存檔後檢查「當天工時 > 每日工時上限」和「本月加班 > 每月加班上限」，有的話放進 `TempData["Warning"]`（黃色訊息）。上限都在[班別時段](#c-shifts)設定，計算方式見 [OvertimeCalculator](#s-overtime)。
+- **上限提醒只提醒不擋**：`WarnOverCap` 在存檔後檢查「當天工時 > 每日工時上限」和「本月加班等級」（超過上限、超過異常、超過最終，等於上限不算超過），有的話放進 `TempData["Warning"]`（黃色訊息）；月加班依嚴重程度分行，超過最終在最上面，格式像「超過異常：小明 62 / 60 小時」。上限都在[班別時段](#c-shifts)設定，計算方式見 [OvertimeCalculator](#s-overtime)。
 - `CheckQuarter`：開始、結束的分鐘只能是 00、15、30、45。
 - 當天工時會扣掉當天的請假時數（見 [OvertimeCalculator.DayHours](#s-overtime)）。
 - <a id="overlap-note"></a>**加班休息與重疊**：一筆加班的時數＝區間－`break_minutes`（[OvertimeCalculator.Hours](#s-overtime)）；表單的休息預設是加班區間和班別休息 1、2 重疊的分鐘數（`OvertimeCalculator.DefaultBreak`，表單 JS 用同一個算法即時帶入，自己改過就不再覆蓋）。同一人的加班、請假、每日休息時段不能重疊：程式先用 [OverlapChecker／TimeRange](#s-overlap) 檢查給友善訊息，資料庫的 EXCLUDE 條件當最後防線。
@@ -338,7 +338,7 @@
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
-**拖到班外報加班**：`PlanOvertime(day, start, end, emp)` 算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班上限（[OvertimeCalculator.MonthTotals](#s-overtime)）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時用 `SaveTogether` 開一個交易，先存工作，再 `ApplyOvertime`，最後提交，加班存失敗時工作也不會存進去；要報的加班如果和這個人已登記的加班重疊（`OvertimePlan.Conflict`，或併發時被資料庫排除條件擋下），整個不存並回友善訊息。`ApplyOvertime`：和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
+**拖到班外報加班**：`PlanOvertime(day, start, end, emp)` 算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班等級（[OvertimeCalculator.MonthTotals](#s-overtime)、`OvertimeCalculator.Level`：會超過上限、異常或最終哪一段）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時用 `SaveTogether` 開一個交易，先存工作，再 `ApplyOvertime`，最後提交，加班存失敗時工作也不會存進去；要報的加班如果和這個人已登記的加班重疊（`OvertimePlan.Conflict`，或併發時被資料庫排除條件擋下），整個不存並回友善訊息。`ApplyOvertime`：和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的；另帶當月累計與三個上限）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
 
 同一個檔案裡的資料類別：`OvertimeRoom`、`TaskInput`、`TaskBar`、`TimeMark`、`TaskPersonColumn`、`TaskShiftGroup`、`TaskBoardModel`、`TaskPerson`、`TaskPeopleGroup`、`TaskFormModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -509,7 +509,7 @@
 
 時間檢查：到班～離班、正常工時必填；固定加班、休息 1、休息 2 選填，但開始和結束要一起填；開始不能等於結束。結束比開始早表示跨午夜。要填休息 2 必須先有休息 1。
 
-其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」0～999 小時；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。**改了休息 1、休息 2 時**，用 [ScheduleGenerator.RewriteShiftBreaksAsync](#s-generator) 把今天以後、還沒調整過每日休息的天，照新的休息時間重寫（調整過的不動），訊息寫出重寫幾人天。
+其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」「異常上限」「最終上限」各 0～999 小時，存檔時要符合 每月加班上限 ≤ 異常上限 ≤ 最終上限（`ShiftRules.CheckCaps`，錯誤顯示在欄位下）；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。**改了休息 1、休息 2 時**，用 [ScheduleGenerator.RewriteShiftBreaksAsync](#s-generator) 把今天以後、還沒調整過每日休息的天，照新的休息時間重寫（調整過的不動），訊息寫出重寫幾人天。
 
 同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -665,7 +665,7 @@
 
 - 標題旁「＋ 新增加班」按鈕：到 [新增加班](#v-overtime-create)，帶入預設日期 `NewDate`。
 - **當月清單**：‹ › 切換月份、人員篩選；每列日期、人員、當天班別（色塊）、時間、時數、備註、編輯、刪除（刪除前跳確認視窗，寫出是誰、哪天、幾點）。窄畫面時表格自己左右捲動。
-- **本月累計**：每人一條進度條（固定加班＋登記加班 / 每月上限），超過變紅；滑鼠停著顯示固定和登記各幾小時。
+- **本月累計**：每人一條子彈圖（`_OtBar`）：條長＝最終上限 × 1.125，底色分上限內、上限～異常、異常～最終三段，上限、異常、最終位置畫刻度線，中間一條累計條依等級變色（灰、黃、紅、深紅）；右邊寫「X 小時」和狀態文字。刻度標題（`_OtScale`）在大家上限都一樣時標在表頭一次，有人不同時標在每人的條下方。滑鼠停著顯示固定和登記各幾小時。
 
 <a id="v-stats-index"></a>
 ### [Views/Stats/Index.cshtml](../src/Schedule.Web/Views/Stats/Index.cshtml)
@@ -673,8 +673,8 @@
 統計頁。Model 是 `StatsPageModel`。
 
 - ‹ › 切換月份；右邊「匯出 CSV」（這個月沒資料時按不了）。
-- 說明合計怎麼算；有人超過上限時紅字寫「有 N 人超過上限」。
-- **表格**：人員（姓名＋工號）、固定加班、登記加班、國定假日、合計、上限。超過上限的列紅底（`table-danger`），合計紅字並寫「超過 X」。
+- 說明合計怎麼算；有人超過時寫「超過上限 N 人、超過異常 M 人、超過最終 K 人」（每人只算在目前那一級，0 的省略）。
+- **表格**：人員（姓名＋工號）、固定加班、登記加班、國定假日、合計、狀態、上限（寫成「46 / 60 / 80」）。超過異常的列淡紅底，超過最終的列淡紅底加粗左邊框（`ot-row-lv2`、`ot-row-lv3`）；超過上限不上整列底色；合計和狀態文字依等級上色，合計另寫「超過 X」。
 
 <a id="v-overtime-create"></a>
 ### [Views/Overtime/Create.cshtml](../src/Schedule.Web/Views/Overtime/Create.cshtml)
@@ -688,13 +688,13 @@
   - **休息（分鐘）**欄：時數＝區間－休息。預設帶入加班區間和他的班別休息時段重疊的分鐘數（休息日沒有班別，用前後最近的班別），自己改過就不再自動覆蓋；時數旁會寫扣了多少休息。
   - 從月班表休息日格子點兩下進來時，人、日期、開始、結束、休息都已預填。
   - 勾選人員後，開始時間自動帶入他當天的下班時間（進位到 15 分鐘）。勾選的人下班時間不同時不自動填，改在開始欄下面列出「從下班 20:00 開始」按鈕；自己改過開始時間後就不再自動覆蓋。
-  - 黃色提醒：勾選的人這天沒有班表（無法登記）；這次的時數加上去後，會超過每日工時上限或每月加班上限的人（仍可登記）。
+  - 黃色提醒：勾選的人這天沒有班表（無法登記）；這次的時數加上去後，會超過每日工時上限的人，以及月累計會超過上限、異常、最終的人（仍可登記）；人名旁顯示「登記後 X 小時」和狀態，提醒區依嚴重程度分行。
 - 送出有錯時停在這頁並列出錯誤；成功回加班列表。
 
 <a id="v-overtime-edit"></a>
 ### [Views/Overtime/Edit.cshtml](../src/Schedule.Web/Views/Overtime/Edit.cshtml)
 
-編輯一筆加班。Model 是 `OvertimeInput`。上方顯示人員和日期（不能改），可以改開始、結束、備註，時數即時計算；下方有「刪除這筆加班」。
+編輯一筆加班。Model 是 `OvertimeInput`。上方顯示人員和日期（不能改），可以改開始、結束、加班原因，時數即時計算，並顯示「登記後 X 小時」和狀態（登記後累計＝目前累計－這筆原本的時數＋新時數）；下方有「刪除這筆加班」。
 
 <a id="v-leave-index"></a>
 ### [Views/Leave/Index.cshtml](../src/Schedule.Web/Views/Leave/Index.cshtml)
@@ -858,7 +858,7 @@
 <a id="v-shifts-index"></a>
 ### [Areas/Admin/Views/Shifts/Index.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Index.cshtml)
 
-班別時段清單。Model 是 `List<ShiftType>`。每列：顏色方塊＋代碼、名稱＋月班表格子的樣子、到班～離班、正常工時、固定加班、休息（兩段分兩行）、月加班上限、每日工時上限、國定假日（出勤／放假）、狀態、編輯按鈕。沒填的時段顯示「—」。
+班別時段清單。Model 是 `List<ShiftType>`。每列：顏色方塊＋代碼、名稱＋月班表格子的樣子、到班～離班、正常工時、固定加班、休息（兩段分兩行）、月加班上限／異常／最終（寫成「46 / 60 / 80 h」）、每日工時上限、國定假日（出勤／放假）、狀態、編輯按鈕。沒填的時段顯示「—」。
 
 <a id="v-shifts-edit"></a>
 ### [Areas/Admin/Views/Shifts/Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/Shifts/Edit.cshtml)
@@ -867,7 +867,7 @@
 
 - 代碼、名稱、格子顯示字（空白 = 名稱第一個字）、顏色（取色器）。
 - 時間表格：到班～離班、正常工時、固定加班、休息 1、休息 2，每列「開始」「結束」兩個時間欄，右邊寫必填或選填。
-- 每月加班上限（小時）、每日工時上限（小時）、國定假日要出勤（勾選框）、使用中。編輯時另有「刪除班別」。
+- 每月加班上限、異常上限、最終上限（小時，三欄並排）、每日工時上限（小時）、國定假日要出勤（勾選框）、使用中。編輯時另有「刪除班別」。
 
 <a id="v-leavetypes"></a>
 ### [Areas/Admin/Views/LeaveTypes/Index.cshtml、Edit.cshtml](../src/Schedule.Web/Areas/Admin/Views/LeaveTypes/)
@@ -940,7 +940,7 @@
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`NameEn` 英文名稱（可空）、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
+| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`NameEn` 英文名稱（可空）、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`AbnormalOtCap` 異常上限（預設 60）；`FinalOtCap` 最終上限（預設 80）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
 | `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
 | `CrewSegment` → `crew_segments` | 班組的一段：上班或休息幾天 | `CrewCode`、`Seq` 順序、`Kind`（WORK／OFF）、`Days` 天數。例如做四休二 = 「WORK 4 → OFF 2」 |
 | `Holiday` → `holidays` | 國定假日 | `HolidayDate`、`Name`。那天上不上班看班別的 `WorksOnHolidays` |
@@ -1032,6 +1032,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_RestDayOvertimeColor.cs` | 出勤狀態 OT 改名「休息日加班」、顏色改綠 |
 | `*_ShiftShortName.cs` | `shift_types` 加 `short_name`（格子顯示字） |
 | `*_ShiftDailyHourCap.cs` | `shift_types` 加 `daily_hour_cap`（每日工時上限，預設 12） |
+| `*_ShiftOtCapLevels.cs` | `shift_types` 加 `abnormal_ot_cap`（預設 60）、`final_ot_cap`（預設 80） |
 | `*_LeaveTypes.cs` | `leave_types` 加 `short_name`（格子顯示字）；新增特休、事假、病假、公假，原本的「請假」改名「其他假」 |
 | `*_HolidayByShift.cs` | `shift_types` 加 `works_on_holidays`；拿掉 `crews.follows_holidays`、`holidays.kind`（補班刪掉）。原本用在跟國定假日班組的班別自動設成國定假日放假 |
 | `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者（已被 `Wave0Schema` 換成 `role`） |
@@ -1058,7 +1059,7 @@ EF Core 和資料庫之間的橋樑。
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
 | `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、國定假日 `Holidays`（日期 → 名稱）、第一次使用進度、日期清單 |
-| `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、備註 |
+| `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、加班原因（欄位 `Note`） |
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
 | `OvertimePageModel` | 同上 | 加班頁 | 月份、人員篩選、表單內容、清單、累計、篩選用人員清單 |
@@ -1084,7 +1085,7 @@ EF Core 和資料庫之間的橋樑。
 | `CrewChangeInput` | 同上 | 調班組 | 工號、新班組、新班別、生效日、異動原因 |
 | `CrewInput`、`SegmentInput` | [CrewsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/CrewsController.cs) | 新增、編輯班組 | 代碼、名稱、規則、起算日、使用中、各段（上班／休息、天數）；`IsNew` 區分新增或編輯 |
 | `SettingsRules` | 同上 | 各設定頁 | 代碼格式規則和錯誤訊息 |
-| `ShiftInput` | [ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs) | 新增、編輯班別 | 代碼、名稱、格子顯示字、5 組時段的開始結束、月加班上限、每日工時上限、顏色、使用中 |
+| `ShiftInput` | [ShiftsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/ShiftsController.cs) | 新增、編輯班別 | 代碼、名稱、格子顯示字、5 組時段的開始結束、月加班上限、異常上限、最終上限、每日工時上限、顏色、使用中 |
 | `TaskCategoryInput` | [TaskItemsController.cs](../src/Schedule.Web/Areas/Admin/Controllers/TaskItemsController.cs) | 新增、編輯工作類別 | 代碼、名稱、顏色、使用中 |
 | `TaskItemInput` | 同上 | 新增、編輯工作項目 | 代碼、類別、名稱、`EquipTypeChoices`（勾選的類型）、`NewEquipTypes`（新增類型，逗號分開）、使用中 |
 | `LineInput` | [LinesController.cs](../src/Schedule.Web/Areas/Admin/Controllers/LinesController.cs) | 新增、編輯產線 | 代碼、名稱、區域、使用中 |
@@ -1167,7 +1168,8 @@ EF Core 和資料庫之間的橋樑。
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
-| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班＋國定假日上班的整個班（`ShiftWorkHours`）；上限用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`，沒有就用 46 |
+| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班＋國定假日上班的整個班（`ShiftWorkHours`）；上限（`Cap`、`AbnormalCap`、`FinalCap`）用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`、`AbnormalOtCap`、`FinalOtCap`，沒有就用 46／60／80 |
+| `Level(total, cap, abnormal, final)` | 月加班等級（`OtLevel`）：0 上限內、1 超過上限、2 超過異常、3 超過最終；超過（嚴格大於）才算，等於不算。`MonthOvertime.Level` 用它，`IsOver` 仍是「超過上限」。畫面文字與 CSS class 在 `OtLevelUi`（`.ot-lv1`～`.ot-lv3`，site.css） |
 | `Format(hours)` | 顯示用，最多兩位小數：2 → 「2」、1.5 → 「1.5」、0.25 → 「0.25」（時間都是 5 分鐘的倍數，兩位小數不會讓加總對不上） |
 
 資料類別：`MonthOvertime`（工號、固定、登記、上限、國定假日 `Holiday`；`Total` 合計、`IsOver` 是否超過）。
