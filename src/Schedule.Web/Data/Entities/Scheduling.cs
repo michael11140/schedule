@@ -25,7 +25,7 @@ public class ShiftType
     public decimal FinalOtCap { get; set; } = 80;
     /// <summary>每天工時上限（上班時數扣休息＋加班），超過時登記加班會提醒。</summary>
     public decimal DailyHourCap { get; set; } = 12;
-    /// <summary>國定假日要不要出勤：false＝國定假日那天放假（例如常日班）；true＝照常上班，整班算加班。</summary>
+    /// <summary>國定假日要不要出勤：false＝國定假日那天放假（例如常日班）；true＝照常上班，當天工作時數超過 8 小時的部分算加班。</summary>
     public bool WorksOnHolidays { get; set; } = true;
     public string Color { get; set; } = "#CCCCCC";
     public bool IsActive { get; set; } = true;

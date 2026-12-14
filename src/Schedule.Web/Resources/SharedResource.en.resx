@@ -353,7 +353,7 @@
   <data name="回班別清單" xml:space="preserve"><value>Back to shifts</value></data>
   <data name="回班組清單" xml:space="preserve"><value>Back to crews</value></data>
   <data name="回產線與機台" xml:space="preserve"><value>Back to lines &amp; equipment</value></data>
-  <data name="國定假日放假的班別：{0}；其他班別照常上班、整班算加班。" xml:space="preserve"><value>Shifts off on public holidays: {0}. Other shifts work as usual and the whole shift counts as overtime.</value></data>
+  <data name="國定假日放假的班別：{0}；其他班別照常上班、當天超過 8 小時的部分算加班。" xml:space="preserve"><value>Shifts off on public holidays: {0}. Other shifts work as usual and only the part of the day beyond 8 hours counts as overtime.</value></data>
   <data name="國定假日要出勤" xml:space="preserve"><value>Works on public holidays</value></data>
   <data name="在職" xml:space="preserve"><value>Active</value></data>
   <data name="在職人員：{0} 人" xml:space="preserve"><value>Active employees: {0}</value></data>
@@ -432,7 +432,7 @@
   <data name="產線 {0} 底下還有機台，不能刪除；不再使用請取消「使用中」。" xml:space="preserve"><value>Line {0} still has equipment and cannot be deleted. To stop using it, clear "Active".</value></data>
   <data name="異動原因" xml:space="preserve"><value>Reason for change</value></data>
   <data name="目前人數" xml:space="preserve"><value>Current staff</value></data>
-  <data name="目前所有班別國定假日都照常上班（整班算加班）。" xml:space="preserve"><value>All shifts currently work on public holidays (the whole shift counts as overtime).</value></data>
+  <data name="目前所有班別國定假日都照常上班（當天超過 8 小時的部分算加班）。" xml:space="preserve"><value>All shifts currently work on public holidays (only the part of the day beyond 8 hours counts as overtime).</value></data>
   <data name="目前狀態" xml:space="preserve"><value>Current status</value></data>
   <data name="目前班組" xml:space="preserve"><value>Current crew</value></data>
   <data name="確定修改" xml:space="preserve"><value>Confirm change</value></data>

@@ -18,7 +18,7 @@ public class HolidayInput
     public string Name { get; set; } = "";
 }
 
-/// <param name="OffShifts">國定假日放假的班別名稱；其他班別國定假日照常上班、整班算加班。</param>
+/// <param name="OffShifts">國定假日放假的班別名稱；其他班別國定假日照常上班、當天超過 8 小時的部分算加班。</param>
 public record HolidayPageModel(int Year, List<Holiday> Holidays, HolidayInput Input, List<string> OffShifts);
 
 /// <summary>

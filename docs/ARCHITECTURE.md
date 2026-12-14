@@ -509,7 +509,7 @@
 
 時間檢查：到班～離班、正常工時必填；固定加班、休息 1、休息 2 選填，但開始和結束要一起填；開始不能等於結束。結束比開始早表示跨午夜。要填休息 2 必須先有休息 1。
 
-其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」「異常上限」「最終上限」各 0～999 小時，存檔時要符合 每月加班上限 ≤ 異常上限 ≤ 最終上限（`ShiftRules.CheckCaps`，錯誤顯示在欄位下）；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、整班算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。**改了休息 1、休息 2 時**，用 [ScheduleGenerator.RewriteShiftBreaksAsync](#s-generator) 把今天以後、還沒調整過每日休息的天，照新的休息時間重寫（調整過的不動），訊息寫出重寫幾人天。
+其他欄位：「格子顯示字」最多 2 個字，空白時月班表用名稱第一個字；「每月加班上限」「異常上限」「最終上限」各 0～999 小時，存檔時要符合 每月加班上限 ≤ 異常上限 ≤ 最終上限（`ShiftRules.CheckCaps`，錯誤顯示在欄位下）；「每日工時上限」1～24 小時，用在[登記加班](#c-overtime)的提醒；「國定假日要出勤」不勾＝國定假日那天放假（例如常日班），勾＝照常上班、當天工作時數超過 8 小時的部分算加班。**改了「國定假日要出勤」時**，用 [ScheduleGenerator.RegenerateDaysAsync](#s-generator) 重算所有國定假日已產生的班表（今天以前也算，手動改過的不動）。**改了休息 1、休息 2 時**，用 [ScheduleGenerator.RewriteShiftBreaksAsync](#s-generator) 把今天以後、還沒調整過每日休息的天，照新的休息時間重寫（調整過的不動），訊息寫出重寫幾人天。
 
 同一個檔案裡的資料類別：`ShiftInput`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -940,7 +940,7 @@
 
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
-| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`NameEn` 英文名稱（可空）、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`AbnormalOtCap` 異常上限（預設 60）；`FinalOtCap` 最終上限（預設 80）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、整班算加班）；`Color` 顏色；`IsActive` 啟用 |
+| `ShiftType` → `shift_types` | 班別時段（例如日班、夜班） | `Code` 代碼、`Name` 名稱、`NameEn` 英文名稱（可空）、`ShortName` 月班表格子顯示的字（1～2 字，可空）；`AttendStart/End` 上下班時間；`RegularStart/End` 正常工時；`FixedOtStart/End` 固定加班；`Break1/2Start/End` 兩段休息；`MonthlyOtCap` 每月加班上限（預設 46）；`AbnormalOtCap` 異常上限（預設 60）；`FinalOtCap` 最終上限（預設 80）；`DailyHourCap` 每日工時上限（預設 12）；`WorksOnHolidays` 國定假日要不要出勤（預設要；不要＝那天改成國定假日，要＝照常上班、當天工作時數超過 8 小時的部分算加班）；`Color` 顏色；`IsActive` 啟用 |
 | `Crew` → `crews` | 班組，一起上班、一起休息的一群人，排法也寫在這裡 | `Code`、`Name`；`RuleType` 排法：CYCLE 循環或 WEEKLY 跟星期；`AnchorDate` 起算日（循環的第 1 天）；`Segments` 分段 |
 | `CrewSegment` → `crew_segments` | 班組的一段：上班或休息幾天 | `CrewCode`、`Seq` 順序、`Kind`（WORK／OFF）、`Days` 天數。例如做四休二 = 「WORK 4 → OFF 2」 |
 | `Holiday` → `holidays` | 國定假日 | `HolidayDate`、`Name`。那天上不上班看班別的 `WorksOnHolidays` |
@@ -1168,7 +1168,8 @@ EF Core 和資料庫之間的橋樑。
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
-| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：每個上班日加班別固定加班＋登記的加班＋國定假日上班的整個班（`ShiftWorkHours`）；上限（`Cap`、`AbnormalCap`、`FinalCap`）用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`、`AbnormalOtCap`、`FinalOtCap`，沒有就用 46／60／80 |
+| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：非國定假日＝每個上班日加班別固定加班＋登記的加班；國定假日＝當天工作時數（上班且有班別的 `ShiftWorkHours`＋當天登記的加班）超過 8 小時的部分（`HolidayCounted`），不論原本有沒有排班，那天不再另外加固定加班和登記；上限（`Cap`、`AbnormalCap`、`FinalCap`）用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`、`AbnormalOtCap`、`FinalOtCap`，沒有就用 46／60／80 |
+| `HolidayCounted(dayHours)`、`HolidayFree(dayHoursBefore)`、`HolidayDayHours(attendance, shifts, dayOvertimes)` | 國定假日計入月合計的時數＝max(0, 當天工作時數 − 8)；`HolidayFree` 是這天還剩幾小時不計入（新增、修改加班表單的 `holidayFree`、工作分配的月額度用）；`HolidayDayHours` 是當天工作時數（和 `MonthTotals` 同一個算法） |
 | `Level(total, cap, abnormal, final)` | 月加班等級（`OtLevel`）：0 上限內、1 超過上限、2 超過異常、3 超過最終；超過（嚴格大於）才算，等於不算。`MonthOvertime.Level` 用它，`IsOver` 仍是「超過上限」。畫面文字與 CSS class 在 `OtLevelUi`（`.ot-lv1`～`.ot-lv3`，site.css） |
 | `Format(hours)` | 顯示用，最多兩位小數：2 → 「2」、1.5 → 「1.5」、0.25 → 「0.25」（時間都是 5 分鐘的倍數，兩位小數不會讓加總對不上） |
 
@@ -1408,7 +1409,7 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `OvertimeCalculatorTests.Overlaps_TouchingIsNotOverlap` | 重疊判斷，相接不算、跨夜也算得對 |
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |
-| `OvertimeCalculatorTests.MonthTotals_HolidayWorkCountsWholeShift` | 國定假日上班整個班（扣休息）算加班、計入上限；國定假日放假的不算 |
+| `OvertimeCalculatorTests.MonthTotals_國定假日*`、`HolidayCounted_邊界` | 國定假日只算當天工作時數超過 8 小時的部分：上班 9.5 小時算 1.5（固定加班不重複）、再登記 2 小時算 3.5（登記欄不含）、原本休息登記 6 小時算 0、10 小時算 2；非國定假日照舊 |
 | `StatsCsvTests.ToCsv_HeaderRowsTwoDecimalsAndOverFlag` | 統計 CSV：表頭、兩位小數、超過上限寫「是」、姓名有逗號和引號時加引號（虛構人員小明、小華） |
 | `LeaveCalculatorTests.Hours_SubtractsBreaks` | 上半天、下半天、整個班、跨過休息的請假時數 |
 | `LeaveCalculatorTests.Hours_NightShiftAcrossMidnight` | 跨夜班別的請假時數（扣掉午夜的休息） |

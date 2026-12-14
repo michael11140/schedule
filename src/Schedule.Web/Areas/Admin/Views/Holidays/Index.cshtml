@@ -18,11 +18,11 @@
 <p class="small mb-3">
     @if (Model.OffShifts.Count == 0)
     {
-        <span class="text-danger">@L["目前所有班別國定假日都照常上班（整班算加班）。"]</span>
+        <span class="text-danger">@L["目前所有班別國定假日都照常上班（當天超過 8 小時的部分算加班）。"]</span>
     }
     else
     {
-        <span>@L["國定假日放假的班別：{0}；其他班別照常上班、整班算加班。", string.Join(L["、"].Value, Model.OffShifts)]</span>
+        <span>@L["國定假日放假的班別：{0}；其他班別照常上班、當天超過 8 小時的部分算加班。", string.Join(L["、"].Value, Model.OffShifts)]</span>
     }
     <a asp-controller="Shifts" asp-action="Index" class="ms-2">@L["班別時段"]</a>
 </p>
