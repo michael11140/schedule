@@ -90,7 +90,9 @@
         const h = Math.max(0, b - a - rest) / 60;
         out.textContent = fmt(h) + ' ' + TXT.hour
             + (rest ? ' ' + TXT.rest.replace('{0}', fmt((b - a) / 60)).replace('{1}', fmt(rest / 60)) : '');
-        const total = INFO.total - INFO.orig + h;
+        // 國定假日：這天前 8 小時不計入月合計（holidayFree），只有超過的部分才計入
+        const counted = x => Math.max(0, x - (INFO.holidayFree || 0));
+        const total = INFO.total - counted(INFO.orig) + counted(h);
         const lv = window.otLevel(total, INFO.cap, INFO.abnormalCap, INFO.finalCap);
         afterEl.append(fillFmt(TXT.after, fmt(total)));
         if (!lv) return;

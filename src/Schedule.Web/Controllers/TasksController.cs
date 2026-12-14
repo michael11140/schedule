@@ -63,8 +63,10 @@ public record TaskShiftGroup(string Title, string Time, int Start, int GrowMin, 
 }
 
 /// <summary>某人這天還能再加班幾分鐘：Day 依每日工時上限、Month 依每月加班上限（負的＝已經超過）；另帶當月累計與三個上限，用來判斷會超過哪一段。</summary>
+/// <remarks>國定假日那天，前 8 小時工作時數不計入月合計：HolidayFreeMin 是這天還剩幾分鐘不計入（非國定假日為 0），Month 已把它算進去。</remarks>
 public record OvertimeRoom(int Day, int Month, decimal MonthTotal = 0,
-    decimal Cap = OvertimeCalculator.DefaultCap, decimal AbnormalCap = OvertimeCalculator.DefaultAbnormalCap, decimal FinalCap = OvertimeCalculator.DefaultFinalCap);
+    decimal Cap = OvertimeCalculator.DefaultCap, decimal AbnormalCap = OvertimeCalculator.DefaultAbnormalCap, decimal FinalCap = OvertimeCalculator.DefaultFinalCap,
+    int HolidayFreeMin = 0);
 
 /// <summary>畫分配表（_TaskBoard）用：分組、日期、能不能點格子新增和點工作修改。</summary>
 public record TaskBoardModel(DateOnly Date, List<TaskShiftGroup> Groups, bool Editable);
@@ -280,7 +282,9 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var name = a.Employee?.Name ?? emp;
         string H(int minutes) => OvertimeCalculator.Format(Math.Max(0, minutes) / 60m);
         // 報了之後這個月的累計會到哪一段：只提醒不擋
-        var monthLevel = OvertimeCalculator.Level(room.MonthTotal + need / 60m, room.Cap, room.AbnormalCap, room.FinalCap);
+        // 國定假日那天先用掉不計入的額度，超過的才計入
+        var counted = Math.Max(0, need - room.HolidayFreeMin);
+        var monthLevel = OvertimeCalculator.Level(room.MonthTotal + counted / 60m, room.Cap, room.AbnormalCap, room.FinalCap);
         string? warning = need > room.Day
             ? L["{0} 加班 {1} 小時，超過每日工時上限（這天原本還能加 {2} 小時）", name, H(need), H(room.Day)].Value
             : monthLevel switch
@@ -372,14 +376,19 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         var emps = attendances.Select(a => a.EmpNo).ToList();
         var monthAtt = await db.Attendances.AsNoTracking().Where(a => a.WorkDate >= first && a.WorkDate <= last && emps.Contains(a.EmpNo)).ToListAsync();
         var monthOt = await db.Overtimes.AsNoTracking().Where(o => o.WorkDate >= first && o.WorkDate <= last && emps.Contains(o.EmpNo)).ToListAsync();
-        var totals = OvertimeCalculator.MonthTotals(monthAtt, monthOt, shifts, await db.HolidayDatesAsync(first, last));
+        var holidays = await db.HolidayDatesAsync(first, last);
+        var totals = OvertimeCalculator.MonthTotals(monthAtt, monthOt, shifts, holidays);
         return attendances.ToDictionary(a => a.EmpNo, a =>
         {
             var (hours, cap) = OvertimeCalculator.DayHours(a, shifts, a.Overtimes, a.Leaves);
             var m = totals.GetValueOrDefault(a.EmpNo);
+            // 國定假日：這天前 8 小時工作時數不計入月合計，新報的加班先用掉這個額度
+            var freeMin = holidays.Contains(a.WorkDate)
+                ? (int)Math.Floor(OvertimeCalculator.HolidayFree(OvertimeCalculator.HolidayDayHours(a, shifts, a.Overtimes)) * 60)
+                : 0;
             return m is null
-                ? new OvertimeRoom((int)Math.Floor((cap - hours) * 60), int.MaxValue)
-                : new OvertimeRoom((int)Math.Floor((cap - hours) * 60), (int)Math.Floor((m.Cap - m.Total) * 60), m.Total, m.Cap, m.AbnormalCap, m.FinalCap);
+                ? new OvertimeRoom((int)Math.Floor((cap - hours) * 60), int.MaxValue, HolidayFreeMin: freeMin)
+                : new OvertimeRoom((int)Math.Floor((cap - hours) * 60), (int)Math.Floor((m.Cap - m.Total) * 60) + freeMin, m.Total, m.Cap, m.AbnormalCap, m.FinalCap, freeMin);
         });
     }
 
