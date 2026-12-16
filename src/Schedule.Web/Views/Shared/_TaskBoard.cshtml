@@ -87,7 +87,7 @@
                         }
                         @foreach (var b in p.Bars)
                         {
-                            var style = $"top:{P(b.Top)}%;height:{P(b.Height)}%;left:calc({b.Lane} * 100% / {p.Lanes} + 2px);width:calc(100% / {p.Lanes} - 4px);background:{b.Color}";
+                            var style = $"top:{P(b.Top)}%;height:{P(b.Height)}%;left:calc({b.Lane} * 100% / {p.Lanes} + 2px);width:calc(100% / {p.Lanes} - 4px);--c:{b.Color}";
                             var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
                             if (Model.Editable)
                             {

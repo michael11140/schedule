@@ -96,8 +96,8 @@
 .tv-slot { border-top: 1px solid var(--surface-subtle); }
 a.tv-slot:hover { background: rgba(67, 56, 202, .08); }
 /* 每日休息（每人自己的）：灰底斜線，半透明蓋在工作色塊上（休息可以跟工作重疊）；登入時可以拖曳（site.js 的「每日休息」區段） */
-.tv-break { position: absolute; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; border-top: 1px solid rgba(82, 82, 82, .45); border-bottom: 1px solid rgba(82, 82, 82, .45);
-            background: repeating-linear-gradient(45deg, rgba(163, 163, 163, .6) 0 3px, rgba(229, 229, 229, .45) 3px 7px); }
+.tv-break { position: absolute; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
+            background: repeating-linear-gradient(45deg, rgba(163, 163, 163, .38) 0 3px, rgba(245, 245, 245, .5) 3px 7px); }
 .tv-btime { position: absolute; left: 3px; top: 0; font-size: 11px; line-height: 1.2; color: var(--ink); white-space: nowrap; pointer-events: none; }
 .tv[data-editable="1"] .tv-break { pointer-events: auto; cursor: grab; touch-action: none; }
 .tv-bgrip { position: absolute; left: 0; right: 0; height: 5px; cursor: ns-resize; touch-action: none; }
@@ -116,11 +116,16 @@ a.tv-slot:hover { background: rgba(67, 56, 202, .08); }
 .tv-off { position: absolute; left: 0; right: 0; background: var(--surface-subtle); pointer-events: none; }
 .tv-ot { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-left: 3px solid var(--success-line); background: repeating-linear-gradient(135deg, rgba(22, 163, 74, .22) 0 6px, rgba(22, 163, 74, .10) 6px 12px); }
 .tv-ot span { position: absolute; right: 3px; bottom: 1px; padding: 0 .25rem; border-radius: var(--radius-xs); font-size: 11px; font-weight: 600; color: var(--on-ink); background: rgba(21, 128, 61, .9); }
-.tv-bar { position: absolute; z-index: 1; padding: .15rem .3rem; font-size: 12px; line-height: 1.25; color: var(--ink); text-decoration: none;
-          overflow: hidden; border: 1px solid rgba(0, 0, 0, .25); border-radius: var(--radius-xs); }
+/* 工作色塊：照設計系統的 Event——類別色淡化當底、左側 3px 類別色條。--c 由 _TaskBoard 給；用白色半透明疊層淡化（不用 color-mix，舊版 Edge 也能顯示） */
+.tv-bar { position: absolute; z-index: 1; padding: 4px 6px 4px 9px; font-size: 12px; line-height: 16px; color: var(--ink); text-decoration: none; overflow: hidden;
+          background: linear-gradient(rgba(255, 255, 255, .72), rgba(255, 255, 255, .72)), var(--c, var(--accent-soft));
+          border-radius: var(--radius-xs) var(--radius-sm) var(--radius-sm) var(--radius-xs); }
+.tv-bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; pointer-events: none;
+                  background: linear-gradient(rgba(0, 0, 0, .28), rgba(0, 0, 0, .28)), var(--c, var(--accent)); }
 a.tv-bar:hover { color: var(--ink); text-decoration: none; box-shadow: 0 0 0 2px rgba(67, 56, 202, .5); }
 .tv-bar.clash { border: 2px solid var(--danger-solid); }
-.tv-bar.outside { border-style: dashed; }
+.tv-bar.outside { border: 1px dashed var(--ink-subtle); }
+.tv-bar.clash.outside { border: 2px dashed var(--danger-solid); }
 .tv-bar > span { display: block; }
 .tv-range { font-style: normal; }
 .tv-grip { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
