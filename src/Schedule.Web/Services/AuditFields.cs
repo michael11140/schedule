@@ -8,7 +8,7 @@ public static class AuditFields
     /// <summary>所有有對照的欄位名（測試用）。</summary>
     public static readonly IReadOnlyList<string> Columns =
     [
-        "id", "emp_no", "work_date", "start_time", "end_time", "break_minutes", "note", "leave_code", "item_code",
+        "id", "emp_no", "work_date", "start_date", "start_time", "end_date", "end_time", "break_minutes", "note", "leave_code", "item_code",
         "line_code", "equipment_code", "description", "task_id", "content", "crew_code", "shift_code", "attendance_code", "is_manual",
     ];
 
@@ -18,7 +18,9 @@ public static class AuditFields
         "id" => L["編號"].Value,
         "emp_no" => L["工號"].Value,
         "work_date" => L["日期"].Value,
+        "start_date" => L["開始日期"].Value,
         "start_time" => L["開始"].Value,
+        "end_date" => L["結束日期"].Value,
         "end_time" => L["結束"].Value,
         "break_minutes" => L["休息分鐘"].Value,
         "note" when table == "overtimes" => L["加班原因"].Value,

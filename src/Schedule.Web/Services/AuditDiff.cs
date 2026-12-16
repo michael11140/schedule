@@ -77,7 +77,11 @@ public static class AuditDiff
     {
         string S(string col) => Convert.ToString(values.GetValueOrDefault(col), CultureInfo.InvariantCulture) ?? "";
         string Date() => S("work_date").Replace('-', '/');
-        string Span() => $"{S("start_time")}–{S("end_time")}";
+        string Md(string d) => d.Length >= 10 ? d[5..10].Replace('-', '/') : d;
+        // 開始、結束日期不同天（跨日）時，時間前面帶日期：12/15 22:00–12/16 02:00
+        string Span() => S("start_date") is { Length: > 0 } sd && S("end_date") is { Length: > 0 } ed && sd != ed
+            ? $"{Md(sd)} {S("start_time")}–{Md(ed)} {S("end_time")}"
+            : $"{S("start_time")}–{S("end_time")}";
         var who = string.IsNullOrEmpty(empName) ? S("emp_no") : empName;
         var text = table switch
         {

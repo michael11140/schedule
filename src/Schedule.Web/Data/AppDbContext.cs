@@ -207,7 +207,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.BreakMinutes).HasDefaultValue(0);
             e.ToTable(t =>
             {
-                t.HasCheckConstraint("ck_ot_time", "start_time <> end_time");
+                t.HasCheckConstraint("ck_ot_time", "end_date + end_time > start_date + start_time AND end_date + end_time <= start_date + start_time + interval '24 hours'");
+                t.HasCheckConstraint("ck_ot_start_date", "start_date BETWEEN work_date - 1 AND work_date + 1");
                 t.HasCheckConstraint("ck_ot_break", "break_minutes >= 0");
             });
         });
@@ -228,7 +229,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("tasks", t =>
             {
-                t.HasCheckConstraint("ck_tasks_time", "(start_time IS NULL) = (end_time IS NULL)");
+                t.HasCheckConstraint("ck_tasks_time", "(start_time IS NULL) = (end_time IS NULL) AND (start_time IS NULL) = (start_date IS NULL) AND (start_time IS NULL) = (end_date IS NULL)");
+                t.HasCheckConstraint("ck_tasks_range", "start_time IS NULL OR (end_date + end_time > start_date + start_time AND end_date + end_time <= start_date + start_time + interval '24 hours' AND start_date BETWEEN work_date - 1 AND work_date + 1)");
                 t.HasCheckConstraint("ck_tasks_line", "equipment_code IS NULL OR line_code IS NOT NULL");
             });
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
