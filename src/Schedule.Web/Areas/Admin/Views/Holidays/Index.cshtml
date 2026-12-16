@@ -6,12 +6,12 @@
     var input = Model.Input;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3 flex-wrap">
-    <h1 class="h4 mb-0">@L["國定假日"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["國定假日"]</h1>
     <div class="btn-group btn-group-sm">
-        <a asp-action="Index" asp-route-year="@(Model.Year - 1)" class="btn btn-outline-secondary">‹</a>
-        <span class="btn btn-outline-secondary disabled text-body">@L["{0} 年", Model.Year]</span>
-        <a asp-action="Index" asp-route-year="@(Model.Year + 1)" class="btn btn-outline-secondary">›</a>
+        <a asp-action="Index" asp-route-year="@(Model.Year - 1)" class="btn btn-secondary">‹</a>
+        <span class="btn btn-secondary disabled text-body">@L["{0} 年", Model.Year]</span>
+        <a asp-action="Index" asp-route-year="@(Model.Year + 1)" class="btn btn-secondary">›</a>
     </div>
 </div>
 
@@ -50,9 +50,9 @@
     </div>
 </div>
 
-<div class="card" style="max-width: 760px">
+<div class="table-card" style="max-width: 760px">
     <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
+        <thead>
             <tr><th>@L["日期"]</th><th>@L["星期"]</th><th>@L["名稱"]</th><th></th></tr>
         </thead>
         <tbody>

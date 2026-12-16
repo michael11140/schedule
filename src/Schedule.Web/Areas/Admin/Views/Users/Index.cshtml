@@ -6,7 +6,7 @@
     var input = Model.Input;
 }
 
-<h1 class="h4 mb-3">@L["帳號管理"]</h1>
+<div class="page-header"><h1 class="page-title">@L["帳號管理"]</h1></div>
 
 @if (!Model.IsSuper)
 {
@@ -49,9 +49,9 @@
     </div>
 </div>
 
-<div class="card table-responsive" style="max-width: 56rem">
+<div class="table-card" style="max-width: 56rem">
     <table class="table table-sm mb-0 align-middle">
-        <thead class="table-light">
+        <thead>
             <tr><th>@L["帳號"]</th><th>@L["顯示名稱"]</th><th>@L["等級"]</th><th>@L["最後登入"]</th><th></th></tr>
         </thead>
         <tbody>
@@ -83,21 +83,21 @@
                 <td class="text-end">
                     @if (u.Role != Roles.Super)
                     {
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["重設密碼"]</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["重設密碼"]</button>
                     }
                 </td>
             </tr>
             @if (u.Role != Roles.Super)
             {
                 <tr class="collapse" id="@key">
-                    <td colspan="5" class="bg-light">
+                    <td colspan="5" class="bg-body-tertiary">
                         <form asp-action="ResetPassword" asp-route-id="@u.Username" method="post" class="row g-2 align-items-end"
                               data-confirm="@L["確定重設 {0} 的密碼？他原本的密碼就不能用了。", u.Username]" data-confirm-ok="@L["確定重設"]">
                             <div class="col-sm-5">
                                 <label class="form-label small mb-0">@L["新密碼（至少 8 個字）"]</label>
                                 <input type="password" name="newPassword" class="form-control form-control-sm" minlength="8" required autocomplete="new-password" />
                             </div>
-                            <div class="col-sm-3"><button type="submit" class="btn btn-primary btn-sm w-100">@L["重設"]</button></div>
+                            <div class="col-sm-3"><button type="submit" class="btn btn-secondary btn-sm w-100">@L["重設"]</button></div>
                         </form>
                     </td>
                 </tr>

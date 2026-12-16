@@ -7,8 +7,8 @@
     var change = (CrewChangeInput)ViewBag.CrewChange;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@Model.EmpNo　@Model.Name</h1>
+<div class="page-header">
+    <h1 class="page-title">@Model.EmpNo　@Model.Name</h1>
     <a asp-action="Index" class="ms-auto small">@L["回人員清單"]</a>
 </div>
 
@@ -63,7 +63,7 @@
                         <label class="form-label">@L["異動原因"]</label>
                         <input name="Note" class="form-control" />
                     </div>
-                    <div class="col-12 mt-3"><button type="submit" class="btn btn-warning">@L["套用"]</button></div>
+                    <div class="col-12 mt-3"><button type="submit" class="btn btn-secondary">@L["套用"]</button></div>
                 </form>
             </div>
         </div>
@@ -71,7 +71,7 @@
         <div class="card">
             <div class="card-header">@L["班組期間歷史"]</div>
             <table class="table table-sm mb-0 align-middle">
-                <thead class="table-light"><tr><th>@L["開始日"]</th><th>@L["結束日"]</th><th>@L["班組"]</th><th>@L["班別時段"]</th><th>@L["備註"]</th><th></th></tr></thead>
+                <thead><tr><th>@L["開始日"]</th><th>@L["結束日"]</th><th>@L["班組"]</th><th>@L["班別時段"]</th><th>@L["備註"]</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var p in periods)
                 {
@@ -84,7 +84,7 @@
                         <td>@p.ShiftCode</td>
                         <td>@p.Note</td>
                         <td class="text-end text-nowrap">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["修改"]</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#@key">@L["修改"]</button>
                             @if (periods.Count > 1)
                             {
                                 <form asp-action="DeletePeriod" asp-route-id="@Model.EmpNo" method="post" class="d-inline"
@@ -96,7 +96,7 @@
                         </td>
                     </tr>
                     <tr class="collapse" id="@key">
-                        <td colspan="6" class="bg-light">
+                        <td colspan="6" class="bg-body-tertiary">
                             <form asp-action="UpdatePeriod" asp-route-id="@Model.EmpNo" method="post" class="row g-2 align-items-end"
                                   data-confirm="@L["確定修改 {0}？已產生的班表會重算（今天以前也算）。", label]" data-confirm-ok="@L["確定修改"]">
                                 <input type="hidden" name="start" value="@p.StartDate.ToString("yyyy-MM-dd")" />
@@ -116,7 +116,7 @@
                                     <label class="form-label small mb-0">@L["備註"]</label>
                                     <input name="note" class="form-control form-control-sm" value="@p.Note" maxlength="200" />
                                 </div>
-                                <div class="col-sm-2"><button type="submit" class="btn btn-primary btn-sm w-100">@L["儲存"]</button></div>
+                                <div class="col-sm-2"><button type="submit" class="btn btn-secondary btn-sm w-100">@L["儲存"]</button></div>
                             </form>
                         </td>
                     </tr>

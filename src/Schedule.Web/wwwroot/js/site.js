@@ -187,9 +187,9 @@ window.t = (key, ...args) => {
                     </div>
                     <div class="modal-body" data-msg></div>
                     <div class="modal-footer py-2">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">${t('取消')}</button>
-                        <button type="button" class="btn btn-outline-primary" data-pick="no"></button>
-                        <button type="button" class="btn btn-primary" data-pick="cap"></button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('取消')}</button>
+                        <button type="button" class="btn btn-secondary" data-pick="no"></button>
+                        <button type="button" class="btn btn-secondary" data-pick="cap"></button>
                         <button type="button" class="btn btn-primary" data-pick="yes"></button>
                     </div>
                 </div>
@@ -677,7 +677,7 @@ window.t = (key, ...args) => {
         text.title = month ? t('格式：年/月，例如 2026/12') : t('格式：年/月/日，例如 2026/12/07（也可以打 20261207）');
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn btn-outline-secondary date-pick';
+        btn.className = 'btn btn-secondary date-pick';
         btn.textContent = '📅';
         btn.title = month ? t('選月份') : t('從月曆選日期');
         btn.setAttribute('aria-label', btn.title);

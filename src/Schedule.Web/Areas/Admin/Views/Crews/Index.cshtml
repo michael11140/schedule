@@ -6,14 +6,14 @@
     var members = (Dictionary<string, int>)ViewBag.Members;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["班組與輪班"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["班組與輪班"]</h1>
     <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增班組"]</a>
 </div>
 
-<div class="card">
+<div class="table-card">
     <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
+        <thead>
             <tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["規則"]</th><th>@L["週期"]</th><th>@L["起算日"]</th><th>@L["目前人數"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
@@ -33,7 +33,7 @@
                 <td>@(c.AnchorDate is null ? "—" : DateText.Date(c.AnchorDate.Value))</td>
                 <td>@members.GetValueOrDefault(c.Code)</td>
                 <td>@(c.IsActive ? L["使用中"] : L["停用"])</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@c.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@c.Code" class="btn btn-secondary btn-sm">@L["編輯"]</a></td>
             </tr>
         }
         </tbody>

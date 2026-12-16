@@ -1,7 +1,7 @@
 @model Schedule.Web.Areas.Admin.Controllers.EmployeeInput
 @{ ViewData["Title"] = L["新增人員"].Value; }
 
-<h1 class="h4 mb-3">@L["新增人員"]</h1>
+<div class="page-header"><h1 class="page-title">@L["新增人員"]</h1></div>
 @if (!((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Crews).Any() || !((Microsoft.AspNetCore.Mvc.Rendering.SelectList)ViewBag.Shifts).Any())
 {
     <div class="alert alert-warning" style="max-width: 640px">
@@ -57,7 +57,7 @@
 
             <div class="mt-4 d-flex gap-2">
                 <button type="submit" class="btn btn-primary">@L["新增"]</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">@L["取消"]</a>
+                <a asp-action="Index" class="btn btn-secondary">@L["取消"]</a>
             </div>
         </form>
     </div>

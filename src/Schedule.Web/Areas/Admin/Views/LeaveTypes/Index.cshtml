@@ -6,14 +6,14 @@
     var used = (Dictionary<string, int>)ViewBag.Used;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["假別"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["假別"]</h1>
     <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增假別"]</a>
 </div>
 
-<div class="card" style="max-width: 760px">
+<div class="table-card" style="max-width: 760px">
     <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
+        <thead>
             <tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["格子"]</th><th class="text-end">@L["請假紀錄"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
@@ -25,7 +25,7 @@
                 <td><span class="day-pill" style="background:@t.Color">@LeaveCalculator.Short(t, L)</span></td>
                 <td class="text-end">@L["{0} 筆", used.GetValueOrDefault(t.Code)]</td>
                 <td>@(t.IsActive ? L["使用中"] : L["停用"])</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@t.Code" class="btn btn-secondary btn-sm">@L["編輯"]</a></td>
             </tr>
         }
         </tbody>

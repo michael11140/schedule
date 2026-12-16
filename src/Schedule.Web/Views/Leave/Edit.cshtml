@@ -12,8 +12,8 @@
     if (shift?.Break2Start is { } b2s && shift.Break2End is { } b2e) breaks.Add([b2s.ToString("HH:mm"), b2e.ToString("HH:mm")]);
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["編輯請假"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["編輯請假"]</h1>
     <a asp-action="Index" asp-route-year="@leave.WorkDate.Year" asp-route-month="@leave.WorkDate.Month" class="ms-auto small">@L["回請假清單"]</a>
 </div>
 
@@ -104,7 +104,7 @@
             : [[TXT.whole, s.start, s.end]];
         for (const [label, a, b] of options) {
             const btn = document.createElement('button');
-            btn.type = 'button'; btn.className = 'btn btn-outline-secondary btn-sm me-1';
+            btn.type = 'button'; btn.className = 'btn btn-secondary btn-sm me-1';
             btn.textContent = `${label} ${a}–${b}`;
             btn.addEventListener('click', () => { qtimeSet('Start', a); qtimeSet('End', b); });
             quick.append(btn);

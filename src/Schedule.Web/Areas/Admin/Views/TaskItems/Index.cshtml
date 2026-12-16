@@ -6,8 +6,8 @@
     var selected = (TaskCategory?)ViewBag.Selected;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["工作項目"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["工作項目"]</h1>
 </div>
 
 <div class="row g-4">
@@ -15,7 +15,7 @@
         <div class="card">
             <div class="card-header d-flex align-items-center">
                 @L["類別"]
-                <a asp-action="CreateCategory" class="btn btn-primary btn-sm ms-auto">@L["新增類別"]</a>
+                <a asp-action="CreateCategory" class="btn btn-secondary btn-sm ms-auto">@L["新增類別"]</a>
             </div>
             <div class="list-group list-group-flush">
                 @if (Model.Count == 0)
@@ -46,7 +46,7 @@
                     <a asp-action="CreateItem" asp-route-cat="@selected.Code" class="btn btn-primary btn-sm ms-auto">@L["新增項目"]</a>
                 </div>
                 <table class="table table-hover mb-0 align-middle">
-                    <thead class="table-light"><tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["適用機台類型"]</th><th>@L["狀態"]</th><th></th></tr></thead>
+                    <thead><tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["適用機台類型"]</th><th>@L["狀態"]</th><th></th></tr></thead>
                     <tbody>
                     @if (selected.Items.Count == 0)
                     {
@@ -59,7 +59,7 @@
                             <td>@LocalizedName.Of(i.Name, i.NameEn)</td>
                             <td>@(i.EquipTypes.Count == 0 ? L["不限"].Value : string.Join(L["、"].Value, i.EquipTypes.Select(t => t.EquipType).Order()))</td>
                             <td>@(i.IsActive ? L["使用中"] : L["停用"])</td>
-                            <td class="text-end"><a asp-action="EditItem" asp-route-id="@i.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
+                            <td class="text-end"><a asp-action="EditItem" asp-route-id="@i.Code" class="btn btn-secondary btn-sm">@L["編輯"]</a></td>
                         </tr>
                     }
                     </tbody>

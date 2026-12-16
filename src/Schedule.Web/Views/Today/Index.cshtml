@@ -10,9 +10,9 @@
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["前一天"]">‹</a>
-    <h1 class="h4 mb-0 mx-1">@L["{0}工作分配", DateText.DateWithWeekday(Model.Date, L)]</h1>
-    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm" aria-label="@L["後一天"]">›</a>
+    <a asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-secondary btn-sm" aria-label="@L["前一天"]">‹</a>
+    <h1 class="page-title mx-1">@L["{0}工作分配", DateText.DateWithWeekday(Model.Date, L)]</h1>
+    <a asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-secondary btn-sm" aria-label="@L["後一天"]">›</a>
     @if (Model.Date != Model.Today)
     {
         <a asp-action="Index" class="btn btn-link btn-sm">@L["回到今天"]</a>
@@ -25,7 +25,7 @@
         <a asp-controller="Tasks" asp-action="Create" asp-route-date="@d" class="btn btn-primary btn-sm ms-auto">＋ @L["新增工作"]</a>
         @if (Model.Board.Count > 0)
         {
-            <button type="button" id="break-add" class="btn btn-outline-primary btn-sm">＋ @L["新增休息"]</button>
+            <button type="button" id="break-add" class="btn btn-secondary btn-sm">＋ @L["新增休息"]</button>
         }
     }
 </div>
@@ -47,7 +47,7 @@ else
                 <div class="d-flex gap-2 align-items-start">
                     <textarea id="note" name="content" class="form-control form-control-sm" rows="2" maxlength="2000"
                               placeholder="@L["交接事項、注意事項…（沒登入的人也看得到）"]">@Model.Note</textarea>
-                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">@L["儲存備註"]</button>
+                    <button type="submit" class="btn btn-secondary btn-sm text-nowrap">@L["儲存備註"]</button>
                 </div>
             </div>
         </form>
@@ -61,7 +61,7 @@ else
     {
         <div class="alert alert-info d-flex align-items-center gap-3">
             <span>@L["這一天還沒有班表。"]</span>
-            @if (canEdit) { <a class="btn btn-primary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">@L["產生班表"]</a> }
+            @if (canEdit) { <a class="btn btn-secondary btn-sm" asp-area="Admin" asp-controller="Generate" asp-action="Index">@L["產生班表"]</a> }
         </div>
     }
     else

@@ -50,13 +50,13 @@
 }
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-outline-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
-    <h1 class="h4 mb-0 mx-1">@DateText.Month(Model.First, L)</h1>
-    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-outline-secondary btn-sm" aria-label="@L["下個月"]">›</a>
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" class="btn btn-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
+    <h1 class="page-title mx-1">@DateText.Month(Model.First, L)</h1>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" class="btn btn-secondary btn-sm" aria-label="@L["下個月"]">›</a>
     <a asp-action="Index" class="btn btn-link btn-sm">@L["本月"]</a>
     @* 顏色對照表：平常收起來，按右上角的小圖示才展開 *@
     <div class="dropdown ms-auto">
-        <button type="button" class="btn btn-outline-secondary btn-sm legend-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+        <button type="button" class="btn btn-secondary btn-sm legend-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                 aria-expanded="false" title="@L["顏色對照表"]" aria-label="@L["顏色對照表"]">
             <span class="legend-dots" aria-hidden="true">@foreach (var (_, color) in legend.Take(4)) {<i style="background:@color"></i>}</span>
             <span class="ms-1 align-middle">@L["班別顏色對照"]</span>

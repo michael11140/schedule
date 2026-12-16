@@ -6,17 +6,17 @@
     var showInactive = (bool)ViewBag.ShowInactive;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["人員"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["人員"]</h1>
     <a asp-action="Create" class="btn btn-primary btn-sm">@L["新增人員"]</a>
     <a asp-action="Index" asp-route-showInactive="@(!showInactive)" class="ms-auto small">
         @(showInactive ? L["只看在職"] : L["也顯示離職人員"])
     </a>
 </div>
 
-<div class="card">
+<div class="table-card">
     <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
+        <thead>
             <tr><th>@L["工號"]</th><th>@L["姓名"]</th><th>@L["人員類別"]</th><th>@L["目前班組"]</th><th>@L["班別時段"]</th><th>@L["期間"]</th><th>@L["狀態"]</th><th></th></tr>
         </thead>
         <tbody>
@@ -35,7 +35,7 @@
                 <td>@(p?.ShiftCode ?? "—")</td>
                 <td class="small">@(p is null ? "" : L["{0} ～ {1}", DateText.Date(p.StartDate), p.EndDate is null ? L["至今"].Value : DateText.Date(p.EndDate.Value)].Value)</td>
                 <td>@(e.IsActive ? L["在職"] : L["離職"])</td>
-                <td class="text-end"><a asp-action="Edit" asp-route-id="@e.EmpNo" class="btn btn-outline-secondary btn-sm">@L["編輯／調班組"]</a></td>
+                <td class="text-end"><a asp-action="Edit" asp-route-id="@e.EmpNo" class="btn btn-secondary btn-sm">@L["編輯／調班組"]</a></td>
             </tr>
         }
         </tbody>

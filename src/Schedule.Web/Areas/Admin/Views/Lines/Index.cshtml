@@ -6,8 +6,8 @@
     var selected = (Line?)ViewBag.Selected;
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@L["產線與機台"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["產線與機台"]</h1>
 </div>
 
 <div class="row g-4">
@@ -15,7 +15,7 @@
         <div class="card">
             <div class="card-header d-flex align-items-center">
                 @L["產線"]
-                <a asp-action="CreateLine" class="btn btn-primary btn-sm ms-auto">@L["新增產線"]</a>
+                <a asp-action="CreateLine" class="btn btn-secondary btn-sm ms-auto">@L["新增產線"]</a>
             </div>
             <div class="list-group list-group-flush">
                 @if (Model.Count == 0)
@@ -47,7 +47,7 @@
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 align-middle">
-                        <thead class="table-light"><tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["機台類型"]</th><th>@L["狀態"]</th><th></th></tr></thead>
+                        <thead><tr><th>@L["代碼"]</th><th>@L["名稱"]</th><th>@L["機台類型"]</th><th>@L["狀態"]</th><th></th></tr></thead>
                         <tbody>
                         @if (selected.Equipments.Count == 0)
                         {
@@ -60,7 +60,7 @@
                                 <td>@LocalizedName.Of(e.Name, e.NameEn)</td>
                                 <td>@(e.EquipType ?? "—")</td>
                                 <td>@(e.IsActive ? L["使用中"] : L["停用"])</td>
-                                <td class="text-end"><a asp-action="EditEquipment" asp-route-id="@e.Code" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a></td>
+                                <td class="text-end"><a asp-action="EditEquipment" asp-route-id="@e.Code" class="btn btn-secondary btn-sm">@L["編輯"]</a></td>
                             </tr>
                         }
                         </tbody>

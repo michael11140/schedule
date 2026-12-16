@@ -10,15 +10,15 @@
     var canEdit = User.Identity?.IsAuthenticated == true;   // 沒登入只能看清單，不能新增、修改、刪除
 }
 
-<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <h1 class="h4 mb-0 me-2">@L["請假"]</h1>
+<div class="page-header">
+    <h1 class="page-title">@L["請假"]</h1>
     @if (canEdit) { <a asp-action="Create" asp-route-date="@Model.NewDate.ToString("yyyy-MM-dd")" class="btn btn-primary btn-sm">＋ @L["新增請假"]</a> }
 </div>
 
 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
+    <a asp-action="Index" asp-route-year="@prev.Year" asp-route-month="@prev.Month" asp-route-emp="@Model.Emp" class="btn btn-secondary btn-sm" aria-label="@L["上個月"]">‹</a>
     <h2 class="h5 mb-0 mx-1">@L["{0}請假", DateText.Month(Model.First, L)]</h2>
-    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-outline-secondary btn-sm" aria-label="@L["下個月"]">›</a>
+    <a asp-action="Index" asp-route-year="@next.Year" asp-route-month="@next.Month" asp-route-emp="@Model.Emp" class="btn btn-secondary btn-sm" aria-label="@L["下個月"]">›</a>
     <form method="get" asp-action="Index" class="ms-auto">
         <input type="hidden" name="year" value="@Model.First.Year" />
         <input type="hidden" name="month" value="@Model.First.Month" />
@@ -34,9 +34,9 @@
 
 <div class="row g-4">
     <div class="col-xl-8">
-        <div class="card table-responsive">
+        <div class="table-card">
             <table class="table table-hover mb-0 align-middle">
-                <thead class="table-light">
+                <thead>
                     <tr><th>@L["日期"]</th><th>@L["人員"]</th><th>@L["假別"]</th><th>@L["時間"]</th><th class="text-end">@L["時數"]</th><th>@L["備註"]</th><th></th></tr>
                 </thead>
                 <tbody>
@@ -60,7 +60,7 @@
                         <td class="text-end text-nowrap">
                             @if (canEdit)
                             {
-                                <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-outline-secondary btn-sm">@L["編輯"]</a>
+                                <a asp-action="Edit" asp-route-id="@r.Leave.Id" class="btn btn-secondary btn-sm">@L["編輯"]</a>
                                 <form asp-action="Delete" asp-route-id="@r.Leave.Id" method="post" class="d-inline"
                                       data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的{4}？", r.Name, DateText.Date(r.Leave.WorkDate), r.Leave.StartTime.ToString("HH:mm"), r.Leave.EndTime.ToString("HH:mm"), LocalizedName.Of(r.Type, L["請假"].Value)]">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>

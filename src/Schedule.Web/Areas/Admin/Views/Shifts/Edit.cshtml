@@ -13,8 +13,8 @@
     };
 }
 
-<div class="d-flex align-items-center mb-3 gap-3">
-    <h1 class="h4 mb-0">@(Model.IsNew ? L["新增班別"].Value : L["編輯：{0}", Model.Name].Value)</h1>
+<div class="page-header">
+    <h1 class="page-title">@(Model.IsNew ? L["新增班別"].Value : L["編輯：{0}", Model.Name].Value)</h1>
     <a asp-action="Index" class="ms-auto small">@L["回班別清單"]</a>
 </div>
 
