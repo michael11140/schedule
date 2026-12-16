@@ -64,9 +64,9 @@ public class ScheduleController(AppDbContext db, TimeProvider clock, IStringLoca
         var tasks = (await db.Tasks.Where(t => t.WorkDate >= first && t.WorkDate <= last)
                 .Include(t => t.Item).Include(t => t.Line).Include(t => t.Equipment).Include(t => t.Assignees)
                 .AsSplitQuery().ToListAsync())
-            .OrderBy(t => t.StartTime is null ? 0 : 1).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
+            .OrderBy(t => t.StartTime is null ? 0 : 1).ThenBy(t => t.StartDate).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
             .SelectMany(t => t.Assignees.Select(x => (Key: (x.EmpNo, t.WorkDate),
-                Text: $"{TaskTimeline.TimeText(t.StartTime, t.EndTime, L)} {TasksController.Label(t)}"
+                Text: $"{TaskTimeline.TimeText(t, L)} {TasksController.Label(t)}"
                     + (string.IsNullOrEmpty(t.Description) ? "" : L["（{0}）", t.Description].Value))))
             .GroupBy(x => x.Key)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Text).ToList());

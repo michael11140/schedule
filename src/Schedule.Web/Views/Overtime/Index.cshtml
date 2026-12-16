@@ -48,7 +48,7 @@
                         <td class="text-nowrap">@DateText.Date(r.Ot.WorkDate) <span class="text-muted small">@DateText.Weekday(r.Ot.WorkDate.DayOfWeek, L)</span></td>
                         <td class="text-nowrap">@r.Name <span class="text-muted small">@r.Ot.EmpNo</span></td>
                         <td><span class="day-pill" style="background:@r.Day.Color">@r.Day.Name</span></td>
-                        <td class="text-nowrap">@r.Ot.StartTime.ToString("HH:mm")–@r.Ot.EndTime.ToString("HH:mm")</td>
+                        <td class="text-nowrap">@TimeRange.Text(r.Ot.StartDate, r.Ot.StartTime, r.Ot.EndDate, r.Ot.EndTime)</td>
                         <td class="text-end text-muted">@(r.Ot.BreakMinutes > 0 ? r.Ot.BreakMinutes.ToString() : "—")</td>
                         <td class="text-end">@OvertimeCalculator.Format(r.Hours)</td>
                         <td class="small">@r.Ot.Note</td>
@@ -57,7 +57,7 @@
                             {
                                 <a asp-action="Edit" asp-route-id="@r.Ot.Id" class="btn btn-secondary btn-sm">@L["編輯"]</a>
                                 <form asp-action="Delete" asp-route-id="@r.Ot.Id" method="post" class="d-inline"
-                                      data-confirm="@L["確定刪除 {0} {1} {2}–{3} 的加班？", r.Name, DateText.Date(r.Ot.WorkDate), r.Ot.StartTime.ToString("HH:mm"), r.Ot.EndTime.ToString("HH:mm")]">
+                                      data-confirm="@L["確定刪除 {0} {1} {2} 的加班？", r.Name, DateText.Date(r.Ot.WorkDate), TimeRange.Text(r.Ot.StartDate, r.Ot.StartTime, r.Ot.EndDate, r.Ot.EndTime)]">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">@L["刪除"]</button>
                                 </form>
                             }

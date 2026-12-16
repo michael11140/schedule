@@ -42,9 +42,19 @@
                     </div>
                 </div>
                 <div class="col-sm-3 tk-time">
+                    <label class="form-label" for="Input_StartDate">@L["開始日期"]</label>
+                    <input type="date" id="Input_StartDate" name="Input.StartDate" value="@((Model.Input.StartDate ?? date).ToString("yyyy-MM-dd"))" class="form-control" />
+                    <span asp-validation-for="Input.StartDate" class="text-danger small d-block"></span>
+                </div>
+                <div class="col-sm-3 tk-time">
                     <label class="form-label">@L["開始時間"]</label>
                     <partial name="_QuarterTime" model='new QuarterTimeModel("Input.Start", "Input_Start", Model.Input.Start, 5)' />
                     <span asp-validation-for="Input.Start" class="text-danger small d-block"></span>
+                </div>
+                <div class="col-sm-3 tk-time">
+                    <label class="form-label" for="Input_EndDate">@L["結束日期"]</label>
+                    <input type="date" id="Input_EndDate" name="Input.EndDate" value="@((Model.Input.EndDate ?? date).ToString("yyyy-MM-dd"))" class="form-control" />
+                    <span asp-validation-for="Input.EndDate" class="text-danger small d-block"></span>
                 </div>
                 <div class="col-sm-3 tk-time">
                     <label class="form-label">@L["結束時間"]</label>
@@ -112,7 +122,7 @@
                         <div class="ot-people border-0 p-0" style="max-height:none">
                             @foreach (var p in g.People)
                             {
-                                <label class="ot-person @(p.Working ? "" : "off")" data-q="@p.Name.ToLowerInvariant() @p.EmpNo.ToLowerInvariant()">
+                                <label class="ot-person @(p.Working ? "" : "off")" data-q="@p.Name.ToLowerInvariant() @p.EmpNo.ToLowerInvariant()" data-shift-start="@p.ShiftStart" data-shift-end="@p.ShiftEnd">
                                     <input type="checkbox" class="form-check-input mt-0" name="Input.EmpNos" value="@p.EmpNo" checked="@Model.Input.EmpNos.Contains(p.EmpNo)" />
                                     <span>@p.Name <small class="text-muted">@p.EmpNo</small></span>
                                     @if (!string.IsNullOrEmpty(p.Info)) { <small class="ms-auto text-muted text-truncate" title="@p.Info">@p.Info</small> }
@@ -169,7 +179,7 @@
     const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
 
     function syncTimes() {
-        times.forEach(t => t.querySelectorAll('select').forEach(s => s.disabled = whole.checked));
+        times.forEach(t => t.querySelectorAll('select, input[type=date]').forEach(s => s.disabled = whole.checked));
     }
 
     // 機台：只列出所選產線的
@@ -212,13 +222,32 @@
     }
 
     whole.addEventListener('change', syncTimes);
-    // 開始時間改了、結束還沒填或早於開始：結束自動帶一小時後
-    document.getElementById('Input_Start').addEventListener('input', e => {
-        const s = e.target.value, end = document.getElementById('Input_End').value;
-        if (s && (!end || end <= s)) {
-            const [h, m] = s.split(':').map(Number);
-            qtimeSet('Input_End', `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-        }
+    // 開始、結束的日期＋時間（和請假表單一樣）：改開始日期，結束日期跟著移動同樣天數；
+    // 派的人班別跨午夜時，選的時間早於到班時間就自動算隔天；結束不晚於開始就算隔天
+    const startDate = document.getElementById('Input_StartDate');
+    const endDate = document.getElementById('Input_EndDate');
+    const startTime = document.getElementById('Input_Start');
+    const endTime = document.getElementById('Input_End');
+    // 勾選的人如果都是同一個班別，回傳它的到班、離班；沒勾或班別不同回傳 null
+    function sharedShift() {
+        const ws = [...document.querySelectorAll('.tk-people input:checked')].map(cb => cb.closest('.ot-person').dataset).filter(d => d.shiftStart);
+        if (!ws.length || ws.some(d => d.shiftStart !== ws[0].shiftStart || d.shiftEnd !== ws[0].shiftEnd)) return null;
+        return { start: ws[0].shiftStart, end: ws[0].shiftEnd };
+    }
+    const range = datedRange({
+        day: () => date.value,
+        startDate, endDate, start: startTime, end: endTime,
+        shift: sharedShift,
+        // 開始時間改了、結束還沒填或不晚於開始：結束自動帶一小時後
+        onStart: () => {
+            if (!startTime.value) return;
+            const s = range.at(startDate.value, startTime.value);
+            if (!endTime.value || range.at(endDate.value, endTime.value) <= s) {
+                const e = new Date(s + 3600000);
+                endDate.value = e.toISOString().slice(0, 10);
+                qtimeSet('Input_End', e.toISOString().slice(11, 16));
+            }
+        },
     });
     line.addEventListener('change', () => fillEquip(''));
     equip.addEventListener('change', () => fillItems());

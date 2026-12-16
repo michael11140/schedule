@@ -32,6 +32,72 @@ window.t = (key, ...args) => {
         box.querySelectorAll('select').forEach(s => s.addEventListener('change', () => sync(box))));
 })();
 
+// 開始、結束的「日期＋時間」欄位（新增加班、修改加班、新增修改工作共用，和請假表單一樣的操作）：
+// opts = { day: () => 'yyyy-MM-dd'（所屬日）, startDate, endDate（日期欄位）, start, end（_QuarterTime 的隱藏欄位）,
+//          shift: () => ({ start: 'HH:mm', end: 'HH:mm' }) 或 null（目前選的人的班別）, onStart, onChange }
+// 1. 改開始日期 → 結束日期跟著移動同樣天數（結束不早於開始）。
+// 2. 班別跨午夜（離班不晚於到班）的人，選的開始時間早於到班時間就自動把開始日期設成隔天，否則是所屬日。
+// 3. 改結束時間 → 結束日期設成「不早於開始日期、且結束晚於開始」的最早一天（例如 22:00 開始、02:00 結束就是隔天）；
+//    開始時間改了讓結束不晚於開始時，結束日期也照這個規則調整。
+// 4. 所屬日（opts.day()）改了，呼叫回傳物件的 dayChanged()，開始、結束日期跟著移動同樣天數。
+// 回傳 { at(日期, 時間) → 毫秒（UTC 算，只用來比大小）, addDays, dayChanged }。
+window.datedRange = opts => {
+    const { startDate, endDate, start, end } = opts;
+    const minutes = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const dayMs = d => Date.parse(d + 'T00:00:00Z');
+    const at = (d, t) => dayMs(d) + minutes(t) * 60000;
+    const addDays = (d, n) => new Date(dayMs(d) + n * 86400000).toISOString().slice(0, 10);
+    const diffDays = (a, b) => Math.round((dayMs(a) - dayMs(b)) / 86400000);
+    const changed = () => opts.onChange?.();
+    let lastStartDate = startDate.value, lastDay = opts.day();
+    const crossing = sh => sh && sh.end <= sh.start;
+    // 不早於開始日期、且結束晚於開始的最早一天
+    const minEndDate = () => at(startDate.value, end.value) <= at(startDate.value, start.value) ? addDays(startDate.value, 1) : startDate.value;
+    const endInvalid = () => start.value && end.value && startDate.value && endDate.value && at(endDate.value, end.value) <= at(startDate.value, start.value);
+
+    startDate.addEventListener('change', () => {
+        if (lastStartDate && endDate.value && startDate.value) endDate.value = addDays(endDate.value, diffDays(startDate.value, lastStartDate));
+        if (!endDate.value || endDate.value < startDate.value) endDate.value = startDate.value;
+        lastStartDate = startDate.value;
+        changed();
+    });
+    endDate.addEventListener('change', changed);
+
+    start.addEventListener('input', () => {
+        const sh = opts.shift?.(), day = opts.day();
+        if (start.value && day && crossing(sh)) {
+            startDate.value = start.value < sh.start ? addDays(day, 1) : day;
+            lastStartDate = startDate.value;
+        }
+        if (endInvalid()) endDate.value = minEndDate();
+        opts.onStart?.();
+        changed();
+    });
+    end.addEventListener('input', () => {
+        const sh = opts.shift?.(), day = opts.day();
+        if (end.value && startDate.value) {
+            if (start.value) endDate.value = minEndDate();
+            else if (day && crossing(sh)) endDate.value = end.value < sh.start ? addDays(day, 1) : day;
+        }
+        changed();
+    });
+
+    return {
+        at, addDays,
+        dayChanged() {
+            const d = opts.day();
+            if (lastDay && d && lastDay !== d) {
+                const n = diffDays(d, lastDay);
+                if (startDate.value) startDate.value = addDays(startDate.value, n);
+                if (endDate.value) endDate.value = addDays(endDate.value, n);
+                lastStartDate = startDate.value;
+            }
+            lastDay = d;
+            changed();
+        },
+    };
+};
+
 // 刪除前確認（<form data-confirm="確定刪除這筆…？">）：按刪除時在頁面上跳出確認視窗（Bootstrap modal），
 // 按「確定刪除」才送出。不是刪除的（修改、重設密碼）加 data-confirm-ok="確定修改"，按鈕和標題改成那個字、按鈕變藍色。
 // 不用瀏覽器的 confirm()，因為有些瀏覽器（例如 Claude 桌面版內建瀏覽器）不顯示它、直接當成取消。
@@ -361,7 +427,7 @@ window.t = (key, ...args) => {
             if (!info.whole) {
                 const r = await decide(c, at, at + info.len, 'move');
                 if (!r) return;
-                data.start = fmt(r.a);
+                data.startMin = r.a;
                 if (r.overtime) data.overtime = 'true';
             }
             post(c.closest('.tv').dataset.copy, data);
@@ -456,7 +522,7 @@ window.t = (key, ...args) => {
                     // 拖到班外：問要不要報加班（是 → 新增頁「幫他報加班」先勾好；不用 → 時間切回班內）
                     const r = await decide(col, a, b, 'resize');
                     if (!r) { location.reload(); return; }
-                    const q = new URLSearchParams({ date: tv.dataset.date, emp: col.dataset.emp, start: fmt(r.a), end: fmt(r.b) });
+                    const q = new URLSearchParams({ date: tv.dataset.date, emp: col.dataset.emp, startMin: r.a, endMin: r.b });
                     if (r.overtime) q.set('overtime', 'true');
                     location.href = `${tv.dataset.create}?${q}`;
                 };
@@ -532,7 +598,7 @@ window.t = (key, ...args) => {
                         const r = await decide(target, at, at + info.len, 'move');
                         if (!r) return;
                         if (target === col && r.a === info.a && !r.overtime) return;
-                        if (r.a !== info.a) data.start = fmt(r.a);
+                        if (r.a !== info.a) data.startMin = r.a;
                         if (r.overtime) data.overtime = 'true';
                     }
                     post(target.closest('.tv').dataset.move, data);
@@ -582,7 +648,7 @@ window.t = (key, ...args) => {
                         [a, b] = [r.a, r.b];
                         draw();
                         if (a === orig[0] && b === orig[1]) return;
-                        const data = { id: bar.dataset.id, start: fmt(a), end: fmt(b), emp: col.dataset.emp };
+                        const data = { id: bar.dataset.id, startMin: a, endMin: b, emp: col.dataset.emp };
                         if (r.overtime) data.overtime = 'true';
                         post(tv.dataset.resize, data);
                     };
