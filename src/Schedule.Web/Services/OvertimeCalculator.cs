@@ -66,9 +66,13 @@ public static class OvertimeCalculator
         return (e - s) / 60m;
     }
 
-    /// <summary>一筆加班的時數：區間扣掉休息，最少 0。所有加班時數都用這個算（清單、月班表、統計、上限）。</summary>
+    /// <summary>有日期的區間分鐘數（結束 − 開始，跨午夜、跨日都算對）。</summary>
+    public static int Minutes(DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end) =>
+        (endDate.DayNumber - startDate.DayNumber) * 1440 + (end.Hour * 60 + end.Minute) - (start.Hour * 60 + start.Minute);
+
+    /// <summary>一筆加班的時數：（結束日期時間 − 開始日期時間）扣掉休息，最少 0。所有加班時數都用這個算（清單、月班表、統計、上限）。</summary>
     public static decimal Hours(Overtime o) =>
-        Math.Max(0, Hours(o.StartTime, o.EndTime) - o.BreakMinutes / 60m);
+        Math.Max(0, Minutes(o.StartDate, o.StartTime, o.EndDate, o.EndTime) / 60m - o.BreakMinutes / 60m);
 
     /// <summary>
     /// 加班預設的休息分鐘數：加班區間和班別的休息 1、2 重疊的分鐘數（跨夜也算；不讀 daily_breaks）。
@@ -76,16 +80,22 @@ public static class OvertimeCalculator
     /// </summary>
     public static int DefaultBreak(ShiftType? shift, TimeOnly start, TimeOnly end)
     {
-        if (shift is null) return 0;
         var (s, e) = Span(start, end);
+        return DefaultBreak(shift, s, e);
+    }
+
+    /// <summary>同上，區間用所屬日 0 點起算的分鐘（開始日期、結束日期換算出來的，可以是負的或超過 1440）。</summary>
+    public static int DefaultBreak(ShiftType? shift, int s, int e)
+    {
+        if (shift is null) return 0;
         var minutes = 0;
         foreach (var (bs, be) in new[] { (shift.Break1Start, shift.Break1End), (shift.Break2Start, shift.Break2End) })
         {
             if (bs is not { } b0 || be is not { } b1) continue;
             var (x, y) = Span(b0, b1);
             // 休息可能落在加班區間的前一天、當天或隔天（例如夜班 00:00–01:00 的休息）
-            foreach (var shift24 in new[] { -1440, 0, 1440 })
-                minutes += Math.Max(0, Math.Min(e, y + shift24) - Math.Max(s, x + shift24));
+            for (var day = (int)Math.Floor(s / 1440.0) - 1; day <= (int)Math.Floor(e / 1440.0) + 1; day++)
+                minutes += Math.Max(0, Math.Min(e, y + day * 1440) - Math.Max(s, x + day * 1440));
         }
         return minutes;
     }
@@ -97,7 +107,14 @@ public static class OvertimeCalculator
     {
         if (breakMinutes < 0 || breakMinutes % 15 != 0) return BreakCheck.NotQuarter;
         var (s, e) = Span(start, end);
-        return breakMinutes >= e - s ? BreakCheck.TooLong : BreakCheck.Ok;
+        return CheckBreak(e - s, breakMinutes);
+    }
+
+    /// <summary>同上，直接給區間長度（分鐘）；有日期的區間用這個。</summary>
+    public static BreakCheck CheckBreak(int lengthMinutes, int breakMinutes)
+    {
+        if (breakMinutes < 0 || breakMinutes % 15 != 0) return BreakCheck.NotQuarter;
+        return breakMinutes >= lengthMinutes ? BreakCheck.TooLong : BreakCheck.Ok;
     }
 
     /// <summary>同一天的兩段時間是否重疊（相接不算重疊）。</summary>

@@ -12,17 +12,17 @@ namespace Schedule.Web.Services;
 /// </summary>
 public static class OverlapChecker
 {
-    /// <summary>和 date 這天的 start～end 重疊的、這個人已登記的加班；沒有回傳 null。editingId＝修改時排除自己。</summary>
-    public static async Task<Overtime?> FindOvertime(AppDbContext db, string empNo, DateOnly date,
-        TimeOnly start, TimeOnly end, int? editingId = null)
+    /// <summary>和「開始日期＋開始時間 ～ 結束日期＋結束時間」重疊的、這個人已登記的加班；沒有回傳 null。editingId＝修改時排除自己。</summary>
+    public static async Task<Overtime?> FindOvertime(AppDbContext db, string empNo, DateOnly startDate,
+        TimeOnly start, DateOnly endDate, TimeOnly end, int? editingId = null)
     {
-        var from = date.AddDays(-1);
-        var to = date.AddDays(1);
         var near = await db.Overtimes.AsNoTracking()
-            .Where(o => o.EmpNo == empNo && o.WorkDate >= from && o.WorkDate <= to)
+            .Where(o => o.EmpNo == empNo && o.StartDate <= endDate && o.EndDate >= startDate)
             .ToListAsync();
-        return near.OrderBy(o => o.WorkDate).ThenBy(o => o.StartTime)
-            .FirstOrDefault(o => o.Id != editingId && TimeRange.Overlaps(date, start, end, o.WorkDate, o.StartTime, o.EndTime));
+        var (s, e) = TimeRange.Span(startDate, start, endDate, end);
+        return near.OrderBy(o => o.StartDate).ThenBy(o => o.StartTime)
+            .FirstOrDefault(o => o.Id != editingId
+                && TimeRange.Overlaps(s, e, o.StartDate.ToDateTime(o.StartTime), o.EndDate.ToDateTime(o.EndTime)));
     }
 
     /// <summary>和 date 這天的 start～end 重疊的、這個人已登記的請假；沒有回傳 null。editingId＝修改時排除自己。</summary>
@@ -47,8 +47,13 @@ public static class OverlapChecker
         return L["跟{0}已登記的{1} {2} 重疊", name, isLeave ? L["請假"].Value : L["加班"].Value, range].Value;
     }
 
-    public static string Message(IStringLocalizer L, string name, DateOnly checkedDate, Overtime o) =>
-        Message(L, name, false, checkedDate, o.WorkDate, o.StartTime, o.EndTime);
+    /// <summary>撞到的加班：跨日的帶開始、結束日期；同一天但不是檢查的那天，時間前面加日期。</summary>
+    public static string Message(IStringLocalizer L, string name, DateOnly checkedDate, Overtime o)
+    {
+        var range = TimeRange.Text(o.StartDate, o.StartTime, o.EndDate, o.EndTime);
+        if (o.StartDate == o.EndDate && o.StartDate != checkedDate) range = $"{DateText.ShortDate(o.StartDate)} {range}";
+        return L["跟{0}已登記的{1} {2} 重疊", name, L["加班"].Value, range].Value;
+    }
 
     public static string Message(IStringLocalizer L, string name, DateOnly checkedDate, Leave l) =>
         Message(L, name, true, checkedDate, l.WorkDate, l.StartTime, l.EndTime);

@@ -63,6 +63,30 @@ public static class TaskTimeline
             .First();
     }
 
+    /// <summary>某個日期時間在「所屬日」時間軸上的分鐘：（日期 − 所屬日）× 1440 ＋ 當天的分鐘。</summary>
+    public static int Minute(DateOnly workDate, DateOnly date, TimeOnly time)
+        => (date.DayNumber - workDate.DayNumber) * 1440 + time.Hour * 60 + time.Minute;
+
+    /// <summary>
+    /// 有日期的一段時間（加班、有時間的工作）放到時間軸上：不用再猜是哪一天，直接用開始、結束日期算。
+    /// 軸的 0 點是所屬日（workDate）的 0 點，所以夜班凌晨 02:00（隔天）是 1560。
+    /// </summary>
+    public static TimeSpanOnShift Span(DateOnly workDate, DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end)
+        => new(Minute(workDate, startDate, start), Minute(workDate, endDate, end));
+
+    /// <summary>一筆加班在時間軸上的位置。</summary>
+    public static TimeSpanOnShift Span(Overtime o) => Span(o.WorkDate, o.StartDate, o.StartTime, o.EndDate, o.EndTime);
+
+    /// <summary>一筆工作在這個班的時間軸上的位置：整個班＝班的到班～離班，有時間的用開始、結束日期算。</summary>
+    public static TimeSpanOnShift Span(ShiftType s, WorkTask t)
+        => t is { StartDate: { } sd, StartTime: { } st, EndDate: { } ed, EndTime: { } et }
+            ? Span(t.WorkDate, sd, st, ed, et)
+            : Span(s, null, null);
+
+    /// <summary>軸上的分鐘換回日期＋時間：日期 = 所屬日 + floor(分鐘 / 1440)。</summary>
+    public static (DateOnly Date, TimeOnly Time) FromMinute(DateOnly workDate, int minutes)
+        => (workDate.AddDays((int)Math.Floor(minutes / 1440.0)), At(minutes));
+
     /// <summary>某一段在整條時間軸（HourCount 列）上的起點、長度百分比（由上往下），超出的部分切掉。</summary>
     public static (double Left, double Width) Percent(ShiftType s, TimeSpanOnShift span) => Percent(Window(s), span);
 
@@ -149,6 +173,11 @@ public static class TaskTimeline
     public static bool Fits(IReadOnlyCollection<string> itemTypes, string? equipType)
         => itemTypes.Count == 0 || string.IsNullOrWhiteSpace(equipType)
            || itemTypes.Contains(equipType.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>畫面上顯示的時間文字：整個班；開始、結束同一天是 HH:mm–HH:mm，跨日是 12/15 22:00–12/16 02:00。</summary>
+    public static string TimeText(WorkTask t, IStringLocalizer L)
+        => t is { StartDate: { } sd, StartTime: { } st, EndDate: { } ed, EndTime: { } et }
+            ? TimeRange.Text(sd, st, ed, et) : L["整個班"].Value;
 
     /// <summary>畫面上顯示的時間文字：整個班或 HH:mm–HH:mm。</summary>
     public static string TimeText(TimeOnly? start, TimeOnly? end, IStringLocalizer L)

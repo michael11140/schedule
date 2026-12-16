@@ -25,7 +25,7 @@ public class OvertimeCalculatorTests
     }
 
     private static Overtime Ot(string emp, int day, TimeOnly s, TimeOnly e, int breakMinutes = 0) =>
-        new() { EmpNo = emp, WorkDate = D(day), StartTime = s, EndTime = e, BreakMinutes = breakMinutes };
+        TestOvertime.Make(emp, D(day), s, e, breakMinutes);
 
     [Theory]
     [InlineData(8, 0, 17, 0, 60, 8.0)]     // 休息日整班：9 小時扣休息 1 小時
@@ -78,7 +78,7 @@ public class OvertimeCalculatorTests
             }
         };
         var work = new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "DAY", AttendanceCode = "WORK" };
-        var ots = new[] { new Overtime { StartTime = T(17), EndTime = T(21) } };
+        var ots = new[] { TestOvertime.Make("E1", D(1), T(17), T(21)) };
 
         Assert.Equal(8m, OvertimeCalculator.ShiftWorkHours(shifts["DAY"]));
         Assert.Equal((12m, 12m), OvertimeCalculator.DayHours(work, shifts, ots));
@@ -100,8 +100,8 @@ public class OvertimeCalculatorTests
         };
         var overtimes = new[]
         {
-            new Overtime { EmpNo = "E1", WorkDate = D(1), StartTime = T(18), EndTime = T(20) },
-            new Overtime { EmpNo = "E1", WorkDate = D(3), StartTime = T(8), EndTime = T(17) }
+            TestOvertime.Make("E1", D(1), T(18), T(20)),
+            TestOvertime.Make("E1", D(3), T(8), T(17))
         };
 
         var totals = OvertimeCalculator.MonthTotals(attendances, overtimes, Shifts);
@@ -247,7 +247,7 @@ public class OvertimeCalculatorTests
             new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "DAY", AttendanceCode = Codes.Attendance.Work },
             new Attendance { EmpNo = "E1", WorkDate = D(2), ShiftCode = "NIGHT", AttendanceCode = Codes.Attendance.Work },
         };
-        var overtimes = new[] { new Overtime { EmpNo = "E1", WorkDate = D(1), StartTime = T(18), EndTime = T(18) .AddHours(5) } };
+        var overtimes = new[] { TestOvertime.Make("E1", D(1), T(18), T(23)) };
         var t = OvertimeCalculator.MonthTotals(attendances, overtimes, shifts)["E1"];
         Assert.Equal((40m, 50m, 70m), (t.Cap, t.AbnormalCap, t.FinalCap));
         Assert.Equal(OtLevel.Within, t.Level);
@@ -257,7 +257,7 @@ public class OvertimeCalculatorTests
     [Fact]
     public void MonthTotals_沒有班別時用預設上限()
     {
-        var t = OvertimeCalculator.MonthTotals([], [new Overtime { EmpNo = "E9", WorkDate = D(1), StartTime = T(8), EndTime = T(10) }], Shifts)["E9"];
+        var t = OvertimeCalculator.MonthTotals([], [TestOvertime.Make("E9", D(1), T(8), T(10))], Shifts)["E9"];
         Assert.Equal((46m, 60m, 80m), (t.Cap, t.AbnormalCap, t.FinalCap));
     }
 

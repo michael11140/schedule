@@ -70,7 +70,7 @@ public class OvertimeBreakTests
     {
         var shifts = new Dictionary<string, ShiftType> { ["DAY"] = Day };
         var att = new Attendance { EmpNo = "E1", WorkDate = new DateOnly(2026, 1, 3), ShiftCode = null, AttendanceCode = Codes.Attendance.Off };
-        var ot = new Overtime { EmpNo = "E1", WorkDate = att.WorkDate, StartTime = T(8), EndTime = T(17), BreakMinutes = 75 };
+        var ot = TestOvertime.Make("E1", att.WorkDate, T(8), T(17), 75);
 
         // 每日：休息日只算加班，9 小時扣 75 分鐘
         var (hours, _) = OvertimeCalculator.DayHours(att, shifts, [ot]);

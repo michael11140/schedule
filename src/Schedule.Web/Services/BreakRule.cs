@@ -15,7 +15,7 @@ public static class BreakRule
     public static List<TimeSpanOnShift> WorkWindows(ShiftType shift, IEnumerable<Overtime> overtimes, IEnumerable<Leave> leaves)
     {
         var all = new List<TimeSpanOnShift> { TaskTimeline.Span(shift, null, null) };
-        all.AddRange(overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime)));
+        all.AddRange(overtimes.Select(o => TaskTimeline.Span(o)));
         var result = Merge(all);
         foreach (var l in leaves)
             result = Subtract(result, TaskTimeline.Span(shift, l.StartTime, l.EndTime));

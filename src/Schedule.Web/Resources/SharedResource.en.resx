@@ -233,7 +233,7 @@
   <data name="登記後會超過每日工時上限（仍可登記）：" xml:space="preserve"><value>Over the daily hours limit after registering (can still register): </value></data>
   <data name="登記後會超過每月加班上限（仍可登記）：" xml:space="preserve"><value>Over the monthly overtime limit after registering (can still register): </value></data>
   <data name="確定刪除 {0} {1} {2}–{3} 的{4}？" xml:space="preserve"><value>Delete {4} for {0} on {1}, {2}–{3}?</value></data>
-  <data name="確定刪除 {0} {1} {2}–{3} 的加班？" xml:space="preserve"><value>Delete overtime for {0} on {1}, {2}–{3}?</value></data>
+  <data name="確定刪除 {0} {1} {2} 的加班？" xml:space="preserve"><value>Delete overtime for {0} on {1}, {2}?</value></data>
   <data name="確定刪除這筆加班？" xml:space="preserve"><value>Delete this overtime?</value></data>
   <data name="確定刪除這筆工作？派給的人都會一起取消。" xml:space="preserve"><value>Delete this task? It will be removed for everyone assigned.</value></data>
   <data name="確定刪除這筆請假？" xml:space="preserve"><value>Delete this leave?</value></data>
@@ -598,6 +598,9 @@
   <data name="目前的密碼不對" xml:space="preserve"><value>The current password is incorrect</value></data>
   <data name="管理員帳號已建立" xml:space="preserve"><value>Administrator account created</value></data>
   <data name="結束日期" xml:space="preserve"><value>End date</value></data>
+  <data name="請選結束日期" xml:space="preserve"><value>Select an end date</value></data>
+  <data name="最長 24 小時" xml:space="preserve"><value>The maximum length is 24 hours</value></data>
+  <data name="開始日期要在所屬日期的前一天到後一天之間" xml:space="preserve"><value>The start date must be within one day before or after the date</value></data>
   <data name="結束時間的分鐘只能選 00、15、30、45" xml:space="preserve"><value>End time minutes can only be 00, 15, 30 or 45</value></data>
   <data name="結束要晚於開始" xml:space="preserve"><value>End must be later than start</value></data>
   <data name="至少要有一段" xml:space="preserve"><value>At least one segment is required</value></data>

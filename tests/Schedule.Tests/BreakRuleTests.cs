@@ -110,7 +110,7 @@ public class BreakRuleTests
     public void WorkWindows_ShiftPlusOvertimeMinusLeave()
     {
         var day = new ShiftType { Code = "D", AttendStart = T(8), AttendEnd = T(17) };
-        var ot = new Overtime { StartTime = T(17), EndTime = T(19) };
+        var ot = TestOvertime.Make("E1", new DateOnly(2026, 1, 5), T(17), T(19));
         var leave = new Leave { StartTime = T(10), EndTime = T(11) };
         Assert.Equal([S(480, 600), S(660, 1140)], BreakRule.WorkWindows(day, [ot], [leave]));
     }

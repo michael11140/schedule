@@ -12,7 +12,7 @@ public class OverlapTests : DbTest
     private static readonly DateOnly Day = new(2026, 1, 5);
 
     private static Overtime Ot(string emp, DateOnly date, TimeOnly s, TimeOnly e) =>
-        new() { EmpNo = emp, WorkDate = date, StartTime = s, EndTime = e };
+        TestOvertime.Make(emp, date, s, e);
 
     private static Leave Lv(string emp, DateOnly date, TimeOnly s, TimeOnly e) =>
         new() { EmpNo = emp, WorkDate = date, LeaveCode = Codes.Attendance.Leave, StartTime = s, EndTime = e };
@@ -51,7 +51,7 @@ public class OverlapTests : DbTest
         db.Overtimes.Add(Ot(emp.EmpNo, Day, T(20), T(22)));
         await db.SaveChangesAsync();
 
-        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(22), T(23)));
+        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(22), Day, T(23)));
     }
 
     [DbFact]
@@ -75,7 +75,7 @@ public class OverlapTests : DbTest
         db.Overtimes.Add(Ot(emp.EmpNo, Day, T(18), T(20)));
         await db.SaveChangesAsync();
 
-        var hit = await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), T(21));
+        var hit = await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), Day, T(21));
         Assert.NotNull(hit);
         var L = new PassThroughLocalizer();
         Assert.Equal("跟小明已登記的加班 18:00–20:00 重疊", OverlapChecker.Message(L, "小明", Day, hit!));
@@ -90,8 +90,8 @@ public class OverlapTests : DbTest
         db.Overtimes.Add(ot);
         await db.SaveChangesAsync();
 
-        Assert.NotNull(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), T(21)));
-        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), T(21), ot.Id));
+        Assert.NotNull(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), Day, T(21)));
+        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day, T(19), Day, T(21), ot.Id));
     }
 
     [DbFact]
@@ -103,8 +103,8 @@ public class OverlapTests : DbTest
         await db.SaveChangesAsync();
 
         // 隔天凌晨 01:00–03:00 撞到前一天跨夜的 22:00–02:00
-        Assert.NotNull(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day.AddDays(1), T(1), T(3)));
-        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day.AddDays(1), T(2), T(4)));
+        Assert.NotNull(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day.AddDays(1), T(1), Day.AddDays(1), T(3)));
+        Assert.Null(await OverlapChecker.FindOvertime(db, emp.EmpNo, Day.AddDays(1), T(2), Day.AddDays(1), T(4)));
     }
 
     [DbFact]
@@ -116,7 +116,7 @@ public class OverlapTests : DbTest
         db.Overtimes.Add(Ot(a.EmpNo, Day, T(18), T(20)));
         await db.SaveChangesAsync();
 
-        Assert.Null(await OverlapChecker.FindOvertime(db, b.EmpNo, Day, T(18), T(20)));
+        Assert.Null(await OverlapChecker.FindOvertime(db, b.EmpNo, Day, T(18), Day, T(20)));
     }
 
     [DbFact]

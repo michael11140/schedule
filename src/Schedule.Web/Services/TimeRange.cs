@@ -23,6 +23,20 @@ public static class TimeRange
         return s1 < e2 && s2 < e1;
     }
 
+    /// <summary>有日期的一段：開始、結束 DateTime（結束要晚於開始）。</summary>
+    public static (DateTime Start, DateTime End) Span(DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end)
+        => (startDate.ToDateTime(start), endDate.ToDateTime(end));
+
+    /// <summary>兩段有日期的時間是否重疊；首尾相接不算。</summary>
+    public static bool Overlaps(DateTime s1, DateTime e1, DateTime s2, DateTime e2) => s1 < e2 && s2 < e1;
+
+    /// <summary>
+    /// 畫面顯示用：開始、結束同一天是 18:00–20:00，跨日要帶日期：12/15 22:00–12/16 02:00。
+    /// </summary>
+    public static string Text(DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end)
+        => startDate == endDate ? Text(start, end)
+            : $"{DateText.ShortDate(startDate)} {start:HH\\:mm}–{DateText.ShortDate(endDate)} {end:HH\\:mm}";
+
     /// <summary>畫面顯示用：18:00–20:00。</summary>
     public static string Text(TimeOnly start, TimeOnly end) => $"{start:HH\\:mm}–{end:HH\\:mm}";
 }

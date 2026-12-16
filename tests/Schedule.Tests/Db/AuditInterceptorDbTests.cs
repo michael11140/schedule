@@ -46,7 +46,7 @@ public class AuditInterceptorDbTests : DbTest
     private async Task<Overtime> AddOvertimeAsync(string empNo)
     {
         await using var db = CreateContext();
-        var ot = new Overtime { EmpNo = empNo, WorkDate = Day, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(20, 0) };
+        var ot = TestOvertime.Make(empNo, Day, new TimeOnly(18, 0), new TimeOnly(20, 0));
         db.Overtimes.Add(ot);
         await db.SaveChangesAsync();
         return ot;
@@ -205,7 +205,7 @@ public class AuditInterceptorDbTests : DbTest
 
         await using (var db = CreateContext())
         {
-            db.Overtimes.Add(new Overtime { EmpNo = empNo, WorkDate = Day, StartTime = new TimeOnly(18, 0), EndTime = new TimeOnly(20, 0) });
+            db.Overtimes.Add(TestOvertime.Make(empNo, Day, new TimeOnly(18, 0), new TimeOnly(20, 0)));
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         }
 

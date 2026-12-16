@@ -168,7 +168,9 @@ public class InputRulesTests
     public void 加班與請假_日期與時間必填()
     {
         Assert.True(Fails(new OvertimeInput(), "Date"));
+        Assert.True(Fails(new OvertimeInput(), "StartDate"));
         Assert.True(Fails(new OvertimeInput(), "Start"));
+        Assert.True(Fails(new OvertimeInput(), "EndDate"));
         Assert.True(Fails(new OvertimeInput(), "End"));
         Assert.True(Fails(new LeaveInput(), "From"));
     }

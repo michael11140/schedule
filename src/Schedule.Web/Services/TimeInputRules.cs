@@ -20,4 +20,23 @@ public static class TimeInputRules
         if (!allowSame && start is { } s0 && end is { } e0 && s0 == e0) list.Add(Problem.StartEqualsEnd);
         return list;
     }
+
+    public enum RangeProblem { EndNotAfterStart, TooLong, StartDateOutOfRange }
+
+    /// <summary>一段加班、工作最長幾分鐘（24 小時）。</summary>
+    public const int MaxRangeMinutes = 1440;
+
+    /// <summary>
+    /// 檢查有日期的一段（加班、有時間的工作）：開始日期要在所屬日（workDate）前一天～後一天，
+    /// 結束要晚於開始（結束日期時間 &gt; 開始日期時間），長度最多 24 小時。
+    /// </summary>
+    public static List<RangeProblem> CheckRange(DateOnly workDate, DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end)
+    {
+        var list = new List<RangeProblem>();
+        if (Math.Abs(startDate.DayNumber - workDate.DayNumber) > 1) list.Add(RangeProblem.StartDateOutOfRange);
+        var minutes = OvertimeCalculator.Minutes(startDate, start, endDate, end);
+        if (minutes <= 0) list.Add(RangeProblem.EndNotAfterStart);
+        else if (minutes > MaxRangeMinutes) list.Add(RangeProblem.TooLong);
+        return list;
+    }
 }

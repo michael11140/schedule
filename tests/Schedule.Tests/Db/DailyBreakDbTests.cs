@@ -263,7 +263,7 @@ public class DailyBreakDbTests : DbTest
         var lt = new LeaveType { Code = "T" + Rnd, Name = "測試假" };
         db.LeaveTypes.Add(lt);
         db.Leaves.Add(new Leave { EmpNo = s.Emp.EmpNo, WorkDate = D1, LeaveCode = lt.Code, StartTime = T(9), EndTime = T(11) });
-        db.Overtimes.Add(new Overtime { EmpNo = s.Emp.EmpNo, WorkDate = D1, StartTime = T(17), EndTime = T(19) });
+        db.Overtimes.Add(TestOvertime.Make(s.Emp.EmpNo, D1, T(17), T(19)));
         await db.SaveChangesAsync();
 
         async Task<(decimal Leave, decimal Day, decimal Fixed, decimal Registered, decimal Total)> Measure()
