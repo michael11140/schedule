@@ -68,8 +68,23 @@ public class BreakRuleTests
     {
         // 08:00–10:00＋11:00–13:00（10:00–11:00 請假）共 4 小時 → 不違反
         Assert.Empty(BreakRule.Check([S(480, 600), S(660, 780)], []));
-        // 08:00–11:00＋12:00–15:00 共 6 小時 → 工作累計到 4 小時（13:00 ＋ 休完）就違反
-        Assert.Equal([S(480, 780)], BreakRule.Check([S(480, 660), S(720, 900)], []));
+        // 08:00–11:00＋12:00–15:00（11:00–12:00 請假）：請假的 1 小時算休息、歸零，兩段各 3 小時 → 不違反
+        Assert.Empty(BreakRule.Check([S(480, 660), S(720, 900)], []));
+        // 請假只有 15 分鐘（不夠 30）：08:00–11:00＋11:15–14:15 連續工作 6 小時 → 違反
+        Assert.Equal([S(480, 735)], BreakRule.Check([S(480, 660), S(675, 855)], []));
+    }
+
+    [Fact]
+    public void GapBetweenWorkWindows_CountsAsRest()
+    {
+        // 夜間加班到 03:30（-30..210）、班 07:30–11:30（450..690）：中間空檔算休息，不會連成 8 小時
+        Assert.Empty(BreakRule.Check([S(-30, 210), S(450, 690)], []));
+        Assert.Empty(BreakRule.LongStretches([S(-30, 210), S(450, 690)], []));
+        // 空檔只有 15 分鐘（不夠 30）：08:00–10:00＋10:15–13:00 工作照樣累計
+        Assert.Equal([S(480, 735)], BreakRule.Check([S(480, 600), S(615, 780)], []));
+        Assert.Equal([(S(480, 780), 285)], BreakRule.LongStretches([S(480, 600), S(615, 780)], []));
+        // 空檔剛好 30 分鐘就歸零
+        Assert.Empty(BreakRule.Check([S(480, 600), S(630, 870)], []));
     }
 
     [Fact]

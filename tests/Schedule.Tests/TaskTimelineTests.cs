@@ -125,6 +125,44 @@ public class TaskTimelineTests
     }
 
     [Fact]
+    public void Window_IncludesTaskAfterShift_FullHeight()
+    {
+        // 日班 08:00–17:30，工作排到 22:00–23:00：範圍延長到 23:00，色塊高度不被切掉
+        var task = TaskTimeline.Span(Day, T(22), T(23));
+        Assert.Equal(new TimeSpanOnShift(22 * 60, 23 * 60), task);
+        var w = TaskTimeline.Window(Day, [task]);
+        Assert.Equal(new TimeSpanOnShift(8 * 60, 23 * 60), w);
+        var (top, height) = TaskTimeline.Percent(w, task);
+        Assert.Equal(14.0 / 15 * 100, top, 6);
+        Assert.Equal(1.0 / 15 * 100, height, 6);
+    }
+
+    [Fact]
+    public void Window_IncludesTaskBeforeShift_FullHeight()
+    {
+        // 日班 08:00–17:30，工作排在 05:10–06:00：往前補到整點（05:00），高度完整
+        var task = TaskTimeline.Span(Day, T(5, 10), T(6));
+        var w = TaskTimeline.Window(Day, [task]);
+        Assert.Equal(5 * 60, w.Start);
+        Assert.Equal(T(5), TaskTimeline.Hours(w)[0]);
+        var total = TaskTimeline.HourCount(w) * 60.0;
+        var (top, height) = TaskTimeline.Percent(w, task);
+        Assert.Equal(10 / total * 100, top, 6);
+        Assert.Equal(50 / total * 100, height, 6);
+    }
+
+    [Fact]
+    public void Window_TaskAtLateNight_ShowsAtItsRealTime()
+    {
+        // 23:30–00:30 離日班最近的是下班後（1410–1470）：範圍延長到 00:30，高度完整
+        var task = TaskTimeline.Span(Day, T(23, 30), T(0, 30));
+        var w = TaskTimeline.Window(Day, [task]);
+        Assert.Equal(1470, w.End);
+        var (_, height) = TaskTimeline.Percent(w, task);
+        Assert.Equal(60.0 / (TaskTimeline.HourCount(w) * 60) * 100, height, 6);
+    }
+
+    [Fact]
     public void Uncovered_GivesOvertimeToReport_RoundedTo15()
     {
         var shift = TaskTimeline.Span(Day, null, null);   // 08:00–17:30

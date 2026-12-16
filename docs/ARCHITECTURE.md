@@ -334,7 +334,7 @@
 
 - **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，5 分鐘為單位，開始≠結束。
 - **提醒（照樣存）**：`Report` 存檔後檢查每個被派的人：時間超出他的班、和他同時段的其他工作重疊，放進 `TempData["Warning"]`（黃色訊息）。
-- `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）；組裡有人這天登記了加班（`Attendance.Overtimes`），時間範圍用 [TaskTimeline.Window](#s-tasktimeline) 往前、往後延長，延長出來的部分是 `Off`（灰底），加班的人那段是 `Overtimes`（半透明綠色斜紋，蓋在工作色塊上），標題加註「加班從／到 HH:mm」。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班（[Covered](#s-tasktimeline)：班加上這個人的加班時段都算在內）；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
+- `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）；組裡有人這天登記了加班（`Attendance.Overtimes`）或有人的工作排在班外，時間範圍用 [TaskTimeline.Window](#s-tasktimeline) 往前、往後延長，延長出來的部分是 `Off`（灰底），加班的人那段是 `Overtimes`（半透明綠色斜紋，蓋在工作色塊上），標題加註「加班從／到 HH:mm」。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班（[Covered](#s-tasktimeline)：班加上這個人的加班時段都算在內）；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
@@ -381,7 +381,7 @@
 | `Delete(id)` POST | `/Breaks/Delete` | 刪除一段 |
 | `Restore(emp, date)` POST | `/Breaks/Restore` | 恢復預排：刪光這個人這天的休息，再依班別（[BreakPlan.FromShift](#s-breakplan)）寫回；分兩次存，因為資料庫的排除條件是逐筆檢查，新舊同時存在會互相撞 |
 
-- **檢查**（`Problem`）：[BreakPlan.Validate](#s-breakplan)（15 分鐘為單位、開始≠結束、最長 4 小時、整段在這天的時間範圍內，加班會讓範圍延長），再和同一個人前後一天的其他休息比重疊（[TimeRange.Overlaps](#s-overlap)）。**休息可以跟工作重疊，不擋**。資料庫的排除條件（23P01）擋下併發的重疊時回友善訊息。
+- **檢查**（`Problem`）：[BreakPlan.Validate](#s-breakplan)（15 分鐘為單位、開始≠結束、最長 4 小時、整段在這天的時間範圍內，加班、班外的工作會讓範圍延長；範圍和分配表一樣，用同班別全組的人算），再和同一個人前後一天的其他休息比重疊（[TimeRange.Overlaps](#s-overlap)）。**休息可以跟工作重疊，不擋**。資料庫的排除條件（23P01）擋下併發的重疊時回友善訊息。
 - **不影響時數**：請假、加班、統計的時數計算都不讀 `daily_breaks`；休息只用來畫分配表和提醒。
 
 <a id="c-audit"></a>
@@ -1217,7 +1217,7 @@ EF Core 和資料庫之間的橋樑。
 
 | 方法 | 做什麼 |
 |---|---|
-| `Window(shift, extra)` | 一張表的時間範圍：到班～離班，有加班時往前、往後延長（往前以整小時對齊到班時間，列的時間不變） |
+| `Window(shift, extra)` | 一張表的時間範圍：到班～離班，有加班或班外的工作時往前、往後延長（往前以整小時對齊到班時間，列的時間不變） |
 | `HourCount(shift 或 window)` | 要畫幾列：範圍的小時數，不滿一小時也算一列 |
 | `Hours(shift 或 window)` | 每一列的開始時間，每小時一列（夜班會跨過 00:00） |
 | `At(minutes)` | 時間軸上的分鐘換回時鐘時間 |
@@ -1278,7 +1278,7 @@ EF Core 和資料庫之間的橋樑。
 | 方法 | 做什麼 |
 |---|---|
 | `WorkWindows(shift, overtimes, leaves)` | 出勤區間：到班～離班加上加班，扣掉請假。這是出勤的時間，不是「工作任務」的時間 |
-| `Check(workWindows, breaks)` | 沿時間軸累計工作分鐘和休息分鐘（休息和工作重疊的部分算休息）；休息累計到 30 分鐘就歸零；工作超過 240 分鐘記一筆違反（每 4 小時一筆），之後重新開始。請假、不在出勤區間的時間不累計也不歸零 |
+| `Check(workWindows, breaks)` | 沿時間軸累計工作分鐘和休息分鐘（休息和工作重疊的部分算休息）；休息累計到 30 分鐘就歸零；工作超過 240 分鐘記一筆違反（每 4 小時一筆），之後重新開始。出勤區間內不是工作的分鐘（班和加班之間的空檔、請假）和休息一樣算休息，空檔滿 30 分鐘也會歸零 |
 | `LongStretches(workWindows, breaks)` | 畫面用：同一套累計規則，但回傳「中間沒休息滿 30 分鐘、工作超過 240 分鐘」的**整段連續工作**和其中的工作分鐘數（不含中間不滿 30 分鐘的休息），不切成每 4 小時一筆 |
 | `Merge`、`Subtract` | 區間的合併、扣除 |
 
@@ -1429,6 +1429,7 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `TaskTimelineTests.Fits_ItemTypesAgainstEquipment` | 工作項目和機台類型的對應 |
 | `TaskTimelineTests.Within_ChecksShiftBounds` | 工作時間是否在班內（含跨夜） |
 | `TaskTimelineTests.Window_ExtendsForOvertimeAfterShift` | 下班後加班，表往後延長 |
+| `TaskTimelineTests.Window_IncludesTaskAfterShift_FullHeight` 等 | 班外的工作讓範圍延長，色塊高度完整 |
 | `TaskTimelineTests.Window_ExtendsBeforeShift_AlignedToAttendStart` | 到班前加班，表往前延長、列的時間仍對齊 |
 | `TaskTimelineTests.Window_NightShiftOvertimeAfterMidnight` | 夜班下班後（隔天早上）加班 |
 | `TaskTimelineTests.Uncovered_GivesOvertimeToReport_RoundedTo15` | 超出班的部分、扣掉已登記的加班、到班前，都往外取整到 15 分鐘 |
@@ -1442,7 +1443,7 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `TimeRangeTests` | 時段重疊：同日、首尾相接不算、跨夜、前一天跨夜對隔天凌晨、不同天同時段 |
 | `OvertimeBreakTests` | `DefaultBreak`（沒重疊、包含兩段休息、部分重疊、跨夜班休息在隔天凌晨）、`CheckBreak`、每月上限與每日工時扣休息、`ShiftGuess` 當天優先再找前後最近 |
 | `BreakPlanTests` | 班別預排（兩段、只有一段、略過重疊或過長、跨午夜）、`IsAdjusted`（順序不同算相同、刪光算不同）、`Validate`（15 分鐘、開始≠結束、最長 4 小時、時間範圍、加班延長範圍） |
-| `BreakRuleTests` | 剛好 4 小時不違反、超過 4 小時違反、兩段 15 分鐘加起來算休息、休息歸零重算、休息和工作重疊、請假切開出勤區間、夜班跨午夜；`LongStretches` 整段與工作時數 |
+| `BreakRuleTests` | 剛好 4 小時不違反、超過 4 小時違反、兩段 15 分鐘加起來算休息、休息歸零重算、休息和工作重疊、請假切開出勤區間、出勤區間內的空檔算休息、夜班跨午夜；`LongStretches` 整段與工作時數 |
 | `AuditDiffTests` | 新增、修改只列有變的欄位、只有 `UpdatedAt` 變不產生紀錄、刪除保留完整內容、主鍵串接、可讀文字、產生班表摘要、`AuditScope.Suppress` 可巢狀、`IAudited` 剛好七種實體 |
 
 <a id="t-dbtests"></a>

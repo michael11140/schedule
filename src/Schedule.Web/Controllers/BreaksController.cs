@@ -117,7 +117,13 @@ public class BreaksController(AppDbContext db, IStringLocalizer<SharedResource> 
     /// <summary>驗證一段休息；有問題回傳訊息。ignoreId 是正在修改的那一筆（不跟自己比重疊）。</summary>
     private async Task<string?> Problem(Attendance a, ShiftType shift, TimeOnly start, TimeOnly end, int? ignoreId)
     {
-        var window = TaskTimeline.Window(shift, a.Overtimes.Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime)));
+        // 時間範圍要和分配表一樣：同班別這組所有人的加班、工作都算（見 TasksController.BuildBoard）
+        var group = (await TasksController.WorkingAttendances(db, a.WorkDate)).Where(x => x.ShiftCode == a.ShiftCode).ToList();
+        var empNos = group.Select(x => x.EmpNo).ToHashSet();
+        var extra = group.SelectMany(x => x.Overtimes).Select(o => TaskTimeline.Span(shift, o.StartTime, o.EndTime)).ToList();
+        extra.AddRange((await TasksController.TasksOf(db, a.WorkDate)).Where(t => t.Assignees.Any(x => empNos.Contains(x.EmpNo)))
+            .Select(t => TaskTimeline.Span(shift, t.StartTime, t.EndTime)));
+        var window = TaskTimeline.Window(shift, extra);
         if (BreakPlan.Validate(L, shift, window, start, end) is { } err) return err;
 
         // 跟同一個人其他休息比（含前後一天：跨夜的休息會蓋到隔天）

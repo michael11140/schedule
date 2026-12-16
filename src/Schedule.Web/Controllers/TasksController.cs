@@ -538,7 +538,10 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 // 加班的時段：表的時間範圍延長到涵蓋所有人的加班
                 var ots = g.ToDictionary(a => a.EmpNo, a => a.Overtimes.OrderBy(o => o.StartTime)
                     .Select(o => (Ot: o, Span: TaskTimeline.Span(shift, o.StartTime, o.EndTime))).ToList());
-                var window = TaskTimeline.Window(shift, ots.Values.SelectMany(l => l.Select(x => x.Span)));
+                // 這組每個人的工作時段：範圍也要涵蓋，班外的工作才能照實際時間、整段高度畫出來
+                var taskSpans = tasks.Where(t => t.Assignees.Any(x => ots.ContainsKey(x.EmpNo)))
+                    .Select(t => TaskTimeline.Span(shift, t.StartTime, t.EndTime)).ToList();
+                var window = TaskTimeline.Window(shift, ots.Values.SelectMany(l => l.Select(x => x.Span)).Concat(taskSpans));
                 TimeMark Mark(TimeSpanOnShift span, string color, string title)
                 {
                     var (top, height) = TaskTimeline.Percent(window, span);
@@ -592,8 +595,8 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 var otText = notes.Count > 0 ? L["（{0}）", string.Join(L["、"].Value, notes)].Value : "";
                 var breaks = BreakMarks(shift, L).Select(b => Mark(b.Span, "", b.Title)).ToList();
                 // 拖曳超過表的上下緣時，表可以再長出來，最多到某個人的每日工時上限（JavaScript 一次長一列）
-                var growMin = g.Min(a => ots[a.EmpNo].Select(x => x.Span.Start).Append(shiftSpan.Start).Min() - Math.Max(0, rooms[a.EmpNo].Day));
-                var growMax = g.Max(a => ots[a.EmpNo].Select(x => x.Span.End).Append(shiftSpan.End).Max() + Math.Max(0, rooms[a.EmpNo].Day));
+                var growMin = Math.Min(window.Start, g.Min(a => ots[a.EmpNo].Select(x => x.Span.Start).Append(shiftSpan.Start).Min() - Math.Max(0, rooms[a.EmpNo].Day)));
+                var growMax = Math.Max(window.Start + TaskTimeline.HourCount(window) * 60, g.Max(a => ots[a.EmpNo].Select(x => x.Span.End).Append(shiftSpan.End).Max() + Math.Max(0, rooms[a.EmpNo].Day)));
                 return new TaskShiftGroup(LocalizedName.Of(shift), $"{shift.AttendStart:HH\\:mm}–{shift.AttendEnd:HH\\:mm}{otText}", window.Start, growMin, growMax,
                     TaskTimeline.Hours(window), breaks, off, people);
             })

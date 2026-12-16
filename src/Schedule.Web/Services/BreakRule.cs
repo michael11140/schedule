@@ -25,7 +25,7 @@ public static class BreakRule
     /// <summary>
     /// 沿時間軸累計工作分鐘 w、休息分鐘 b（休息和工作重疊的那段算休息）；b ≥ 30 時 w、b 歸零；
     /// w 超過 240 時記一筆違反（起＝這輪開始，迄＝w 達 240 的時間點），之後重新開始一輪。
-    /// 請假、不在出勤區間的時間不算工作，只是不累計（不會自己歸零）。
+    /// 最早上班到最晚下班之間，不是工作的分鐘（班和加班之間的空檔、下班後、請假）和休息一樣算休息，所以空檔滿 30 分鐘也會歸零。
     /// </summary>
     public static List<TimeSpanOnShift> Check(IEnumerable<TimeSpanOnShift> workWindows, IEnumerable<TimeSpanOnShift> breaks)
     {
@@ -38,8 +38,8 @@ public static class BreakRule
         var end = work.Max(x => x.End);
         for (var m = work.Min(x => x.Start); m < end; m++)
         {
-            if (rest.Any(x => x.Start <= m && m < x.End)) b++;
-            else if (work.Any(x => x.Start <= m && m < x.End))
+            if (rest.Any(x => x.Start <= m && m < x.End) || !work.Any(x => x.Start <= m && m < x.End)) b++;
+            else
             {
                 if (w == 0) roundStart = m;
                 if (w == MaxWorkMinutes)
@@ -56,7 +56,7 @@ public static class BreakRule
 
     /// <summary>
     /// 畫面用：每一段「中間沒休息滿 30 分鐘」的連續工作，工作分鐘超過 240 的整段（起＝第一分鐘工作，迄＝最後一分鐘工作結束）
-    /// 和其中的工作分鐘數（不含中間不滿 30 分鐘的休息）。跟 Check 同一套累計規則，但不切成每 4 小時一筆。
+    /// 和其中的工作分鐘數（不含中間不滿 30 分鐘的休息）。跟 Check 同一套累計規則（出勤區間內不是工作的空檔也算休息），但不切成每 4 小時一筆。
     /// </summary>
     public static List<(TimeSpanOnShift Span, int WorkMinutes)> LongStretches(IEnumerable<TimeSpanOnShift> workWindows, IEnumerable<TimeSpanOnShift> breaks)
     {
@@ -74,8 +74,8 @@ public static class BreakRule
         var end = work.Max(x => x.End);
         for (var m = work.Min(x => x.Start); m < end; m++)
         {
-            if (rest.Any(x => x.Start <= m && m < x.End)) b++;
-            else if (work.Any(x => x.Start <= m && m < x.End))
+            if (rest.Any(x => x.Start <= m && m < x.End) || !work.Any(x => x.Start <= m && m < x.End)) b++;
+            else
             {
                 if (w == 0) start = m;
                 w++;
