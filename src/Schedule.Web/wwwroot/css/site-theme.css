@@ -736,3 +736,68 @@ textarea.form-control { height: auto; min-height: 80px; padding: 8px 10px; resiz
 .ot-lv3 { color: var(--danger); font-weight: 600; }
 .ot-scale { position: relative; height: 16px; font-size: 12px; line-height: 16px; color: var(--ink-subtle); white-space: nowrap; }
 .ot-scale > span { position: absolute; transform: translateX(-50%); }
+
+/* ==========================================================================
+   Timeline：排班／工作分配時間軸上的「休息」和「加班」。
+   做法參考 FullCalendar 的非上班時段與背景時段、When I Work 的班內休息：
+   - 一律用平的底色，不用斜線紋。
+   - 休息 = 淡灰底 + 上下細線 + 左上「休息 時間」小字。
+   - 加班 = 跟休息同一種「上下兩條線框住一段」的做法，但用黃色，而且整段壓在工作區塊上面：
+     半透明黃底 + 上下黃線 + 右上「加班 時間」小框。工作跨進加班時，那一段工作會一起變黃，一眼看得出留下來多久。
+   - 疊放順序：格線 < 休息 < 工作區塊 < 加班、警示 < 固定標頭。
+   ========================================================================== */
+.tl-col { position: relative; }
+.tl-overtime {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background-color: rgba(245, 200, 80, 0.16);
+  border-top: 1px solid var(--warning-line);
+  border-bottom: 1px solid var(--warning-line);
+  pointer-events: none;
+}
+.tl-break {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  background-color: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  pointer-events: none;
+}
+.tl-label {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-subtle);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tl-overtime .tl-label {
+  top: -9px;
+  left: auto;
+  right: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--warning);
+  background-color: var(--surface);
+  border: 1px solid var(--warning-line);
+  border-radius: 3px;
+}
+.tl-col .event { position: absolute; left: 4px; right: 4px; z-index: 4; overflow: hidden; }
+.tl-warning {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  width: 3px;
+  background-color: var(--warning-line);
+  border-radius: 2px;
+}
+.tl-warning .tl-label { left: auto; right: 8px; color: var(--warning); font-weight: 500; }
+.tl-head { position: sticky; top: 0; z-index: 10; background-color: var(--surface); }

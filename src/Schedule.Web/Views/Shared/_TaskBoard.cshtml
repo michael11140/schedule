@@ -62,7 +62,7 @@
                         }
                         @foreach (var o in p.Overtimes)
                         {
-                            <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>@L["加班"]</span></div>
+                            <div class="tv-ot" style="top:@P(o.Top)%;height:@P(o.Height)%" title="@o.Title"><span>@o.Title</span></div>
                         }
                         @* 連續工作超過 4 小時沒休息滿 30 分鐘的整段：右緣一條琥珀細線＋「N 小時未休息」，只提醒、滑鼠穿透 *@
                         @foreach (var v in breaks?.GetValueOrDefault(p.EmpNo)?.ViolationBlocks ?? [])
@@ -70,17 +70,17 @@
                             var range = $"{Schedule.Web.Services.TaskTimeline.At(v.Start):HH\\:mm}–{Schedule.Web.Services.TaskTimeline.At(v.End):HH\\:mm}";
                             <div class="tv-long" style="top:@P(v.Top)%;height:@P(v.Height)%" title="@range"><span>@L["{0} 小時未休息", v.Time]</span></div>
                         }
-                        @* 每日休息：灰底斜線、顯示起訖；獨立的 data-break-id（不跟工作色塊的 data-id 混用） *@
+                        @* 每日休息：平的淡灰底、上下細線、左上「休息 起訖」；獨立的 data-break-id（不跟工作色塊的 data-id 混用） *@
                         @foreach (var br in breaks?.GetValueOrDefault(p.EmpNo)?.Blocks ?? [])
                         {
                             var brTitle = $"{L["休息"]} {br.Time}";
                             if (Model.Editable)
                             {
-                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id" data-a="@br.Start" data-b="@br.End"><span class="tv-bgrip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-bgrip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-bmenu" role="button" tabindex="0" title="@L["更多：修改、刪除、恢復預排"]" aria-label="@L["更多"]">⋯</span><span class="tv-btime">@br.Time</span></div>
+                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id" data-a="@br.Start" data-b="@br.End"><span class="tv-bgrip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-bgrip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-bmenu" role="button" tabindex="0" title="@L["更多：修改、刪除、恢復預排"]" aria-label="@L["更多"]">⋯</span><span class="tv-blabel">@L["休息"] <span class="tv-btime">@br.Time</span></span></div>
                             }
                             else
                             {
-                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id"><span class="tv-btime">@br.Time</span></div>
+                                <div class="tv-break" style="top:@P(br.Top)%;height:@P(br.Height)%" title="@brTitle" data-break-id="@br.Id"><span class="tv-blabel">@L["休息"] <span class="tv-btime">@br.Time</span></span></div>
                             }
                         }
                         @foreach (var l in p.Leaves)
@@ -93,11 +93,11 @@
                             var cls = $"tv-bar {(b.Clash ? "clash" : "")} {(b.OutOfShift ? "outside" : "")}";
                             if (Model.Editable)
                             {
-                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" draggable="false"><span class="tv-grip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-grip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-menu" role="button" tabindex="0" title="@L["更多：修改、複製、刪除"]" aria-label="@L["更多"]">⋯</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
+                                <a asp-controller="Tasks" asp-action="Edit" asp-route-id="@b.Id" class="@cls" style="@style" title="@b.Title" data-id="@b.Id" draggable="false"><span class="tv-grip top" title="@L["上下拖曳改開始時間"]"></span><span class="tv-grip bottom" title="@L["上下拖曳改結束時間"]"></span><span class="tv-menu" role="button" tabindex="0" title="@L["更多：修改、複製、刪除"]" aria-label="@L["更多"]">⋯</span><span class="tv-label">@b.Label</span><span class="tv-time">@(b.Clash ? "⚠ " : "")<i class="tv-range">@b.Time</i></span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</a>
                             }
                             else
                             {
-                                <div class="@cls" style="@style" title="@b.Title"><span class="tv-time">@b.Time</span><span class="tv-label">@b.Label</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</div>
+                                <div class="@cls" style="@style" title="@b.Title"><span class="tv-label">@b.Label</span><span class="tv-time">@b.Time</span>@if (!string.IsNullOrEmpty(b.Note)) {<span class="tv-note">@b.Note</span>}</div>
                             }
                         }
                     </div>

@@ -87,18 +87,23 @@
 /* 工作分配表：每人一直行、每小時一橫列（_TaskBoard） */
 .tv-scroll { overflow: auto; max-height: 75vh; }
 .tv { display: grid; grid-template-columns: 56px repeat(var(--people), minmax(120px, 1fr)); min-width: calc(56px + var(--people) * 120px); }
-.tv-corner, .tv-name { position: sticky; top: 0; z-index: 2; background: var(--surface-muted); border-bottom: 1px solid var(--border); padding: .35rem .5rem; font-size: 13px; }
-.tv-corner { color: var(--ink-muted); font-size: 12px; }
-.tv-name { text-align: center; font-weight: 600; border-left: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-hours { display: grid; grid-template-rows: repeat(var(--hours), 40px); }
-.tv-hour { font-size: 12px; color: var(--ink-muted); padding: .1rem .4rem; border-top: 1px solid var(--border); }
-.tv-col { position: relative; display: grid; grid-template-rows: repeat(var(--hours), 40px); border-left: 1px solid var(--border); }
-.tv-slot { border-top: 1px solid var(--surface-subtle); }
-a.tv-slot:hover { background: rgba(67, 56, 202, .08); }
-/* 每日休息（每人自己的）：灰底斜線，半透明蓋在工作色塊上（休息可以跟工作重疊）；登入時可以拖曳（site.js 的「每日休息」區段） */
-.tv-break { position: absolute; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
-            background: repeating-linear-gradient(45deg, rgba(163, 163, 163, .38) 0 3px, rgba(245, 245, 245, .5) 3px 7px); }
-.tv-btime { position: absolute; left: 3px; top: 0; font-size: 11px; line-height: 1.2; color: var(--ink); white-space: nowrap; pointer-events: none; }
+/* 照設計系統 Timeline：疊放順序 格線 < 休息(1) < 工作(3) < 加班、警示(4–5) < 標頭(10)；休息、加班都是平的底色，不用斜線紋 */
+.tv-corner, .tv-name { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px; font-size: 13px; }
+.tv-corner { color: var(--ink-subtle); font-size: 12px; }
+.tv-name { text-align: center; font-weight: 600; font-size: 14px; border-left: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-name small { font-size: 12px; color: var(--ink-subtle) !important; }
+.tv-hours { display: grid; grid-template-rows: repeat(var(--hours), 48px); }
+/* 時間字對齊格線（第一列貼齊上緣） */
+.tv-hour { position: relative; top: -8px; font-size: 12px; line-height: 16px; color: var(--ink-subtle); text-align: right; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.tv-hour:first-child { top: 2px; }
+.tv-col { position: relative; display: grid; grid-template-rows: repeat(var(--hours), 48px); border-left: 1px solid var(--border); }
+.tv-slot { border-top: 1px solid var(--border); }
+.tv-slot:first-child { border-top: 0; }
+a.tv-slot:hover { background: rgba(67, 56, 202, .06); }
+/* 每日休息（每人自己的）：淡灰底、上下細線、左上「休息 起訖」，墊在工作下面；登入時可以拖曳（breaks.js） */
+.tv-break { position: absolute; left: 0; right: 0; z-index: 1; overflow: hidden; pointer-events: none; background: var(--surface-subtle);
+            border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.tv-blabel { position: absolute; left: 8px; top: 4px; font-size: 12px; line-height: 16px; color: var(--ink-subtle); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .tv[data-editable="1"] .tv-break { pointer-events: auto; cursor: grab; touch-action: none; }
 .tv-bgrip { position: absolute; left: 0; right: 0; height: 5px; cursor: ns-resize; touch-action: none; }
 .tv-bgrip.top { top: 0; }
@@ -106,18 +111,20 @@ a.tv-slot:hover { background: rgba(67, 56, 202, .08); }
 .tv-break:hover .tv-bgrip { background: rgba(67, 56, 202, .35); }
 .tv-bmenu { position: absolute; top: 0; right: 2px; padding: 0 .3rem; line-height: 1.1; font-size: 14px; font-weight: 700; border-radius: var(--radius-xs); cursor: pointer; opacity: 0; background: rgba(255, 255, 255, .85); }
 .tv-break:hover .tv-bmenu, .tv-bmenu:focus { opacity: 1; }
-.tv-break.moving, .tv-break.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(67, 56, 202, .7); }
-/* 連續工作超過 4 小時沒休息滿 30 分鐘的那段：
-   只有右緣一條琥珀細線＋右上角小字「N 小時未休息」，不加底色；蓋在工作色塊上面（z-index 2）但滑鼠穿透 */
-.tv-long { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-right: 3px solid var(--warning-line); }
-.tv-long span { position: absolute; right: 6px; top: 2px; padding: 0 .2rem; border-radius: var(--radius-xs); font-size: 11px; line-height: 1.3; color: var(--warning); background: rgba(255, 255, 255, .8); white-space: nowrap; }
+.tv-break.moving, .tv-break.resizing { z-index: 6; box-shadow: 0 0 0 2px rgba(67, 56, 202, .7); }
+/* 連續工作超過 4 小時沒休息滿 30 分鐘的那段（Timeline 的 tl-warning）：右緣 3px 黃線＋右上黃字「N 小時未休息」，滑鼠穿透 */
+.tv-long { position: absolute; left: 0; right: 0; z-index: 5; pointer-events: none; border-right: 3px solid var(--warning-line); }
+.tv-long span { position: absolute; right: 8px; top: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--warning); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tv-leave { position: absolute; left: 0; right: 0; background: var(--c); opacity: .5; pointer-events: none; }
-/* 加班延長出來的時段：不在班內灰底；加班的人自己那段是半透明綠色斜紋、蓋在工作色塊上面（z-index 2，滑鼠穿透），一眼看出哪段工作是加班 */
-.tv-off { position: absolute; left: 0; right: 0; background: var(--surface-subtle); pointer-events: none; }
-.tv-ot { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; border-left: 3px solid var(--success-line); background: repeating-linear-gradient(135deg, rgba(22, 163, 74, .22) 0 6px, rgba(22, 163, 74, .10) 6px 12px); }
-.tv-ot span { position: absolute; right: 3px; bottom: 1px; padding: 0 .25rem; border-radius: var(--radius-xs); font-size: 11px; font-weight: 600; color: var(--on-ink); background: rgba(21, 128, 61, .9); }
+/* 加班延長出來、不在班內的時段：很淡的灰底 */
+.tv-off { position: absolute; left: 0; right: 0; background: var(--surface-muted); pointer-events: none; }
+/* 加班（Timeline 的 tl-overtime）：半透明黃底、上下黃線，壓在工作上面（滑鼠穿透）；上緣右側小框寫「加班 起訖」 */
+.tv-ot { position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none; background: rgba(245, 200, 80, .16);
+         border-top: 1px solid var(--warning-line); border-bottom: 1px solid var(--warning-line); }
+.tv-ot span { position: absolute; top: -9px; right: 8px; padding: 0 6px; font-size: 11px; line-height: 16px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums;
+              color: var(--warning); background: var(--surface); border: 1px solid var(--warning-line); border-radius: 3px; }
 /* 工作色塊：照設計系統的 Event——類別色淡化當底、左側 3px 類別色條。--c 由 _TaskBoard 給；用白色半透明疊層淡化（不用 color-mix，舊版 Edge 也能顯示） */
-.tv-bar { position: absolute; z-index: 1; padding: 4px 6px 4px 9px; font-size: 12px; line-height: 16px; color: var(--ink); text-decoration: none; overflow: hidden;
+.tv-bar { position: absolute; z-index: 3; padding: 6px 8px 6px 10px; font-size: 12px; line-height: 16px; color: var(--ink); text-decoration: none; overflow: hidden;
           background: linear-gradient(rgba(255, 255, 255, .72), rgba(255, 255, 255, .72)), var(--c, var(--accent-soft));
           border-radius: var(--radius-xs) var(--radius-sm) var(--radius-sm) var(--radius-xs); }
 .tv-bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; pointer-events: none;
@@ -143,13 +150,13 @@ a.tv-bar[data-id] { cursor: grab; }
 .tv-menu-list { z-index: 1080; min-width: 7rem; }
 .tv-tip { position: fixed; top: 4.5rem; left: 50%; transform: translateX(-50%); z-index: 1080; font-size: 14px; }
 body.tv-copying .tv-col, body.tv-copying .tv-bar { cursor: copy; }
-.tv-bar.resizing { z-index: 3; box-shadow: 0 0 0 2px rgba(67, 56, 202, .7); }
-.tv-sel { position: absolute; left: 2px; right: 2px; z-index: 2; pointer-events: none; background: rgba(67, 56, 202, .12); border: 1px dashed var(--accent); border-radius: var(--radius-xs); font-size: 12px; color: var(--accent); padding: .1rem .3rem; }
-.tv-ghost { z-index: 4; opacity: .75; pointer-events: none; outline: 2px dashed var(--accent); outline-offset: -1px; }
+.tv-bar.resizing { z-index: 6; box-shadow: 0 0 0 2px rgba(67, 56, 202, .7); }
+.tv-sel { position: absolute; left: 2px; right: 2px; z-index: 6; pointer-events: none; background: rgba(67, 56, 202, .12); border: 1px dashed var(--accent); border-radius: var(--radius-xs); font-size: 12px; color: var(--accent); padding: .1rem .3rem; }
+.tv-ghost { z-index: 7; opacity: .75; pointer-events: none; outline: 2px dashed var(--accent); outline-offset: -1px; }
 .tv[data-editable="1"] .tv-col { cursor: crosshair; user-select: none; }
-.tv-time { font-size: 11px; color: var(--ink-muted); }
-.tv-label { font-weight: 600; }
-.tv-note { font-size: 11px; color: var(--ink-muted); }
+.tv-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-time { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tv-note { font-size: 12px; color: var(--ink-muted); }
 .tk-people { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .75rem; max-height: 360px; overflow: auto; }
 .tk-group + .tk-group { margin-top: .6rem; padding-top: .5rem; border-top: 1px dashed var(--border-strong); }
 .tk-group-title { color: var(--ink-muted); margin-bottom: .25rem; }
