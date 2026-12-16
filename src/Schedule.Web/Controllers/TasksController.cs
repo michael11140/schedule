@@ -227,7 +227,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
         if (t is null) return NotFound();
         db.Tasks.Remove(t);
         await db.SaveChangesAsync();
-        TempData["Message"] = L["已刪除 {0} {1} 的{2}。", DateText.ShortDate(t.WorkDate), TaskTimeline.TimeText(t, L), LocalizedName.Of(t.Item, L["工作"].Value)].Value;
+        TempData["Message"] = L["已刪除 {0} {1} 的{2}。", DateText.ShortDate(t.StartDate), TimeRange.AfterDate(t.StartDate, t.StartTime, t.EndDate, t.EndTime), LocalizedName.Of(t.Item, L["工作"].Value)].Value;
         return BackToDay(t.WorkDate);
     }
 
@@ -787,7 +787,7 @@ public class TasksController(AppDbContext db, TimeProvider clock) : Controller
                 .Select(t => $"{TaskTimeline.TimeText(t, L)} {Label(t)}").ToList();
             if (clash.Count > 0) warn.Add(L["{0} 同時段還有：{1}", name, string.Join(L["、"].Value, clash)].Value);
         }
-        TempData["Message"] = L["{0} {1} {2} {3}（{4} 人）。", verb, DateText.ShortDate(day), TaskTimeline.TimeText(task, L), Label(task), task.Assignees.Count].Value
+        TempData["Message"] = L["{0} {1} {2} {3}（{4} 人）。", verb, DateText.ShortDate(task.StartDate), TimeRange.AfterDate(task.StartDate, task.StartTime, task.EndDate, task.EndTime), Label(task), task.Assignees.Count].Value
             + (overtime is null ? "" : L["已登記 {0}。", overtime].Value);
         if (warn.Count > 0) TempData["Warning"] = L["提醒：{0}。", string.Join(L["；"].Value, warn)].Value;
     }

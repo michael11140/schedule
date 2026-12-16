@@ -37,6 +37,13 @@ public static class TimeRange
         => startDate == endDate ? Text(start, end)
             : $"{DateText.ShortDate(startDate)} {start:HH\\:mm}–{DateText.ShortDate(endDate)} {end:HH\\:mm}";
 
+    /// <summary>
+    /// 訊息用，前面已經寫了開始日期時：同一天是 18:00–20:00，跨日只補結束日期：22:00–12/16 02:00
+    /// （接在「12/15 」後面就是 12/15 22:00–12/16 02:00，日期不會重複）。
+    /// </summary>
+    public static string AfterDate(DateOnly startDate, TimeOnly start, DateOnly endDate, TimeOnly end)
+        => startDate == endDate ? Text(start, end) : $"{start:HH\\:mm}–{DateText.ShortDate(endDate)} {end:HH\\:mm}";
+
     /// <summary>畫面顯示用：18:00–20:00。</summary>
     public static string Text(TimeOnly start, TimeOnly end) => $"{start:HH\\:mm}–{end:HH\\:mm}";
 }

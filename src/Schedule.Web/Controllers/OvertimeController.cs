@@ -222,7 +222,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             return View("Create", await BuildPage(first, null, input));
         }
 
-        TempData["Message"] = L["已登記 {0} {1} 加班，共 {2} 人。", DateText.ShortDate(date), TimeRange.Text(startDate, start, endDate, end), attendances.Count].Value;
+        TempData["Message"] = L["已登記 {0} {1} 加班，共 {2} 人。", DateText.ShortDate(startDate), TimeRange.AfterDate(startDate, start, endDate, end), attendances.Count].Value;
         await WarnOverCap(date, input.EmpNos);
         return RedirectToAction(nameof(Index), new { year = date.Year, month = date.Month });
     }
@@ -310,7 +310,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         await db.SaveChangesAsync();
         if (restore) await generator.GenerateAsync(ot.WorkDate, ot.WorkDate, ot.EmpNo);
 
-        TempData["Message"] = L["已刪除 {0} {1} {2} 的加班。", a.Employee!.Name, DateText.ShortDate(ot.WorkDate), TimeRange.Text(ot.StartDate, ot.StartTime, ot.EndDate, ot.EndTime)].Value;
+        TempData["Message"] = L["已刪除 {0} {1} {2} 的加班。", a.Employee!.Name, DateText.ShortDate(ot.StartDate), TimeRange.AfterDate(ot.StartDate, ot.StartTime, ot.EndDate, ot.EndTime)].Value;
         return RedirectToAction(nameof(Index), new { year = ot.WorkDate.Year, month = ot.WorkDate.Month });
     }
 

@@ -49,4 +49,12 @@ public class TimeRangeTests
     {
         Assert.Equal("18:00–20:00", TimeRange.Text(T(18), T(20)));
     }
+
+    [Fact]
+    public void 訊息裡接在開始日期後面_同一天只有時間_跨日只補結束日期()
+    {
+        var d = new DateOnly(2026, 12, 16);
+        Assert.Equal("18:00–20:00", TimeRange.AfterDate(d, T(18), d, T(20)));
+        Assert.Equal("19:30–12/17 00:30", TimeRange.AfterDate(d, new TimeOnly(19, 30), d.AddDays(1), new TimeOnly(0, 30)));
+    }
 }
