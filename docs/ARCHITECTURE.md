@@ -283,9 +283,9 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(int? year, int? month, string? emp)` | `/Overtime?year=2026&month=12&emp=E001` | 這個月的加班清單（可篩選人員）和每人本月累計；上方「＋ 新增加班」 | [Overtime/Index.cshtml](#v-overtime-index) |
-| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? break)` GET | `/Overtime/Create?date=2026-12-05`，月班表休息日格子點兩下是 `?emp=…&date=…&start=07:30&end=19:30&break=60` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號）。帶 `emp`、`start`、`end`、`break` 時預填那個人、時段和休息分鐘；預填的時段如果和他已登記的加班重疊，直接顯示友善訊息 | [Overtime/Create.cshtml](#v-overtime-create) |
-| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、`breaks`（他的班別的休息時段，休息日用前後最近的班別，表單 JS 算預設休息用）、當天下班時間、當天已有工時與每日上限、本月加班累計與三個上限（`cap`、`abnormalCap`、`finalCap`）。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
-| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。檢查：至少一人、時間是 15 分鐘的倍數、開始≠結束、這天要有班表、休息分鐘（`BreakMinutes`）要是 15 的倍數而且比加班區間短（`CheckBreak`）、不能和這個人已有的加班重疊（`OverlapChecker.FindOvertime`，連前一天跨夜到今天、今天跨夜到隔天的都比）。存檔時資料庫的排除條件（見[加班休息與重疊檢查](#overlap-note)）若在併發時擋下，改顯示撞到哪一筆的訊息（`ConcurrentMessage`）。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒（依等級分行） | 回清單；有錯就重新顯示新增頁 |
+| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? break)` GET | `/Overtime/Create?date=2026-12-05`，月班表休息日格子點兩下是 `?emp=…&date=…&start=07:30&end=19:30&break=60` | 新增加班的表單頁，日期預設帶過來的 date（列表頁看本月時是今天，看其他月份是那個月 1 號）。帶 `emp`、`start`、`end`、`break` 時預填那個人、時段和休息分鐘（開始日期、結束日期預設是 date；結束時間不晚於開始，例如夜班 19:30–07:30，結束日期是隔天）；預填的時段如果和他已登記的加班重疊，直接顯示友善訊息 | [Overtime/Create.cshtml](#v-overtime-create) |
+| `DayInfo(DateOnly date)` | `/Overtime/DayInfo?date=2026-12-05` | 回傳 JSON：所有在職人員，以及每人在這天的狀態（班別名稱、顏色、是否上班；沒有班表時 `hasSchedule` 為 false）、`breaks`（他的班別的休息時段，休息日用前後最近的班別，表單 JS 算預設休息用）、當天班別的到班（`start`）與離班（`end`）時間、當天已有工時與每日上限、本月加班累計與三個上限（`cap`、`abnormalCap`、`finalCap`）。沒給日期就用今天。表單用來列出人員、帶入開始時間、即時提醒 | JSON |
+| `Create(OvertimeInput)` POST | `/Overtime/Create` | 一次登記多人。輸入是「日期（所屬出勤日，月合計、國定假日、每日上限都以它為準）＋開始日期、開始時間、結束日期、結束時間」。檢查：至少一人、時間是 15 分鐘的倍數、結束日期時間晚於開始日期時間、最長 24 小時、開始日期在所屬日期的前一天到後一天之間（`TimeInputRules.CheckRange`）、這天要有班表、休息分鐘（`BreakMinutes`）要是 15 的倍數而且比加班區間短（`CheckBreak`）、不能和這個人已有的加班重疊（`OverlapChecker.FindOvertime`，用開始、結束的日期時間直接比）。存檔時資料庫的排除條件（見[加班休息與重疊檢查](#overlap-note)）若在併發時擋下，改顯示撞到哪一筆的訊息（`ConcurrentMessage`）。休息日（輪休、國定假日）來加班時，那天改成「休息日加班」並標成手動。存檔後檢查上限並提醒（依等級分行） | 回清單；有錯就重新顯示新增頁 |
 | `Edit(int id)` GET／POST | `/Overtime/Edit/{id}` | 改時間、休息分鐘和加班原因（日期、人員不能改，要改就刪掉重登）。同樣檢查 15 分鐘、休息、重疊與上限 | [Overtime/Edit.cshtml](#v-overtime-edit) |
 | `Delete(int id)` POST | `/Overtime/Delete/{id}` | 刪除一筆。如果是休息日加班的最後一筆，那天還原成輪休、取消手動標記，再用 `ScheduleGenerator` 重算這一天 | 回清單 |
 
@@ -323,12 +323,12 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 舊網址：工作分配已合併到首頁，轉到 `/?date=2026-12-05`。`[AllowAnonymous]`（沒登入也直接轉）。 | 轉到[工作分配首頁](#c-today) |
-| `Create(DateOnly? date, string? emp, TimeOnly? start, TimeOnly? end, int? copy)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&start=08:30&end=10:15` | 新增表單。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始時間（預設一小時）；沒帶 start 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
+| `Create(DateOnly? date, string? emp, int? startMin, int? endMin, int? copy, bool overtime)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&startMin=510&endMin=615` | 新增表單。`startMin`、`endMin` 是分配表時間軸上的分鐘（從 date 那天 0 點算，超過 1440 是隔天，例如夜班凌晨 02:00 是 1560），伺服器換成開始、結束的日期＋時間（日期 = date + floor(分鐘 / 1440)，`TaskTimeline.FromMinute`）。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始（預設一小時）；沒帶 startMin 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間（加班時間算在班內） | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
-| `Resize(int id, TimeOnly start, TimeOnly end, string? emp, bool overtime)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：直接改開始、結束時間（5 分鐘為單位、開始≠結束，不對回 400）。派給好幾個人的工作所有人一起改。`overtime` 時超出 `emp`（拖的那一直行）的班的部分幫他報加班（見下方「拖到班外報加班」）。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
-| `Move(int id, string from, string to, TimeOnly? start, bool overtime)` POST | `/Tasks/Move` | 在分配表上按住色塊拖到任意一格時由 JavaScript 呼叫：有 `start` 時開始時間改成 start、長度不變（派給好幾個人時所有人一起改）；`to` 和 `from` 不同時把這筆從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。to 這天沒上班、from 原本沒派、時間不是 5 分鐘為單位回 400。`overtime` 時超出 to 的班的部分幫他報加班。存檔後用 `Report` 放提醒（「已移動」或「已轉派」） | 200（畫面自己重新載入） |
-| `Copy(int id, string emp, TimeOnly? start, bool overtime)` POST | `/Tasks/Copy` | 在分配表上從色塊「⋯ → 複製」再點一格時由 JavaScript 呼叫：複製一筆新的工作（同一天、同樣的內容），只派給 `emp`；有 `start` 時從那裡開始、長度不變，整個班的照樣整個班。這人這天沒上班或時間不是 5 分鐘為單位回 400。`overtime` 時超出 emp 的班的部分幫他報加班。存檔後用 `Report` 放提醒 | 200（畫面自己重新載入） |
+| `Resize(int id, int startMin, int endMin, string? emp, bool overtime)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：startMin、endMin 是時間軸分鐘（從工作的所屬日 0 點算），伺服器換成開始、結束的日期＋時間存起來（5 分鐘為單位、結束晚於開始、最長 24 小時、開始日期在所屬日前後一天內，不對回 400）。派給好幾個人的工作所有人一起改。`overtime` 時超出 `emp`（拖的那一直行）的班的部分幫他報加班（見下方「拖到班外報加班」）。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
+| `Move(int id, string from, string to, int? startMin, bool overtime)` POST | `/Tasks/Move` | 在分配表上按住色塊拖到任意一格時由 JavaScript 呼叫：有 `startMin`（時間軸分鐘）時開始改成那裡、長度不變（派給好幾個人時所有人一起改）；`to` 和 `from` 不同時把這筆從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。to 這天沒上班、from 原本沒派、時間不是 5 分鐘為單位回 400。`overtime` 時超出 to 的班的部分幫他報加班。存檔後用 `Report` 放提醒（「已移動」或「已轉派」） | 200（畫面自己重新載入） |
+| `Copy(int id, string emp, int? startMin, bool overtime)` POST | `/Tasks/Copy` | 在分配表上從色塊「⋯ → 複製」再點一格時由 JavaScript 呼叫：複製一筆新的工作（同一天、同樣的內容），只派給 `emp`；有 `startMin` 時從那裡開始、長度不變，整個班的照樣整個班。這人這天沒上班或時間不是 5 分鐘為單位回 400。`overtime` 時超出 emp 的班的部分幫他報加班。存檔後用 `Report` 放提醒 | 200（畫面自己重新載入） |
 | `Delete(int id)` POST | `/Tasks/Delete/{id}` | 刪除一筆，指派的人一起刪（cascade） | 回時間軸 |
 | `SaveNote(DateOnly date, string? content)` POST | `/Tasks/SaveNote` | 每日備註：一天一段文字（最多 2000 字），清空就刪掉。存在 `daily_notes` | 回時間軸 |
 
@@ -338,7 +338,7 @@
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
 - `WorkingAttendances(day)`：這天上班的人；時間軸、人員勾選、檢查共用。
 
-**拖到班外報加班**：`PlanOvertime(day, start, end, emp)` 算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班等級（[OvertimeCalculator.MonthTotals](#s-overtime)、`OvertimeCalculator.Level`：會超過上限、異常或最終哪一段）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時用 `SaveTogether` 開一個交易，先存工作，再 `ApplyOvertime`，最後提交，加班存失敗時工作也不會存進去；要報的加班如果和這個人已登記的加班重疊（`OvertimePlan.Conflict`，或併發時被資料庫排除條件擋下），整個不存並回友善訊息。`ApplyOvertime`：和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的；另帶當月累計與三個上限）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
+**拖到班外報加班**：`PlanOvertime(day, span, emp)`（span 是時間軸上的分鐘）算出工作超出這個人的班和既有加班的時段（[TaskTimeline.Uncovered](#s-tasktimeline)，15 分鐘為單位往外取整），並用 `OvertimeRooms` 檢查報了之後會不會超過每日工時上限（[OvertimeCalculator.DayHours](#s-overtime)）或每月加班等級（[OvertimeCalculator.MonthTotals](#s-overtime)、`OvertimeCalculator.Level`：會超過上限、異常或最終哪一段）；**超過只提醒、照樣存**（和[登記加班](#c-overtime)同一套規則）：提醒文字放在 `OvertimePlan.Warning`，Resize／Move／Copy 傳給 `Report(…, capWarning)`，新增、修改表單（勾了 `TaskInput.Overtime`）用 `CapWarnings(plans)` 把每個人的提醒接起來，都出現在黃色訊息裡。存檔時用 `SaveTogether` 開一個交易，先存工作，再 `ApplyOvertime`，最後提交，加班存失敗時工作也不會存進去；要報的加班如果和這個人已登記的加班重疊（`OvertimePlan.Conflict`，或併發時被資料庫排除條件擋下），整個不存並回友善訊息。`ApplyOvertime`：把要報的時段（時間軸分鐘）換成開始、結束的日期＋時間；和既有加班相接（前一筆的結束＝這段的開始，或反過來）就延長那一筆，不然新增一筆（備註「工作分配時登記」）；`Report` 的訊息後面加「已登記 小明 加班 19:30–20:30」。`OvertimeRooms(db, day, attendances, shifts)`（static，`BuildBoard` 也用）回傳每個人還能加班幾分鐘（`OvertimeRoom` 的 Day、Month，可能是負的；另帶當月累計與三個上限）。新增頁 GET 帶 `overtime=true` 時「超出班的部分幫他報加班」預設勾起來。
 
 同一個檔案裡的資料類別：`OvertimeRoom`、`TaskInput`、`TaskBar`、`TimeMark`、`TaskPersonColumn`、`TaskShiftGroup`、`TaskBoardModel`、`TaskPerson`、`TaskPeopleGroup`、`TaskFormModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -683,7 +683,7 @@
 
 - **登記加班**（表單），照「先選人、再選時間」的順序分三步：
   1. 誰要加班：JavaScript 呼叫 `DayInfo` 列出所有在職人員（照工號排），可複選、可用姓名或工號搜尋。每人右邊的色塊是他在所選日期的班別，換日期會跟著更新，已勾選的人保持勾選。那天沒有班表的顯示紅框「這天沒有班表」。
-  2. 哪一天、幾點到幾點：日期、開始、結束（用 [_QuarterTime](#v-quartertime)，15 分鐘為單位）、自動算出的時數。
+  2. 哪一天、幾點到幾點：日期（所屬出勤日）、休息，再來是開始日期＋開始時間、結束日期＋結束時間（時間用 [_QuarterTime](#v-quartertime)，15 分鐘為單位；和請假表單一樣的操作，見下方 `datedRange`），以及自動算出的時數（結束日期時間減開始日期時間再扣休息；結束不晚於開始時顯示「結束要晚於開始」）。開始、結束日期預設都是日期欄的那天；改日期欄時兩個日期跟著移動同樣天數。
   3. 備註（選填）。
   - **休息（分鐘）**欄：時數＝區間－休息。預設帶入加班區間和他的班別休息時段重疊的分鐘數（休息日沒有班別，用前後最近的班別），自己改過就不再自動覆蓋；時數旁會寫扣了多少休息。
   - 從月班表休息日格子點兩下進來時，人、日期、開始、結束、休息都已預填。
@@ -694,7 +694,7 @@
 <a id="v-overtime-edit"></a>
 ### [Views/Overtime/Edit.cshtml](../src/Schedule.Web/Views/Overtime/Edit.cshtml)
 
-編輯一筆加班。Model 是 `OvertimeInput`。上方顯示人員和日期（不能改），可以改開始、結束、加班原因，時數即時計算，並顯示「登記後 X 小時」和狀態（登記後累計＝目前累計－這筆原本的時數＋新時數）；下方有「刪除這筆加班」。
+編輯一筆加班。Model 是 `OvertimeInput`。上方顯示人員和日期（所屬出勤日，不能改），可以改開始日期＋時間、結束日期＋時間、休息、加班原因（日期連動同新增頁），時數即時計算，並顯示「登記後 X 小時」和狀態（登記後累計＝目前累計－這筆原本的時數＋新時數）；下方有「刪除這筆加班」。
 
 <a id="v-leave-index"></a>
 ### [Views/Leave/Index.cshtml](../src/Schedule.Web/Views/Leave/Index.cshtml)
@@ -749,7 +749,7 @@
 
 新增和修改工作共用。Model 是 `TaskFormModel`；`Id` 是空的表示新增。修改頁在「儲存」旁有「複製成新工作」（到 `/Tasks/Create?copy={id}`）；`CopyFrom` 有值時標題旁顯示「複製來的」，換日期時保留 copy。
 
-1. **哪一天、什麼時候**：日期（新增時換日期會重新載入這頁，列出那天上班的人；修改時反灰）、「整個班」勾選（勾了時間下拉反灰）、開始和結束時間（[_QuarterTime](#v-quartertime)）。改了開始時間而結束還沒填或比較早，結束自動帶一小時後。
+1. **哪一天、什麼時候**：日期（新增時換日期會重新載入這頁，列出那天上班的人；修改時反灰）、「整個班」勾選（勾了時間下拉反灰）；勾「整個班」時開始、結束日期和時間都反灰（存成空白）。時間範圍是開始日期＋開始時間、結束日期＋結束時間（日期欄預設是日期欄那天，[_QuarterTime](#v-quartertime)）：改開始日期，結束日期跟著移動同樣天數；派的人班別跨午夜時，選的時間早於到班時間就自動算隔天（每個人那一列帶 `data-shift-start`、`data-shift-end`）；結束時間不晚於開始就算隔天；改了開始時間而結束還沒填或不晚於開始，結束自動帶一小時後。連動由 site.js 的 `datedRange` 處理（和加班表單共用）。
 2. **做什麼**：產線 → 機台（只列出這條產線的，沒選產線時反灰）→ 工作項目（依類別分組；選了機台時只列出這台機台類型能做的）。說明選填。機台和項目的清單以 JSON 放在 `data-list`，由頁面上的 JavaScript 篩選。
 3. **派給誰**：這天上班的人依「班組＋班別」分組勾選，可搜尋姓名或工號；右邊小字是這個人當天的請假和已有幾筆工作。修改時，原本派的人這天已經沒上班的，另外列在「這天沒上班（原本有派）」可以取消。
 
@@ -953,9 +953,9 @@
 | 類別 → 資料表 | 代表什麼 | 主要欄位 |
 |---|---|---|
 | `Attendance` → `attendances` | 個人出勤，每人每天一筆，月班表的每一格 | `EmpNo`＋`WorkDate`（主鍵）；`CrewCode` 當天所屬班組；`ShiftCode` 班別（休息日為空）；`AttendanceCode` 出勤狀態；`IsManual` 手動改過（重算時不覆蓋）；`Note` |
-| `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime`（結束早於開始 = 跨夜）、`BreakMinutes` 區間裡的休息分鐘（加班時數＝區間－休息；舊資料和工作分配自動報的是 0）、`Note` |
+| `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`（所屬出勤日：月合計、國定假日、每日上限、外鍵都用它）、`StartDate`＋`StartTime`、`EndDate`＋`EndTime`（實際區間，可以跨日；開始日期在 WorkDate 前一天～後一天、結束晚於開始、最長 24 小時；日期都必填）、`BreakMinutes` 區間裡的休息分鐘（加班時數＝區間－休息；舊資料和工作分配自動報的是 0）、`Note` |
 | `Leave` → `leaves` | 請假紀錄 | `Id`、`EmpNo`、`WorkDate`、`LeaveCode` 假別、`StartTime`、`EndTime`、`Note` |
-| `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`、`StartTime/EndTime`（都空 = 整個班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
+| `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`（所屬出勤日）、`StartDate`＋`StartTime`、`EndDate`＋`EndTime`（四個都空 = 整個班，否則都要有；限制同加班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
 | `TaskAssignee` → `task_assignees` | 工作指派給誰，一個工作可以多人 | `TaskId`、`EmpNo` |
 | `DailyNote` → `daily_notes` | 每日備註 | `WorkDate`、`Content` |
 | `DailyBreak` → `daily_breaks` | 每日休息：某人某天的一段休息時間（同一人不可重疊、最長 4 小時、結束早於開始 = 跨夜；刪出勤會被擋） | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime` |
@@ -1000,7 +1000,7 @@ EF Core 和資料庫之間的橋樑。
   - 外鍵：例如出勤的班組必須存在於 `crews`
   - 檢查條件：例如 CYCLE 班組一定要有起算日、顏色必須是 `#RRGGBB`、加班開始和結束不能相同、有機台就一定要有產線
   - 索引：加快依日期、依人查詢
-  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊；`overtimes`、`leaves`、`daily_breaks` 也各有一條「同一人時段不可重疊」的 EXCLUDE 條件（`tsrange(work_date + start_time, work_date + end_time)`，結束早於或等於開始就加一天；預設 `[)`，首尾相接不算重疊），和 [TimeRange.Overlaps](#s-overlap) 同一個算法
+  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊；`overtimes`、`leaves`、`daily_breaks` 也各有一條「同一人時段不可重疊」的 EXCLUDE 條件（`leaves`、`daily_breaks` 是 `tsrange(work_date + start_time, work_date + end_time)`，結束早於或等於開始就加一天；`overtimes` 改用實際的 `tsrange(start_date + start_time, end_date + end_time)`；預設 `[)`，首尾相接不算重疊），和 [TimeRange.Overlaps](#s-overlap) 同一個算法。`overtimes` 另有檢查條件 `ck_ot_time`（結束日期時間晚於開始、最長 24 小時）、`ck_ot_start_date`（開始日期在 work_date 前後一天內）；`tasks` 的 `ck_tasks_time`（時間與日期要一起空白或一起有值）、`ck_tasks_range`（同上的範圍限制）
   - 修改歷史：`IAudited` 標記介面是白名單，只有實作它的 7 種實體會被 [AuditInterceptor](#s-audit) 記錄；`audit_logs` 本身不能標記
   - 工作的（產線, 機台）用複合外鍵對到機台的（產線, 代碼），確保機台屬於那條產線
 - **刪除規則**：只有三種會連帶刪除：班組 → 分段、工作項目 → 機台類型對應、工作 → 指派。其他一律禁止刪除被引用的資料，例如有出勤紀錄的人員不能直接刪；`daily_breaks` 對出勤也是 Restrict，所以刪出勤前要先明確刪那天的休息（[ScheduleGenerator](#s-generator) 有做）。
@@ -1038,6 +1038,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者（已被 `Wave0Schema` 換成 `role`） |
 | `*_OvertimeBreak.cs` | `overtimes` 加 `break_minutes`（預設 0、不能是負的） |
 | `*_Wave0Schema.cs` | 第 0 波：`users.is_super_admin` 換成 `role`（手寫 SQL 保留原本的超級管理者）；新增 `audit_logs`、`daily_breaks`；七張主檔加 `name_en`；`overtimes`、`leaves`、`daily_breaks` 加「同一人時段不可重疊」的 EXCLUDE 條件（用到 btree_gist，InitialCreate 已啟用） |
+| `*_TaskOtDates.cs` | `overtimes`、`tasks` 加 `start_date`、`end_date`（加班必填、工作整個班時空白）：先加成可以空白的欄位，用 SQL 依「現在畫在哪」回填（見下），加班的再改成必填；換掉 `ck_ot_time`、`ck_tasks_time`，加上 `ck_ot_start_date`、`ck_tasks_range`；加班的「同一人不可重疊」排除條件改用 `tsrange(start_date + start_time, end_date + end_time)`。回填＝把 `TaskTimeline.Span` 的算法寫成 SQL：區間（結束早於等於開始算隔天）平移 −1440／0／+1440 分鐘，選離班別到班～離班最近的（重疊＝距離 0，一樣近選開始離到班較近的）；加班的班別＝那天出勤（emp_no, work_date）的班別，工作的班別＝派的人（工號排序）第一個那天有班別的人；沒有班別平移 0；`start_date = work_date + 平移天數`，`end_date = start_date`（結束早於等於開始再加一天）。**跑之前先確認：回填後同一人的加班不能重疊，否則加上排除條件時 migration 會失敗** |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -1059,7 +1060,7 @@ EF Core 和資料庫之間的橋樑。
 | `MonthRow` | [ScheduleController.cs](../src/Schedule.Web/Controllers/ScheduleController.cs) | 月班表 | 一個人＋他每天的出勤 |
 | `MonthGroup` | 同上 | 月班表 | 一組（A 班 日班）的標題和人員列 |
 | `MonthViewModel` | 同上 | 月班表 | 月初、月底、今天、分組、出勤狀態、班別、每天輪休班組、每人每天加班時數 `OtHours`、每人每天請假 `Leaves`、假別 `LeaveTypes`、每人每天的工作分配 `Tasks`、國定假日 `Holidays`（日期 → 名稱）、第一次使用進度、日期清單 |
-| `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期、人員（多選）、開始、結束、加班原因（欄位 `Note`） |
+| `OvertimeInput` | [OvertimeController.cs](../src/Schedule.Web/Controllers/OvertimeController.cs) | 登記、編輯加班 | 日期（所屬出勤日）、人員（多選）、開始日期、開始、結束日期、結束、休息分鐘、加班原因（欄位 `Note`） |
 | `OvertimeRow` | 同上 | 加班清單 | 一筆加班、姓名、當天樣子（`DayLook`）、時數 |
 | `OvertimeTotalRow` | 同上 | 本月累計 | 工號、姓名、`MonthOvertime` |
 | `OvertimePageModel` | 同上 | 加班頁 | 月份、人員篩選、表單內容、清單、累計、篩選用人員清單 |
@@ -1068,7 +1069,7 @@ EF Core 和資料庫之間的橋樑。
 | `LeaveRow` | 同上 | 請假清單 | 一筆請假、姓名、假別、班別名稱、時數、是否整天 |
 | `LeaveTotalRow` | 同上 | 本月請假時數 | 工號、姓名、每種假別的時數；`Total` 合計 |
 | `LeavePageModel` | 同上 | 請假頁 | 月份、人員篩選、表單內容、使用中假別、清單、時數、篩選用人員清單 |
-| `TaskInput` | [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs) | 新增、修改工作 | 日期、整個班、開始、結束、產線、機台、工作項目、說明、人員（多選）、`Overtime`（超出班的部分幫他報加班） |
+| `TaskInput` | [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs) | 新增、修改工作 | 日期（所屬出勤日）、整個班、開始日期、開始、結束日期、結束、產線、機台、工作項目、說明、人員（多選）、`Overtime`（超出班的部分幫他報加班） |
 | `TaskBar` | 同上 | 分配表 | 一塊工作：id、上緣與高度（%）、車道、是否重疊、是否超出班、顏色、時間文字、字、說明、滑過說明 |
 | `TimeMark` | 同上 | 分配表 | 休息、請假、加班、不在班內的底色區塊：上緣與高度（%）、顏色、說明 |
 | `TaskPersonColumn` | 同上 | 分配表 | 一個人一直行：工號、姓名、班組、工作色塊、車道數、請假區塊、加班區塊 |
@@ -1161,10 +1162,10 @@ EF Core 和資料庫之間的橋樑。
 | 方法 | 做什麼 |
 |---|---|
 | `Span(start, end)`、`Hours(start, end)` | 一段時間換成分鐘、算時數；結束早於（或等於）開始代表跨夜，例如 22:00–02:00 = 4 小時 |
-| `Hours(overtime)` | 一筆加班的時數：**區間－休息（`BreakMinutes`）**，最少 0。加班清單、月班表格子、`MonthTotals`、`DayHours` 都用它，統計、CSV、上限提醒跟著一致 |
+| `Minutes(startDate, start, endDate, end)` | 有日期的區間分鐘數（跨午夜、跨日都算對） |\n| `Hours(overtime)` | 一筆加班的時數：**（結束日期時間 − 開始日期時間）－休息（`BreakMinutes`）**，最少 0。加班清單、月班表格子、`MonthTotals`、`DayHours` 都用它，統計、CSV、上限提醒跟著一致 |
 | `Overlaps(s1, e1, s2, e2)` | 同一天兩段時間是否重疊（相接不算） |
-| `DefaultBreak(shift, start, end)` | 加班預設的休息分鐘：加班區間和班別休息 1、2 重疊的分鐘數（跨夜、休息落在前一天或隔天凌晨都算；沒有班別或沒設休息為 0）。**不讀 `daily_breaks`** |
-| `CheckBreak(start, end, breakMinutes)` | 休息分鐘的驗證：要是 15 的倍數、不能是負的、要比加班區間短（回 `Ok`、`NotQuarter`、`TooLong`） |
+| `DefaultBreak(shift, start, end)`、`DefaultBreak(shift, s, e)` | 加班預設的休息分鐘（後者的區間是所屬日 0 點起算的分鐘，表單的開始、結束日期換算出來的）：加班區間和班別休息 1、2 重疊的分鐘數（跨夜、休息落在前一天或隔天凌晨都算；沒有班別或沒設休息為 0）。**不讀 `daily_breaks`** |
+| `CheckBreak(start, end, breakMinutes)`、`CheckBreak(lengthMinutes, breakMinutes)` | 休息分鐘的驗證：要是 15 的倍數、不能是負的、要比加班區間短（回 `Ok`、`NotQuarter`、`TooLong`） |
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
@@ -1221,7 +1222,7 @@ EF Core 和資料庫之間的橋樑。
 | `HourCount(shift 或 window)` | 要畫幾列：範圍的小時數，不滿一小時也算一列 |
 | `Hours(shift 或 window)` | 每一列的開始時間，每小時一列（夜班會跨過 00:00） |
 | `At(minutes)` | 時間軸上的分鐘換回時鐘時間 |
-| `Span(shift, start, end)` | 工作、加班在時間軸上的位置：選離班最近的那一天（日班到班前的加班在前面、夜班凌晨的在後面）；開始、結束空白 = 整個班 |
+| `Span(shift, start, end)` | 沒有日期的一段（請假、休息）在時間軸上的位置：選離班最近的那一天（日班到班前的在前面、夜班凌晨的在後面）；開始、結束空白 = 整個班 |\n| `Span(workDate, startDate, start, endDate, end)`、`Span(overtime)`、`Span(shift, task)` | **有日期的一段（加班、有時間的工作）**：軸的 0 點是所屬日 0 點，分鐘 = （日期 − 所屬日）× 1440 ＋ 當天的分鐘，不用再猜是哪一天（夜班隔天 02:00 是 1560、日班到班前 05:30 是 330）；整個班的工作（`Span(shift, task)`）＝班的到班～離班 |\n| `Minute(workDate, date, time)`、`FromMinute(workDate, minutes)` | 日期＋時間 ↔ 時間軸分鐘；換回去時日期 = 所屬日 + floor(分鐘 / 1440)（負的是前一天） |\n| `TimeText(task, L)` | 畫面上的時間文字：整個班；同一天是 `HH:mm–HH:mm`，跨日是 `12/15 22:00–12/16 02:00`（`TimeRange.Text` 的日期版） |
 | `Percent(shift 或 window, span)` | 換成畫面上的上緣、高度百分比（以所有列的總分鐘為 100%），超出的部分切掉 |
 | `Covered(span, allowed)` | 這段是否完全落在這些時段（班、加班）裡，相連的時段算一段 |
 | `Uncovered(span, allowed, step)` | 這段沒被班、加班蓋到的部分（要另外報加班的時段），每段往外取整到 step 分鐘（預設 15） |
@@ -1299,10 +1300,10 @@ EF Core 和資料庫之間的橋樑。
 
 | 方法 | 做什麼 |
 |---|---|
-| `TimeRange.Span(date, start, end)` | 一段時間的實際起訖時間點；結束早於等於開始算隔天 |
+| `TimeRange.Span(date, start, end)`、`TimeRange.Span(startDate, start, endDate, end)` | 一段時間的實際起訖時間點；前者結束早於等於開始算隔天，後者直接用結束日期 |\n| `TimeRange.Text(startDate, start, endDate, end)` | 顯示用：同一天 `18:00–20:00`，跨日 `12/15 22:00–12/16 02:00` |\n| `TimeInputRules.CheckRange(workDate, startDate, start, endDate, end)` | 有日期的一段的驗證（加班、有時間的工作）：開始日期在所屬日前後一天內、結束晚於開始、最長 24 小時 |
 | `TimeRange.Overlaps(dateA, startA, endA, dateB, startB, endB)` | 兩段是否重疊，首尾相接不算；和資料庫的 `tsrange [)` 同一個算法 |
-| `OverlapChecker.FindOvertime／FindLeave(db, emp, date, start, end, editingId)` | 找這個人已登記、和這段重疊的加班／請假（從前一天找到隔天，因為跨夜）；`editingId` 是修改時排除自己 |
-| `OverlapChecker.Message(L, name, …)` | 友善訊息：「跟小明已登記的加班 18:00–20:00 重疊」；撞到的不是同一天時時間前面加日期 |
+| `OverlapChecker.FindOvertime(db, emp, startDate, start, endDate, end, editingId)` | 找這個人已登記、和這段（開始、結束日期時間）重疊的加班；`editingId` 是修改時排除自己 |\n| `OverlapChecker.FindLeave(db, emp, date, start, end, editingId)` | 找這個人已登記、和這段重疊的請假（從前一天找到隔天，因為跨夜） |
+| `OverlapChecker.Message(L, name, …)` | 友善訊息：「跟小明已登記的加班 18:00–20:00 重疊」；加班跨日時帶開始、結束日期，其他撞到的不是同一天時時間前面加日期 |
 | `OverlapChecker.IsOverlapViolation(ex)` | 判斷是不是資料庫排除條件（Postgres 23P01）擋下的 |
 
 <a id="s-shiftguess"></a>
@@ -1362,9 +1363,9 @@ EF Core 和資料庫之間的橋樑。
 <a id="w-js"></a>
 ### [wwwroot/js/site.js](../src/Schedule.Web/wwwroot/js/site.js)
 
-時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。
+時間選擇 [_QuarterTime](#v-quartertime) 的共用程式：小時、分鐘兩個下拉改變時，組成 `HH:mm` 寫進隱藏欄位，並觸發 `input` 事件讓頁面重算時數。`qtimeSet(id, "HH:mm")` 讓其他程式設定時間（自動進位到 15 分鐘），例如加班頁帶入下班時間。\n\n`datedRange(opts)`：開始日期＋時間、結束日期＋時間欄位的連動（新增加班、修改加班、新增修改工作共用，操作和請假表單一樣）。改開始日期，結束日期跟著移動同樣天數；`opts.shift()` 回傳目前選的人的班別（到班、離班），班別跨午夜（離班不晚於到班）時，選的開始時間早於到班時間就把開始日期設成所屬日的隔天；改結束時間時，結束日期設成「不早於開始日期、且結束晚於開始」的最早一天；回傳物件的 `dayChanged()` 讓所屬日期改變時兩個日期跟著移動同樣天數；`at(日期, 時間)`、`addDays` 是日期計算 helper。
 
-工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&start=&end=`；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（帶 `#tv-token` 的防偽 token），成功或失敗都重新載入；失敗時伺服器回的訊息先放進 `sessionStorage.flashError`，重新載入後在頁面上方顯示紅色訊息（和 `TempData["Error"]` 同樣式），不用 `alert()`（有些瀏覽器不顯示它）。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 start），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、start），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
+工作分配表拖曳（只在 `.tv[data-editable="1"]` 啟用；拖一段新增以一格＝一小時為單位，其他拖曳 5 分鐘為單位）：在某人直行的空白處按住拖一段 → 畫出藍色虛線框（對齊整格），放開後到 `/Tasks/Create?...&startMin=&endMin=`（時間軸分鐘，伺服器換成日期＋時間）；點一下格子不動作，`dblclick` 才照格子連結（鍵盤 Enter 照常）。拖色塊的 `.tv-grip`（右上角改開始、右下角改結束）→ 即時移動色塊和時間文字，放開後 POST `/Tasks/Resize`（id、startMin、endMin 都是時間軸分鐘；帶 `#tv-token` 的防偽 token），成功或失敗都重新載入；失敗時伺服器回的訊息先放進 `sessionStorage.flashError`，重新載入後在頁面上方顯示紅色訊息（和 `TempData["Error"]` 同樣式），不用 `alert()`（有些瀏覽器不顯示它）。按住色塊中間拖 → 複製一個 `.tv-ghost` 跟著滑鼠移到滑過的直行（可以跨班別的表），放開後 POST `/Tasks/Move`（id、原本那一直行的 from、放下那一直行的 to、時間有變才帶 startMin），沒動超過 4px 就當成點一下（不動作；`dblclick` 才到修改頁，鍵盤 Enter 的 click `detail` 是 0 照常進去）。「⋯」選單（`.tv-menu-list`，放在 body）：修改 → 色塊的連結；複製 → 進入複製模式（`.tv-tip` 提示、`.tv-ghost` 跟著滑鼠），document 的 click（capture）在直行上就 POST `/Tasks/Copy`（id、emp、startMin），點別處或 Esc 取消；刪除 → 動態建一個帶 `data-confirm` 和防偽 token 的表單送到 `/Tasks/Delete/{id}`，用同一個確認視窗。手機觸控不啟用拖一段（避免擋住捲動）。
 
 拖到班外問要不要報加班：每個直行有 `data-allowed`（這個人能上班的時段：班＋已登記的加班，`起-迄` 分鐘，和 `.tv` 的 `data-start` 同一條軸）、`data-room-day`、`data-room-month`（還能加班幾分鐘）。新增（拖一段）、移動、複製、拉色塊上下緣放開時先呼叫 `decide(col, a, b, mode)`：都在 `data-allowed` 裡就照舊；超出時算出要報的加班（和後端一樣 15 分鐘往外取整），跳出視窗（Bootstrap modal），內容只有「某某 加班上限到 HH:mm（每日工時上限／每月加班上限）」，按鈕「加班到 HH:mm」（到班前是「HH:mm 開始加班」）／「不加班」／取消。上限只提醒：超過時訊息多一句「這次會超過上限，仍可以登記」，「加班到」照樣報到底；另外多一個「加到上限」按鈕（`data-pick="cap"`）：剩下的額度（取 min(每日, 每月) 往下取整到 15 分鐘）接在超出的那一邊（下班後優先、不然到班前），工作照同樣規則夾進延長後的時段，送出時帶 `overtime=true`，後端報的加班剛好在額度內；額度不到 15 分鐘就沒有這個按鈕。選加班 → 送出時多帶 `overtime=true`（拖一段新增是帶到新增頁網址）；選不加班 → 時間夾回和這段重疊最多的那段能上班的時段（`move` 長度不變往內挪，`resize` 切掉超出的部分）；取消 → 不動（拉上下緣的色塊還原）。
 
@@ -1441,6 +1442,7 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `RolesTests`（`Allows_全部組合`、不認得的等級與政策、`Principal_Allows_依角色宣告判斷`、壞掉的等級宣告） | 三個等級 × 三個政策的所有組合、不認得的一律不通過、從 Cookie 宣告判斷 |
 | `CellTargetTests.For_全部組合` | 月班表格子點兩下：只有已登入的休息日去新增加班，其他都去每日安排 |
 | `TimeRangeTests` | 時段重疊：同日、首尾相接不算、跨夜、前一天跨夜對隔天凌晨、不同天同時段 |
+| `DatedRangeTests` | 有日期的時間軸：`Span` 夜班隔天凌晨 02:00 算在前一天那一欄班開始之後、日班到班前的早班加班、開始日期在前一天；軸分鐘 ↔ 日期＋時間（`FromMinute`）；跨午夜、跨日的加班時數與月合計；`CheckRange`（結束不晚於開始、超過 24 小時、開始日期超出前後一天）；跨日的時間文字、修改歷史文字、`WorkWindows`、重疊判斷 |
 | `OvertimeBreakTests` | `DefaultBreak`（沒重疊、包含兩段休息、部分重疊、跨夜班休息在隔天凌晨）、`CheckBreak`、每月上限與每日工時扣休息、`ShiftGuess` 當天優先再找前後最近 |
 | `BreakPlanTests` | 班別預排（兩段、只有一段、略過重疊或過長、跨午夜）、`IsAdjusted`（順序不同算相同、刪光算不同）、`Validate`（15 分鐘、開始≠結束、最長 4 小時、時間範圍、加班延長範圍） |
 | `BreakRuleTests` | 剛好 4 小時不違反、超過 4 小時違反、兩段 15 分鐘加起來算休息、休息歸零重算、休息和工作重疊、請假切開出勤區間、出勤區間內的空檔算休息、夜班跨午夜；`LongStretches` 整段與工作時數 |
