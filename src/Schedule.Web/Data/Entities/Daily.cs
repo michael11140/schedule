@@ -68,11 +68,11 @@ public class WorkTask : IAudited
     public int Id { get; set; }
     /// <summary>所屬的出勤日（分配表的哪一天）。</summary>
     public DateOnly WorkDate { get; set; }
-    /// <summary>開始、結束日期與時間都空白 = 整個班；否則四個都要有（開始日期在 WorkDate 前一天～後一天，最長 24 小時）。</summary>
-    public DateOnly? StartDate { get; set; }
-    public TimeOnly? StartTime { get; set; }
-    public DateOnly? EndDate { get; set; }
-    public TimeOnly? EndTime { get; set; }
+    /// <summary>開始、結束日期與時間都必填（開始日期在 WorkDate 前一天～後一天，結束晚於開始，最長 24 小時）。</summary>
+    public DateOnly StartDate { get; set; }
+    public TimeOnly StartTime { get; set; }
+    public DateOnly EndDate { get; set; }
+    public TimeOnly EndTime { get; set; }
     public string ItemCode { get; set; } = "";
     public string? LineCode { get; set; }
     /// <summary>必須屬於 LineCode 那條產線（複合外鍵）。</summary>

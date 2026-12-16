@@ -122,7 +122,7 @@ public class BreaksController(AppDbContext db, IStringLocalizer<SharedResource> 
         var empNos = group.Select(x => x.EmpNo).ToHashSet();
         var extra = group.SelectMany(x => x.Overtimes).Select(o => TaskTimeline.Span(o)).ToList();
         extra.AddRange((await TasksController.TasksOf(db, a.WorkDate)).Where(t => t.Assignees.Any(x => empNos.Contains(x.EmpNo)))
-            .Select(t => TaskTimeline.Span(shift, t)));
+            .Select(t => TaskTimeline.Span(t)));
         var window = TaskTimeline.Window(shift, extra);
         if (BreakPlan.Validate(L, shift, window, start, end) is { } err) return err;
 

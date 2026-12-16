@@ -60,11 +60,11 @@ public class ScheduleController(AppDbContext db, TimeProvider clock, IStringLoca
             .GroupBy(l => (l.EmpNo, l.WorkDate))
             .ToDictionary(g => g.Key, g => g.OrderBy(l => l.StartTime).ToList());
 
-        // 工作分配：整個班的排前面，其餘依開始時間
+        // 工作分配：依開始時間
         var tasks = (await db.Tasks.Where(t => t.WorkDate >= first && t.WorkDate <= last)
                 .Include(t => t.Item).Include(t => t.Line).Include(t => t.Equipment).Include(t => t.Assignees)
                 .AsSplitQuery().ToListAsync())
-            .OrderBy(t => t.StartTime is null ? 0 : 1).ThenBy(t => t.StartDate).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
+            .OrderBy(t => t.StartDate).ThenBy(t => t.StartTime).ThenBy(t => t.Id)
             .SelectMany(t => t.Assignees.Select(x => (Key: (x.EmpNo, t.WorkDate),
                 Text: $"{TaskTimeline.TimeText(t, L)} {TasksController.Label(t)}"
                     + (string.IsNullOrEmpty(t.Description) ? "" : L["（{0}）", t.Description].Value))))

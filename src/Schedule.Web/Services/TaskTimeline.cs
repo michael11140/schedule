@@ -47,15 +47,21 @@ public static class TaskTimeline
     /// <summary>時間軸上的分鐘換回時鐘時間（超過 24 小時、負的都繞回來）。</summary>
     public static TimeOnly At(int minutes) => TimeOnly.MinValue.AddMinutes((minutes % 1440 + 1440) % 1440);
 
-    /// <summary>
-    /// 一段時間（工作、加班）放到這個班的時間軸上：選離班最近的那一天，
-    /// 所以日班 06:30–07:30 的加班在到班前、夜班凌晨 01:00 在午夜後。開始、結束都空白 = 整個班。
-    /// </summary>
-    public static TimeSpanOnShift Span(ShiftType s, TimeOnly? start, TimeOnly? end)
+    /// <summary>班別自己的到班～離班（夜班離班會超過 1440），畫班、休假的底色用。</summary>
+    public static TimeSpanOnShift ShiftSpan(ShiftType s)
     {
         var (ss, se) = LeaveCalculator.ShiftSpan(s);
-        if (start is not { } a || end is not { } b) return new TimeSpanOnShift(ss, se);
-        var (x, y) = OvertimeCalculator.Span(a, b);
+        return new TimeSpanOnShift(ss, se);
+    }
+
+    /// <summary>
+    /// 只有時間、沒有日期的一段（請假、休息）放到這個班的時間軸上：選離班最近的那一天，
+    /// 所以日班 06:30–07:30 在到班前、夜班凌晨 01:00 在午夜後。
+    /// </summary>
+    public static TimeSpanOnShift Span(ShiftType s, TimeOnly start, TimeOnly end)
+    {
+        var (ss, se) = LeaveCalculator.ShiftSpan(s);
+        var (x, y) = OvertimeCalculator.Span(start, end);
         return new[] { -1440, 0, 1440 }
             .Select(o => new TimeSpanOnShift(x + o, y + o))
             .OrderBy(c => Math.Max(0, Math.Max(ss - c.End, c.Start - se)))   // 和班的距離，重疊就是 0
@@ -77,11 +83,8 @@ public static class TaskTimeline
     /// <summary>一筆加班在時間軸上的位置。</summary>
     public static TimeSpanOnShift Span(Overtime o) => Span(o.WorkDate, o.StartDate, o.StartTime, o.EndDate, o.EndTime);
 
-    /// <summary>一筆工作在這個班的時間軸上的位置：整個班＝班的到班～離班，有時間的用開始、結束日期算。</summary>
-    public static TimeSpanOnShift Span(ShiftType s, WorkTask t)
-        => t is { StartDate: { } sd, StartTime: { } st, EndDate: { } ed, EndTime: { } et }
-            ? Span(t.WorkDate, sd, st, ed, et)
-            : Span(s, null, null);
+    /// <summary>一筆工作在時間軸上的位置（用開始、結束日期算）。</summary>
+    public static TimeSpanOnShift Span(WorkTask t) => Span(t.WorkDate, t.StartDate, t.StartTime, t.EndDate, t.EndTime);
 
     /// <summary>軸上的分鐘換回日期＋時間：日期 = 所屬日 + floor(分鐘 / 1440)。</summary>
     public static (DateOnly Date, TimeOnly Time) FromMinute(DateOnly workDate, int minutes)
@@ -165,26 +168,17 @@ public static class TaskTimeline
         return hit;
     }
 
-    /// <summary>工作時間是否落在班別的到班～離班之內（整個班一定是）。</summary>
-    public static bool Within(ShiftType s, TimeOnly? start, TimeOnly? end)
-        => start is not { } a || end is not { } b || LeaveCalculator.Within(s, a, b);
+    /// <summary>時間是否落在班別的到班～離班之內。</summary>
+    public static bool Within(ShiftType s, TimeOnly start, TimeOnly end) => LeaveCalculator.Within(s, start, end);
 
     /// <summary>工作項目能不能用在這個機台類型：項目沒限定類型、或機台沒填類型、或類型相符（不分大小寫）。</summary>
     public static bool Fits(IReadOnlyCollection<string> itemTypes, string? equipType)
         => itemTypes.Count == 0 || string.IsNullOrWhiteSpace(equipType)
            || itemTypes.Contains(equipType.Trim(), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>畫面上顯示的時間文字：整個班；開始、結束同一天是 HH:mm–HH:mm，跨日是 12/15 22:00–12/16 02:00。</summary>
+    /// <summary>畫面上顯示的時間文字：開始、結束同一天是 HH:mm–HH:mm，跨日是 12/15 22:00–12/16 02:00。</summary>
     public static string TimeText(WorkTask t, IStringLocalizer L)
-        => t is { StartDate: { } sd, StartTime: { } st, EndDate: { } ed, EndTime: { } et }
-            ? TimeRange.Text(sd, st, ed, et) : L["整個班"].Value;
-
-    /// <summary>畫面上顯示的時間文字：整個班或 HH:mm–HH:mm。</summary>
-    public static string TimeText(TimeOnly? start, TimeOnly? end, IStringLocalizer L)
-        => start is { } a && end is { } b ? Range(a, b) : L["整個班"].Value;
-
-    /// <summary>是不是整個班（開始、結束有一個空白）；畫面要判斷時用這個，不要比對文字。</summary>
-    public static bool IsWhole(TimeOnly? start, TimeOnly? end) => start is null || end is null;
+        => TimeRange.Text(t.StartDate, t.StartTime, t.EndDate, t.EndTime);
 
     /// <summary>HH:mm–HH:mm</summary>
     public static string Range(TimeOnly start, TimeOnly end) => $"{start:HH\\:mm}–{end:HH\\:mm}";

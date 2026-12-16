@@ -607,9 +607,7 @@
   <data name="至少要有一段上班" xml:space="preserve"><value>At least one Work segment is required</value></data>
   <data name="請假時間要在{0} {1} 之內。" xml:space="preserve"><value>Leave time must be within {0} {1}.</value></data>
   <data name="請填結束時間" xml:space="preserve"><value>Enter an end time</value></data>
-  <data name="請填結束時間，或勾「整個班」" xml:space="preserve"><value>Enter an end time, or tick "Whole shift"</value></data>
   <data name="請填開始時間" xml:space="preserve"><value>Enter a start time</value></data>
-  <data name="請填開始時間，或勾「整個班」" xml:space="preserve"><value>Enter a start time, or tick "Whole shift"</value></data>
   <data name="請至少選一個人" xml:space="preserve"><value>Select at least one person</value></data>
   <data name="請輸入新密碼" xml:space="preserve"><value>Enter a new password</value></data>
   <data name="請輸入目前的密碼" xml:space="preserve"><value>Enter the current password</value></data>

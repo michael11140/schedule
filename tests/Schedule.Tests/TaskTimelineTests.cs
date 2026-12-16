@@ -29,9 +29,9 @@ public class TaskTimelineTests
     }
 
     [Fact]
-    public void Span_BlankTimes_IsWholeShift()
+    public void ShiftSpan_IsAttendToLeave()
     {
-        Assert.Equal(new TimeSpanOnShift(8 * 60, 17 * 60 + 30), TaskTimeline.Span(Day, null, null));
+        Assert.Equal(new TimeSpanOnShift(8 * 60, 17 * 60 + 30), TaskTimeline.ShiftSpan(Day));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class TaskTimelineTests
     [Fact]
     public void Within_ChecksShiftBounds()
     {
-        Assert.True(TaskTimeline.Within(Day, null, null));
+        Assert.True(TaskTimeline.Within(Day, T(8), T(17, 30)));
         Assert.True(TaskTimeline.Within(Night, T(23), T(2)));
         Assert.False(TaskTimeline.Within(Day, T(17), T(18)));
     }
@@ -165,7 +165,7 @@ public class TaskTimelineTests
     [Fact]
     public void Uncovered_GivesOvertimeToReport_RoundedTo15()
     {
-        var shift = TaskTimeline.Span(Day, null, null);   // 08:00–17:30
+        var shift = TaskTimeline.ShiftSpan(Day);   // 08:00–17:30
         // 17:00–18:10 → 要報 17:30–18:15
         Assert.Equal([new TimeSpanOnShift(17 * 60 + 30, 18 * 60 + 15)],
             TaskTimeline.Uncovered(TaskTimeline.Span(Day, T(17), T(18, 10)), [shift]));
@@ -181,9 +181,9 @@ public class TaskTimelineTests
     [Fact]
     public void Covered_CountsOvertimeJoinedToShift()
     {
-        List<TimeSpanOnShift> allowed = [TaskTimeline.Span(Day, null, null), TaskTimeline.Span(Day, T(17, 30), T(20))];
+        List<TimeSpanOnShift> allowed = [TaskTimeline.ShiftSpan(Day), TaskTimeline.Span(Day, T(17, 30), T(20))];
         Assert.True(TaskTimeline.Covered(TaskTimeline.Span(Day, T(17), T(19)), allowed));
         Assert.False(TaskTimeline.Covered(TaskTimeline.Span(Day, T(19), T(21)), allowed));
-        Assert.False(TaskTimeline.Covered(TaskTimeline.Span(Day, T(17), T(19)), [TaskTimeline.Span(Day, null, null)]));
+        Assert.False(TaskTimeline.Covered(TaskTimeline.Span(Day, T(17), T(19)), [TaskTimeline.ShiftSpan(Day)]));
     }
 }

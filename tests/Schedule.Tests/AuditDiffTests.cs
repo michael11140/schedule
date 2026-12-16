@@ -122,8 +122,6 @@ public class AuditDiffTests
             AuditDiff.Display("tasks", task, null, AuditDiff.JoinNames("一線", null, "清潔")));
         // 沒給名稱時退回代碼（舊程式路徑）
         Assert.Equal("工作 2026/12/07 17:35–21:55 L1・M1・CLEAN", AuditDiff.Display("tasks", task, null));
-        var whole = new Dictionary<string, object?> { ["work_date"] = "2026-12-07", ["item_code"] = "CLEAN" };
-        Assert.Equal("工作 2026/12/07 （整個班） 清潔", AuditDiff.Display("tasks", whole, null, "清潔"));
     }
 
     [Fact]

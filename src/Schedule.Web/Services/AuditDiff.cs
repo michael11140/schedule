@@ -87,7 +87,7 @@ public static class AuditDiff
         {
             "overtimes" => $"加班 {who} {Date()} {Span()}", // i18n-skip
             "leaves" => $"請假 {who} {Date()} {S("leave_code")} {Span()}", // i18n-skip
-            "tasks" => $"工作 {Date()} " + (S("start_time") == "" ? "（整個班）" : Span()) // i18n-skip
+            "tasks" => $"工作 {Date()} {Span()}" // i18n-skip
                        + (TaskLabel(taskLabel, values) is { Length: > 0 } label ? " " + label : ""),
             "task_assignees" => $"工作 #{S("task_id")} 人員 {who}", // i18n-skip
             "daily_notes" => $"每日備註 {Date()}", // i18n-skip
@@ -100,7 +100,7 @@ public static class AuditDiff
 
     /// <summary>
     /// 修改歷史畫面用：把資料庫存的可讀文字（<see cref="Display"/> 寫入當下的中文）依介面語言翻譯。
-    /// 只翻固定的詞（開頭的資料種類、「人員」、「整個班」），人名、日期、時間、代碼不動。中文介面原樣回傳。
+    /// 只翻固定的詞（開頭的資料種類、「人員」、舊紀錄裡的「（整個班）」），人名、日期、時間、代碼不動。中文介面原樣回傳。
     /// </summary>
     public static string Localize(string display, Microsoft.Extensions.Localization.IStringLocalizer L)
     {

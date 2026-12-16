@@ -176,19 +176,18 @@ window.datedRange = opts => {
     // 滑鼠底下是哪一個人的直行（可以是別的班別的表）
     const colAt = (x, y) => document.elementsFromPoint(x, y).map(el => el.closest?.('.tv[data-editable="1"] .tv-col')).find(Boolean) || null;
 
-    // 色塊的開始（分鐘）、長度、是不是整個班
+    // 色塊的開始（分鐘）、長度
     function barInfo(bar) {
         const tv = bar.closest('.tv');
         const start = Number(tv.dataset.start), total = Number(tv.dataset.total);
         const top = parseFloat(bar.style.top), height = parseFloat(bar.style.height);
         return {
             a: Math.round((start + top / 100 * total) / STEP) * STEP,
-            len: Math.round(height / 100 * total / STEP) * STEP,
-            whole: bar.dataset.whole === '1'
+            len: Math.round(height / 100 * total / STEP) * STEP
         };
     }
 
-    // 移動、複製時跟著滑鼠的半透明色塊；放在 c 這一直行，開始時間 = 滑鼠位置 - grab。回傳開始時間（整個班回傳 null）
+    // 移動、複製時跟著滑鼠的半透明色塊；放在 c 這一直行，開始時間 = 滑鼠位置 - grab。回傳開始時間
     function makeGhost(bar) {
         const g = bar.cloneNode(true);
         g.classList.add('tv-ghost');
@@ -201,15 +200,11 @@ window.datedRange = opts => {
     function placeGhost(g, c, clientY, info, grab) {
         const t = c.closest('.tv');
         const s = Number(t.dataset.start), n = Number(t.dataset.total);
-        let at = null;
-        if (info.whole) { g.style.top = '0%'; g.style.height = '100%'; }
-        else {
-            at = Math.min(s + n - info.len, Math.max(s, minutesAt(c, clientY, Math.round) - grab));
-            g.style.top = pct(t, at) + '%';
-            g.style.height = (info.len / n * 100) + '%';
-            const r = g.querySelector('.tv-range');
-            if (r) r.textContent = `${fmt(at)}–${fmt(at + info.len)}`;
-        }
+        const at = Math.min(s + n - info.len, Math.max(s, minutesAt(c, clientY, Math.round) - grab));
+        g.style.top = pct(t, at) + '%';
+        g.style.height = (info.len / n * 100) + '%';
+        const r = g.querySelector('.tv-range');
+        if (r) r.textContent = `${fmt(at)}–${fmt(at + info.len)}`;
         if (g.parentElement !== c) c.append(g);
         return at;
     }
@@ -424,12 +419,10 @@ window.datedRange = opts => {
         if (!c) return;
         const data = { id: bar.dataset.id, emp: c.dataset.emp };
         (async () => {
-            if (!info.whole) {
-                const r = await decide(c, at, at + info.len, 'move');
-                if (!r) return;
-                data.startMin = r.a;
-                if (r.overtime) data.overtime = 'true';
-            }
+            const r = await decide(c, at, at + info.len, 'move');
+            if (!r) return;
+            data.startMin = r.a;
+            if (r.overtime) data.overtime = 'true';
             post(c.closest('.tv').dataset.copy, data);
         })();
     }, true);
@@ -567,7 +560,7 @@ window.datedRange = opts => {
                 if (copying || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('.tv-grip, .tv-menu')) return;
                 e.preventDefault();
                 const info = barInfo(bar);
-                const grab = info.whole ? 0 : minutesAt(col, e.clientY, Math.round) - info.a;   // 抓在色塊的哪裡
+                const grab = minutesAt(col, e.clientY, Math.round) - info.a;   // 抓在色塊的哪裡
                 const ghost = makeGhost(bar);
                 const x0 = e.clientX, y0 = e.clientY;
                 let target = null, at = info.a, moved = false, last = null;
@@ -591,16 +584,14 @@ window.datedRange = opts => {
                     if (!moved) return;            // 只點一下：不動作（點兩下才到修改頁）
                     suppress();
                     if (!target) return;           // 放在表格外面：取消
-                    if (target === col && (info.whole || at === info.a)) return;
+                    if (target === col && at === info.a) return;
                     const data = { id: bar.dataset.id, from: col.dataset.emp, to: target.dataset.emp };
-                    if (!info.whole) {
-                        // 放到班外（含換給沒加班的人）：問要不要報加班；選「不用」就夾回班內
-                        const r = await decide(target, at, at + info.len, 'move');
-                        if (!r) return;
-                        if (target === col && r.a === info.a && !r.overtime) return;
-                        if (r.a !== info.a) data.startMin = r.a;
-                        if (r.overtime) data.overtime = 'true';
-                    }
+                    // 放到班外（含換給沒加班的人）：問要不要報加班；選「不用」就夾回班內
+                    const r = await decide(target, at, at + info.len, 'move');
+                    if (!r) return;
+                    if (target === col && r.a === info.a && !r.overtime) return;
+                    if (r.a !== info.a) data.startMin = r.a;
+                    if (r.overtime) data.overtime = 'true';
                     post(target.closest('.tv').dataset.move, data);
                 };
                 bar.addEventListener('pointermove', move);

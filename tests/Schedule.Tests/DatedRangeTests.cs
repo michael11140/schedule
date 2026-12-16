@@ -21,7 +21,7 @@ public class DatedRangeTests
         // 12/15 的夜班，隔天（12/16）02:00–04:00：從 12/15 0 點算 1560–1680，落在班 1170–1890 之內
         var span = TaskTimeline.Span(Work, D(12, 16), T(2), D(12, 16), T(4));
         Assert.Equal(new TimeSpanOnShift(1560, 1680), span);
-        var shift = TaskTimeline.Span(Night, null, null);
+        var shift = TaskTimeline.ShiftSpan(Night);
         Assert.True(TaskTimeline.Covered(span, [shift]));
     }
 
@@ -30,7 +30,7 @@ public class DatedRangeTests
     {
         var span = TaskTimeline.Span(Work, Work, T(5, 30), Work, T(7, 30));
         Assert.Equal(new TimeSpanOnShift(330, 450), span);
-        Assert.True(span.End <= TaskTimeline.Span(Day, null, null).Start);
+        Assert.True(span.End <= TaskTimeline.ShiftSpan(Day).Start);
         // 表的時間範圍往前延長到整小時（07:30 往前取 05:30）
         Assert.Equal(330, TaskTimeline.Window(Day, [span]).Start);
     }
@@ -53,12 +53,10 @@ public class DatedRangeTests
     }
 
     [Fact]
-    public void Span_工作整個班用班的到班離班_有時間的用日期()
+    public void Span_工作用開始結束日期算()
     {
-        var whole = new WorkTask { WorkDate = Work };
-        Assert.Equal(TaskTimeline.Span(Night, null, null), TaskTimeline.Span(Night, whole));
         var timed = new WorkTask { WorkDate = Work, StartDate = Work, StartTime = T(22), EndDate = D(12, 16), EndTime = T(2) };
-        Assert.Equal(new TimeSpanOnShift(1320, 1560), TaskTimeline.Span(Night, timed));
+        Assert.Equal(new TimeSpanOnShift(1320, 1560), TaskTimeline.Span(timed));
     }
 
     [Fact]
@@ -196,7 +194,6 @@ public class DatedRangeTests
     public void 工作的時間文字()
     {
         var L = EnglishLocalizer.Instance;
-        Assert.Equal("Whole shift", TaskTimeline.TimeText(new WorkTask { WorkDate = Work }, L));
         var night = new WorkTask { WorkDate = Work, StartDate = Work, StartTime = T(22), EndDate = D(12, 16), EndTime = T(2) };
         Assert.Equal("12/15 22:00–12/16 02:00", TaskTimeline.TimeText(night, L));
         var same = new WorkTask { WorkDate = Work, StartDate = D(12, 16), StartTime = T(1), EndDate = D(12, 16), EndTime = T(2) };
@@ -234,5 +231,23 @@ public class DatedRangeTests
         var (s3, e3) = TimeRange.Span(D(12, 16), T(2), D(12, 16), T(4));
         Assert.True(TimeRange.Overlaps(s1, e1, s2, e2));
         Assert.False(TimeRange.Overlaps(s1, e1, s3, e3));
+    }
+
+    [Fact]
+    public void 工作沒填開始結束時間_驗證不通過()
+    {
+        var input = new Schedule.Web.Controllers.TaskInput { Date = Work, ItemCode = "CLEAN", EmpNos = ["E1"] };
+        var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        Assert.False(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            input, new System.ComponentModel.DataAnnotations.ValidationContext(input), results, validateAllProperties: true));
+        var names = results.SelectMany(r => r.MemberNames).ToHashSet();
+        Assert.Superset(new HashSet<string> { "StartDate", "Start", "EndDate", "End" }, names);
+
+        input.StartDate = input.EndDate = Work;
+        input.Start = T(8);
+        input.End = T(9);
+        results.Clear();
+        Assert.True(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            input, new System.ComponentModel.DataAnnotations.ValidationContext(input), results, validateAllProperties: true));
     }
 }

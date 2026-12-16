@@ -88,7 +88,7 @@ namespace Schedule.Web.Data.Migrations
                 WHERE p.id = o.id;
                 """);
 
-            // 工作：班別＝派的人裡（工號排序）第一個那天有班別的人的班別；整個班（沒有開始、結束時間）的日期維持空白
+            // 工作：班別＝派的人裡（工號排序）第一個那天有班別的人的班別；整個班（沒有開始、結束時間）的工作這一步不處理，下一步補成班的到班～離班
             migrationBuilder.Sql($$"""
                 WITH src AS (
                     SELECT m.id, m.x,
@@ -123,6 +123,49 @@ namespace Schedule.Web.Data.Migrations
                 WHERE p.id = t.id;
                 """);
 
+            // 整個班（沒有開始、結束時間）的工作改成明確的時間：用派的人裡（工號排序）第一個那天有班別的人的到班～離班；
+            // 開始日期＝所屬日，離班 ≤ 到班（夜班）時結束日期＝隔天
+            migrationBuilder.Sql("""
+                UPDATE tasks t
+                SET start_time = sh.attend_start,
+                    end_time = sh.attend_end,
+                    start_date = t.work_date,
+                    end_date = t.work_date + CASE WHEN sh.attend_end <= sh.attend_start THEN 1 ELSE 0 END
+                FROM (
+                    SELECT t2.id, x.attend_start, x.attend_end
+                    FROM tasks t2
+                    CROSS JOIN LATERAL (
+                        SELECT st.attend_start, st.attend_end
+                        FROM task_assignees ta
+                        JOIN attendances a ON a.emp_no = ta.emp_no AND a.work_date = t2.work_date AND a.shift_code IS NOT NULL
+                        JOIN shift_types st ON st.code = a.shift_code
+                        WHERE ta.task_id = t2.id
+                        ORDER BY ta.emp_no
+                        LIMIT 1
+                    ) x
+                    WHERE t2.start_time IS NULL OR t2.end_time IS NULL
+                ) sh
+                WHERE sh.id = t.id;
+                """);
+
+            // 還有整個班的工作找不到班別：不刪資料，整個 migration 退回，請先處理那些工作
+            migrationBuilder.Sql("""
+                DO $$
+                DECLARE
+                    n int;
+                    ids text;
+                BEGIN
+                    SELECT count(*), string_agg(id::text, ', ' ORDER BY id)
+                      INTO n, ids
+                      FROM tasks
+                     WHERE start_time IS NULL OR end_time IS NULL OR start_date IS NULL OR end_date IS NULL;
+                    IF n > 0 THEN
+                        RAISE EXCEPTION '有 % 筆整個班的工作找不到班別（那天沒派人，或派的人沒有班別），無法補上開始、結束時間；請先替它們填上時間或刪除後再升級。工作編號：%', n, ids;
+                    END IF;
+                END
+                $$;
+                """);
+
             migrationBuilder.AlterColumn<DateOnly>(
                 name: "end_date",
                 table: "overtimes",
@@ -141,15 +184,36 @@ namespace Schedule.Web.Data.Migrations
                 oldType: "date",
                 oldNullable: true);
 
+            // 工作的開始、結束日期時間改成必填（上面已確保沒有空白）
+            foreach (var col in new[] { "start_time", "end_time" })
+                migrationBuilder.AlterColumn<TimeOnly>(
+                    name: col,
+                    table: "tasks",
+                    type: "time without time zone",
+                    nullable: false,
+                    oldClrType: typeof(TimeOnly),
+                    oldType: "time without time zone",
+                    oldNullable: true);
+
+            foreach (var col in new[] { "start_date", "end_date" })
+                migrationBuilder.AlterColumn<DateOnly>(
+                    name: col,
+                    table: "tasks",
+                    type: "date",
+                    nullable: false,
+                    oldClrType: typeof(DateOnly),
+                    oldType: "date",
+                    oldNullable: true);
+
             migrationBuilder.AddCheckConstraint(
                 name: "ck_tasks_range",
                 table: "tasks",
-                sql: "start_time IS NULL OR (end_date + end_time > start_date + start_time AND end_date + end_time <= start_date + start_time + interval '24 hours' AND start_date BETWEEN work_date - 1 AND work_date + 1)");
+                sql: "start_date BETWEEN work_date - 1 AND work_date + 1");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_tasks_time",
                 table: "tasks",
-                sql: "(start_time IS NULL) = (end_time IS NULL) AND (start_time IS NULL) = (start_date IS NULL) AND (start_time IS NULL) = (end_date IS NULL)");
+                sql: "end_date + end_time > start_date + start_time AND end_date + end_time <= start_date + start_time + interval '24 hours'");
 
             migrationBuilder.AddCheckConstraint(
                 name: "ck_ot_start_date",
@@ -194,6 +258,16 @@ namespace Schedule.Web.Data.Migrations
             migrationBuilder.DropCheckConstraint(
                 name: "ck_ot_time",
                 table: "overtimes");
+
+            // 整個班的工作已補成明確時間，退回時維持原樣，只是欄位又可以空白
+            foreach (var col in new[] { "start_time", "end_time" })
+                migrationBuilder.AlterColumn<TimeOnly>(
+                    name: col,
+                    table: "tasks",
+                    type: "time without time zone",
+                    nullable: true,
+                    oldClrType: typeof(TimeOnly),
+                    oldType: "time without time zone");
 
             migrationBuilder.DropColumn(
                 name: "end_date",

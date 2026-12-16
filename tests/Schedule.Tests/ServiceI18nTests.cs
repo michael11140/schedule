@@ -21,14 +21,10 @@ public class ServiceI18nTests
     }
 
     [Fact]
-    public void 整個班_用旗標判斷_文字跟著語言()
+    public void 工作時間文字_有日期的區間()
     {
-        Assert.True(TaskTimeline.IsWhole(null, null));
-        Assert.True(TaskTimeline.IsWhole(new TimeOnly(8, 0), null));
-        Assert.False(TaskTimeline.IsWhole(new TimeOnly(8, 0), new TimeOnly(9, 0)));
-        Assert.Equal("整個班", TaskTimeline.TimeText(null, null, Zh));
-        Assert.Equal("Whole shift", TaskTimeline.TimeText(null, null, En));
-        Assert.Equal("08:00–09:30", TaskTimeline.TimeText(new TimeOnly(8, 0), new TimeOnly(9, 30), En));
+        var t = new WorkTask { WorkDate = new DateOnly(2026, 12, 15), StartDate = new DateOnly(2026, 12, 15), StartTime = new TimeOnly(8, 0), EndDate = new DateOnly(2026, 12, 15), EndTime = new TimeOnly(9, 30) };
+        Assert.Equal("08:00–09:30", TaskTimeline.TimeText(t, En));
     }
 
     [Fact]

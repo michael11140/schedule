@@ -14,7 +14,7 @@ public static class BreakRule
     /// <summary>出勤區間（工作時間）：班別到班～離班，加上加班，扣掉請假。不是工作任務的時間。</summary>
     public static List<TimeSpanOnShift> WorkWindows(ShiftType shift, IEnumerable<Overtime> overtimes, IEnumerable<Leave> leaves)
     {
-        var all = new List<TimeSpanOnShift> { TaskTimeline.Span(shift, null, null) };
+        var all = new List<TimeSpanOnShift> { TaskTimeline.ShiftSpan(shift) };
         all.AddRange(overtimes.Select(o => TaskTimeline.Span(o)));
         var result = Merge(all);
         foreach (var l in leaves)

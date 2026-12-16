@@ -34,13 +34,6 @@
                     }
                     <span asp-validation-for="Input.Date" class="text-danger small"></span>
                 </div>
-                <div class="col-sm-2">
-                    <div class="form-check mb-2">
-                        <input type="checkbox" class="form-check-input" id="Input_WholeShift" name="Input.WholeShift" value="true" checked="@Model.Input.WholeShift" />
-                        <label class="form-check-label" for="Input_WholeShift">@L["整個班"]</label>
-                        <input type="hidden" name="Input.WholeShift" value="false" />
-                    </div>
-                </div>
                 <div class="col-sm-3 tk-time">
                     <label class="form-label" for="Input_StartDate">@L["開始日期"]</label>
                     <input type="date" id="Input_StartDate" name="Input.StartDate" value="@((Model.Input.StartDate ?? date).ToString("yyyy-MM-dd"))" class="form-control" />
@@ -155,8 +148,6 @@
 @section Scripts {
 <script>
 (() => {
-    const whole = document.getElementById('Input_WholeShift');
-    const times = document.querySelectorAll('.tk-time');
     const line = document.getElementById('Input_LineCode');
     const equip = document.getElementById('Input_EquipmentCode');
     const item = document.getElementById('Input_ItemCode');
@@ -177,10 +168,6 @@
     const equipments = JSON.parse(equip.dataset.list || '[]');
     const items = JSON.parse(item.dataset.list || '[]');
     const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
-
-    function syncTimes() {
-        times.forEach(t => t.querySelectorAll('select, input[type=date]').forEach(s => s.disabled = whole.checked));
-    }
 
     // 機台：只列出所選產線的
     function fillEquip(keep) {
@@ -221,7 +208,6 @@
         count.textContent = n ? fillFmt(TXT.picked, n) : '';
     }
 
-    whole.addEventListener('change', syncTimes);
     // 開始、結束的日期＋時間（和請假表單一樣）：改開始日期，結束日期跟著移動同樣天數；
     // 派的人班別跨午夜時，選的時間早於到班時間就自動算隔天；結束不晚於開始就算隔天
     const startDate = document.getElementById('Input_StartDate');
@@ -257,7 +243,6 @@
         if (date.value) location.href = `@Url.Action("Create")?date=${date.value}@(Model.CopyFrom is { } cf ? $"&copy={cf}" : "")`;
     });
 
-    syncTimes();
     fillEquip(equip.dataset.value || '');
     fillItems(item.dataset.value || '');
     countPeople();
