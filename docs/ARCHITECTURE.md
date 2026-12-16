@@ -271,7 +271,7 @@
 
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
-| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>5. 查這個月的工作分配，整理成每人每天一串「時間 產線・機台・工作項目（說明）」（整個班的排最前面），格子的說明框用。<br>6. 算每個格子點兩下的目標網址（`CellUrls`，放在格子的 `data-href`）：用 [CellTarget.For](#s-shiftguess) 判斷，**已登入且是休息日（輪休、國定假日）的格子**去[新增加班](#c-overtime)，預填那個人、那天，以及他的班別的到班～離班時間和預設休息（休息日沒有班別，用 [ShiftGuess.Nearest](#s-shiftguess) 找前後最近一天的班別）；其他（上班、休息日加班、整天請假，以及沒登入的任何格子）去那天的[工作分配](#c-today)首頁。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
+| `Index(int? year, int? month)` | `/Schedule?year=2026&month=12` | 1. 查這個月所有人的出勤，以及每人每天登記的加班時數合計。<br>2. 每個人依「目前」的「班組＋班別」分組（A 班 日班、A 班 夜班…），組內照工號排序。本月看今天所屬的班組，其他月份看當月最後一天的班組，所以月中調班組的人會排在新班組。<br>3. 用 `RotationCalculator` 算出每天輪休的是哪個班組，對應紙本班表的「班別」那一列。<br>4. 讀取出勤狀態的顏色、班別時段、第一次使用的進度。<br>5. 查這個月的工作分配，整理成每人每天一串「時間 產線・機台・工作項目（說明）」（依開始時間排序），格子的說明框用。<br>6. 算每個格子點兩下的目標網址（`CellUrls`，放在格子的 `data-href`）：用 [CellTarget.For](#s-shiftguess) 判斷，**已登入且是休息日（輪休、國定假日）的格子**去[新增加班](#c-overtime)，預填那個人、那天，以及他的班別的到班～離班時間和預設休息（休息日沒有班別，用 [ShiftGuess.Nearest](#s-shiftguess) 找前後最近一天的班別）；其他（上班、休息日加班、整天請假，以及沒登入的任何格子）去那天的[工作分配](#c-today)首頁。<br>沒給年月就用這個月。 | [Views/Schedule/Index.cshtml](#v-schedule) |
 
 同一個檔案裡的資料類別：`MonthRow`、`MonthGroup`、`MonthViewModel`，見[畫面用的 Model](#m-viewmodels)。
 
@@ -323,16 +323,16 @@
 | 方法 | 網址 | 做什麼 | 顯示的 View |
 |---|---|---|---|
 | `Index(DateOnly? date)` | `/Tasks?date=2026-12-05` | 舊網址：工作分配已合併到首頁，轉到 `/?date=2026-12-05`。`[AllowAnonymous]`（沒登入也直接轉）。 | 轉到[工作分配首頁](#c-today) |
-| `Create(DateOnly? date, string? emp, int? startMin, int? endMin, int? copy, bool overtime)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&startMin=510&endMin=615` | 新增表單。`startMin`、`endMin` 是分配表時間軸上的分鐘（從 date 那天 0 點算，超過 1440 是隔天，例如夜班凌晨 02:00 是 1560），伺服器換成開始、結束的日期＋時間（日期 = date + floor(分鐘 / 1440)，`TaskTimeline.FromMinute`）。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始（預設一小時）；沒帶 startMin 時預設「整個班」。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
+| `Create(DateOnly? date, string? emp, int? startMin, int? endMin, int? copy, bool overtime)` GET | `/Tasks/Create?date=2026-12-05&emp=E001&startMin=510&endMin=615` | 新增表單。`startMin`、`endMin` 是分配表時間軸上的分鐘（從 date 那天 0 點算，超過 1440 是隔天，例如夜班凌晨 02:00 是 1560），伺服器換成開始、結束的日期＋時間（日期 = date + floor(分鐘 / 1440)，`TaskTimeline.FromMinute`）。在分配表上拖一段會帶那個人和拖過的格子（整格，一格一小時）；點兩下空白格子帶那一列的開始（預設一小時）；沒帶 startMin 時預設從選的人那天的到班時間開始、長度一小時（沒選人用這天最早的班）。帶 `copy={id}`（修改頁的「複製成新工作」）時帶入那筆的時間、產線、機台、工作項目、說明，人要重新選，日期可以換 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Create(TaskInput)` POST | `/Tasks/Create` | 檢查後新增，存檔後提醒重疊和超出班的時間（加班時間算在班內） | 回時間軸；有錯就重新顯示表單 |
 | `Edit(int id)` GET／POST | `/Tasks/Edit/{id}` | 修改時間、產線、機台、工作項目、說明、人員。日期不能改（要換天請刪掉重排）。原本派的人就算這天後來沒上班，也可以留著 | [Tasks/Form.cshtml](#v-worktasks-form) |
 | `Resize(int id, int startMin, int endMin, string? emp, bool overtime)` POST | `/Tasks/Resize` | 在分配表上拖色塊右上角、右下角時由 JavaScript 呼叫：startMin、endMin 是時間軸分鐘（從工作的所屬日 0 點算），伺服器換成開始、結束的日期＋時間存起來（5 分鐘為單位、結束晚於開始、最長 24 小時、開始日期在所屬日前後一天內，不對回 400）。派給好幾個人的工作所有人一起改。`overtime` 時超出 `emp`（拖的那一直行）的班的部分幫他報加班（見下方「拖到班外報加班」）。存檔後一樣用 `Report` 放提醒 | 200（畫面自己重新載入） |
-| `Move(int id, string from, string to, int? startMin, bool overtime)` POST | `/Tasks/Move` | 在分配表上按住色塊拖到任意一格時由 JavaScript 呼叫：有 `startMin`（時間軸分鐘）時開始改成那裡、長度不變（派給好幾個人時所有人一起改）；`to` 和 `from` 不同時把這筆從 from 轉給 to（其他一起做的人不變）。整個班的工作只能換人。to 這天沒上班、from 原本沒派、時間不是 5 分鐘為單位回 400。`overtime` 時超出 to 的班的部分幫他報加班。存檔後用 `Report` 放提醒（「已移動」或「已轉派」） | 200（畫面自己重新載入） |
-| `Copy(int id, string emp, int? startMin, bool overtime)` POST | `/Tasks/Copy` | 在分配表上從色塊「⋯ → 複製」再點一格時由 JavaScript 呼叫：複製一筆新的工作（同一天、同樣的內容），只派給 `emp`；有 `startMin` 時從那裡開始、長度不變，整個班的照樣整個班。這人這天沒上班或時間不是 5 分鐘為單位回 400。`overtime` 時超出 emp 的班的部分幫他報加班。存檔後用 `Report` 放提醒 | 200（畫面自己重新載入） |
+| `Move(int id, string from, string to, int? startMin, bool overtime)` POST | `/Tasks/Move` | 在分配表上按住色塊拖到任意一格時由 JavaScript 呼叫：有 `startMin`（時間軸分鐘）時開始改成那裡、長度不變（派給好幾個人時所有人一起改）；`to` 和 `from` 不同時把這筆從 from 轉給 to（其他一起做的人不變）。to 這天沒上班、from 原本沒派、時間不是 5 分鐘為單位回 400。`overtime` 時超出 to 的班的部分幫他報加班。存檔後用 `Report` 放提醒（「已移動」或「已轉派」） | 200（畫面自己重新載入） |
+| `Copy(int id, string emp, int? startMin, bool overtime)` POST | `/Tasks/Copy` | 在分配表上從色塊「⋯ → 複製」再點一格時由 JavaScript 呼叫：複製一筆新的工作（同一天、同樣的內容），只派給 `emp`；有 `startMin` 時從那裡開始、長度不變。這人這天沒上班或時間不是 5 分鐘為單位回 400。`overtime` 時超出 emp 的班的部分幫他報加班。存檔後用 `Report` 放提醒 | 200（畫面自己重新載入） |
 | `Delete(int id)` POST | `/Tasks/Delete/{id}` | 刪除一筆，指派的人一起刪（cascade） | 回時間軸 |
 | `SaveNote(DateOnly date, string? content)` POST | `/Tasks/SaveNote` | 每日備註：一天一段文字（最多 2000 字），清空就刪掉。存在 `daily_notes` | 回時間軸 |
 
-- **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；不是整個班時要填開始、結束，5 分鐘為單位，開始≠結束。
+- **檢查（擋下）**：要選工作項目（停用的不行，除非是這筆原本的）；機台要屬於所選的產線；選了機台時，工作項目要能用在這台的機台類型（[TaskTimeline.Fits](#s-tasktimeline)）；至少一個人，而且這天要有上班；開始日期、開始時間、結束日期、結束時間都必填（用 `[Required]` 驗證，沒填就擋下），5 分鐘為單位，開始≠結束。
 - **提醒（照樣存）**：`Report` 存檔後檢查每個被派的人：時間超出他的班、和他同時段的其他工作重疊，放進 `TempData["Warning"]`（黃色訊息）。
 - `BuildBoard(db, day)`（static，工作分配首頁也用）：1. 找這天上班的人（有班別、出勤狀態算上班；整天請假、休息的不列）。2. 依班別時段分組（不分班組，同一張表裡並排，照班組、工號排），照到班時間排序；每組從到班時間開始每小時一列（[TaskTimeline.Hours](#s-tasktimeline)）；組裡有人這天登記了加班（`Attendance.Overtimes`）或有人的工作排在班外，時間範圍用 [TaskTimeline.Window](#s-tasktimeline) 往前、往後延長，延長出來的部分是 `Off`（灰底），加班的人那段是 `Overtimes`（半透明綠色斜紋，蓋在工作色塊上），標題加註「加班從／到 HH:mm」。3. 每個人的工作用 [TaskTimeline](#s-tasktimeline) 算出上下位置、車道（重疊的左右並排）、是否重疊、是否超出班（[Covered](#s-tasktimeline)：班加上這個人的加班時段都算在內）；也標出休息時間和請假的時段。4. 另外回傳派的人這天已經沒上班的工作（例如後來改成請假）。
 - `Label(task)`：色塊上的字「產線・機台・工作項目」，有填的才寫（只選產線就是「產線・工作項目」，都沒選就只有工作項目）。
@@ -630,7 +630,7 @@
 - **日期切換**：‹ 前一天、› 後一天、「回到今天」，右側可以直接選日期。
 - **步驟引導**：還沒完成第一次設定時顯示 [_GettingStarted](#v-gettingstarted)。
 - **這天沒有班表**：顯示提示和「產生班表」按鈕。
-- **右上「＋ 新增工作」**：登入才有，預設整個班。旁邊的「＋ 新增休息」（`#break-add`，這天有表時才有）打開小視窗替某人新增一段休息。
+- **右上「＋ 新增工作」**：登入才有，預設開始是選的人那天的到班時間、長度一小時。旁邊的「＋ 新增休息」（`#break-add`，這天有表時才有）打開小視窗替某人新增一段休息。
 - 分配表下面不再放操作說明和圖例；操作都在色塊和休息塊的滑過提示、「⋯」選單裡。
 - **每日備註**：登入時是文字框＋「儲存備註」（顯示最後修改時間，送到 `Tasks/SaveNote`）；沒登入時有寫才顯示（保留換行）。
 - **上班的人**：當天的工作分配表（[_TaskBoard](#v-taskboard)，每日休息放在 `ViewData["Breaks"]` 傳進去；登入時另載入 [breaks.js](#w-breaksjs)）：同一個班別時段一張表（不分班組並排），每人一直行、每小時一橫列，色塊上寫著那段時間做什麼。登入時可以點、拖曳（`Editable` = 有登入）；沒登入只能看。
@@ -740,7 +740,7 @@
   - **按住色塊中間拖到任意一格**：移動整塊工作。上下拖改時間（長度不變），拖到別人的直行就轉給他（可以跨班別的表）；拖的時候顯示半透明虛線色塊和新的時間，放開就存檔並重新載入。拖到表格外面放開 = 取消。
   - **色塊右上角「⋯」**（滑過才出現）打開選單：修改、複製、刪除。按「複製」後畫面上方出現提示，滑鼠移動時有半透明色塊跟著，點任意一個人的任意一格就複製一份給他、從那裡開始；Esc 或點表格外面取消。刪除一樣跳確認視窗。
   - **點兩下色塊**到修改頁；只點一下不動作（避免拖曳或點選時誤進修改頁）。鍵盤 Tab 到色塊按 Enter 照常進去。
-  - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`、`data-move`、`data-copy`、`data-delete`，`.tv-col` 的 `data-emp`，色塊的 `data-id`、`data-whole`（整個班）；防偽 token 放在隱藏的 `#tv-token` 表單。
+  - 都以 5 分鐘為單位，拖曳寫在 [site.js](#w-js)；需要的資料放在 `.tv` 的 `data-start`（到班時間，分鐘）、`data-total`（總分鐘）、`data-date`、`data-create`、`data-resize`、`data-move`、`data-copy`、`data-delete`，`.tv-col` 的 `data-emp`，色塊的 `data-id`；防偽 token 放在隱藏的 `#tv-token` 表單。
 - 不能點時（沒登入）只能看：沒有連結、把手和「⋯」，`data-editable="0"`，拖曳程式不會啟用。
 - 人多時表格可以左右捲動（每人至少 120px），太長時上下捲動（最高 75% 螢幕）。
 
@@ -749,7 +749,7 @@
 
 新增和修改工作共用。Model 是 `TaskFormModel`；`Id` 是空的表示新增。修改頁在「儲存」旁有「複製成新工作」（到 `/Tasks/Create?copy={id}`）；`CopyFrom` 有值時標題旁顯示「複製來的」，換日期時保留 copy。
 
-1. **哪一天、什麼時候**：日期（新增時換日期會重新載入這頁，列出那天上班的人；修改時反灰）、「整個班」勾選（勾了時間下拉反灰）；勾「整個班」時開始、結束日期和時間都反灰（存成空白）。時間範圍是開始日期＋開始時間、結束日期＋結束時間（日期欄預設是日期欄那天，[_QuarterTime](#v-quartertime)）：改開始日期，結束日期跟著移動同樣天數；派的人班別跨午夜時，選的時間早於到班時間就自動算隔天（每個人那一列帶 `data-shift-start`、`data-shift-end`）；結束時間不晚於開始就算隔天；改了開始時間而結束還沒填或不晚於開始，結束自動帶一小時後。連動由 site.js 的 `datedRange` 處理（和加班表單共用）。
+1. **哪一天、什麼時候**：日期（新增時換日期會重新載入這頁，列出那天上班的人；修改時反灰）。沒有「整個班」選項，開始、結束日期和時間都必填。時間範圍是開始日期＋開始時間、結束日期＋結束時間（日期欄預設是日期欄那天，[_QuarterTime](#v-quartertime)）：改開始日期，結束日期跟著移動同樣天數；派的人班別跨午夜時，選的時間早於到班時間就自動算隔天（每個人那一列帶 `data-shift-start`、`data-shift-end`）；結束時間不晚於開始就算隔天；改了開始時間而結束還沒填或不晚於開始，結束自動帶一小時後。連動由 site.js 的 `datedRange` 處理（和加班表單共用）。
 2. **做什麼**：產線 → 機台（只列出這條產線的，沒選產線時反灰）→ 工作項目（依類別分組；選了機台時只列出這台機台類型能做的）。說明選填。機台和項目的清單以 JSON 放在 `data-list`，由頁面上的 JavaScript 篩選。
 3. **派給誰**：這天上班的人依「班組＋班別」分組勾選，可搜尋姓名或工號；右邊小字是這個人當天的請假和已有幾筆工作。修改時，原本派的人這天已經沒上班的，另外列在「這天沒上班（原本有派）」可以取消。
 
@@ -955,7 +955,7 @@
 | `Attendance` → `attendances` | 個人出勤，每人每天一筆，月班表的每一格 | `EmpNo`＋`WorkDate`（主鍵）；`CrewCode` 當天所屬班組；`ShiftCode` 班別（休息日為空）；`AttendanceCode` 出勤狀態；`IsManual` 手動改過（重算時不覆蓋）；`Note` |
 | `Overtime` → `overtimes` | 加班紀錄，一天可以有多段 | `Id`、`EmpNo`、`WorkDate`（所屬出勤日：月合計、國定假日、每日上限、外鍵都用它）、`StartDate`＋`StartTime`、`EndDate`＋`EndTime`（實際區間，可以跨日；開始日期在 WorkDate 前一天～後一天、結束晚於開始、最長 24 小時；日期都必填）、`BreakMinutes` 區間裡的休息分鐘（加班時數＝區間－休息；舊資料和工作分配自動報的是 0）、`Note` |
 | `Leave` → `leaves` | 請假紀錄 | `Id`、`EmpNo`、`WorkDate`、`LeaveCode` 假別、`StartTime`、`EndTime`、`Note` |
-| `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`（所屬出勤日）、`StartDate`＋`StartTime`、`EndDate`＋`EndTime`（四個都空 = 整個班，否則都要有；限制同加班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
+| `WorkTask` → `tasks` | 工作安排：某天某時段做某工作 | `Id`、`WorkDate`（所屬出勤日）、`StartDate`＋`StartTime`、`EndDate`＋`EndTime`（四個都必填；限制同加班）、`ItemCode` 工作項目、`LineCode` 產線、`EquipmentCode` 機台（必須屬於那條產線）、`Description`、`Assignees` 指派的人 |
 | `TaskAssignee` → `task_assignees` | 工作指派給誰，一個工作可以多人 | `TaskId`、`EmpNo` |
 | `DailyNote` → `daily_notes` | 每日備註 | `WorkDate`、`Content` |
 | `DailyBreak` → `daily_breaks` | 每日休息：某人某天的一段休息時間（同一人不可重疊、最長 4 小時、結束早於開始 = 跨夜；刪出勤會被擋） | `Id`、`EmpNo`、`WorkDate`、`StartTime`、`EndTime` |
@@ -1000,7 +1000,7 @@ EF Core 和資料庫之間的橋樑。
   - 外鍵：例如出勤的班組必須存在於 `crews`
   - 檢查條件：例如 CYCLE 班組一定要有起算日、顏色必須是 `#RRGGBB`、加班開始和結束不能相同、有機台就一定要有產線
   - 索引：加快依日期、依人查詢
-  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊；`overtimes`、`leaves`、`daily_breaks` 也各有一條「同一人時段不可重疊」的 EXCLUDE 條件（`leaves`、`daily_breaks` 是 `tsrange(work_date + start_time, work_date + end_time)`，結束早於或等於開始就加一天；`overtimes` 改用實際的 `tsrange(start_date + start_time, end_date + end_time)`；預設 `[)`，首尾相接不算重疊），和 [TimeRange.Overlaps](#s-overlap) 同一個算法。`overtimes` 另有檢查條件 `ck_ot_time`（結束日期時間晚於開始、最長 24 小時）、`ck_ot_start_date`（開始日期在 work_date 前後一天內）；`tasks` 的 `ck_tasks_time`（時間與日期要一起空白或一起有值）、`ck_tasks_range`（同上的範圍限制）
+  - `btree_gist` 擴充功能：搭配 migration 裡的 EXCLUDE 條件，防止同一人的班組期間重疊；`overtimes`、`leaves`、`daily_breaks` 也各有一條「同一人時段不可重疊」的 EXCLUDE 條件（`leaves`、`daily_breaks` 是 `tsrange(work_date + start_time, work_date + end_time)`，結束早於或等於開始就加一天；`overtimes` 改用實際的 `tsrange(start_date + start_time, end_date + end_time)`；預設 `[)`，首尾相接不算重疊），和 [TimeRange.Overlaps](#s-overlap) 同一個算法。`overtimes` 另有檢查條件 `ck_ot_time`（結束日期時間晚於開始、最長 24 小時）、`ck_ot_start_date`（開始日期在 work_date 前後一天內）；`tasks` 的 `ck_tasks_time`（結束日期時間晚於開始、最長 24 小時）、`ck_tasks_range`（開始日期在 work_date 前後一天內）
   - 修改歷史：`IAudited` 標記介面是白名單，只有實作它的 7 種實體會被 [AuditInterceptor](#s-audit) 記錄；`audit_logs` 本身不能標記
   - 工作的（產線, 機台）用複合外鍵對到機台的（產線, 代碼），確保機台屬於那條產線
 - **刪除規則**：只有三種會連帶刪除：班組 → 分段、工作項目 → 機台類型對應、工作 → 指派。其他一律禁止刪除被引用的資料，例如有出勤紀錄的人員不能直接刪；`daily_breaks` 對出勤也是 Restrict，所以刪出勤前要先明確刪那天的休息（[ScheduleGenerator](#s-generator) 有做）。
@@ -1038,7 +1038,7 @@ EF Core 和資料庫之間的橋樑。
 | `*_SuperAdmin.cs` | `users` 加 `is_super_admin`；最早建立的帳號設成超級管理者（已被 `Wave0Schema` 換成 `role`） |
 | `*_OvertimeBreak.cs` | `overtimes` 加 `break_minutes`（預設 0、不能是負的） |
 | `*_Wave0Schema.cs` | 第 0 波：`users.is_super_admin` 換成 `role`（手寫 SQL 保留原本的超級管理者）；新增 `audit_logs`、`daily_breaks`；七張主檔加 `name_en`；`overtimes`、`leaves`、`daily_breaks` 加「同一人時段不可重疊」的 EXCLUDE 條件（用到 btree_gist，InitialCreate 已啟用） |
-| `*_TaskOtDates.cs` | `overtimes`、`tasks` 加 `start_date`、`end_date`（加班必填、工作整個班時空白）：先加成可以空白的欄位，用 SQL 依「現在畫在哪」回填（見下），加班的再改成必填；換掉 `ck_ot_time`、`ck_tasks_time`，加上 `ck_ot_start_date`、`ck_tasks_range`；加班的「同一人不可重疊」排除條件改用 `tsrange(start_date + start_time, end_date + end_time)`。回填＝把 `TaskTimeline.Span` 的算法寫成 SQL：區間（結束早於等於開始算隔天）平移 −1440／0／+1440 分鐘，選離班別到班～離班最近的（重疊＝距離 0，一樣近選開始離到班較近的）；加班的班別＝那天出勤（emp_no, work_date）的班別，工作的班別＝派的人（工號排序）第一個那天有班別的人；沒有班別平移 0；`start_date = work_date + 平移天數`，`end_date = start_date`（結束早於等於開始再加一天）。**跑之前先確認：回填後同一人的加班不能重疊，否則加上排除條件時 migration 會失敗** |
+| `*_TaskOtDates.cs` | `overtimes`、`tasks` 加 `start_date`、`end_date`，加班、工作都必填：先加成可以空白的欄位，用 SQL 依「現在畫在哪」回填（見下）再改成必填；換掉 `ck_ot_time`、`ck_tasks_time`，加上 `ck_ot_start_date`、`ck_tasks_range`；工作的 `start_time`、`end_time` 也改成必填；加班的「同一人不可重疊」排除條件改用 `tsrange(start_date + start_time, end_date + end_time)`。回填＝把 `TaskTimeline.Span` 的算法寫成 SQL：區間（結束早於等於開始算隔天）平移 −1440／0／+1440 分鐘，選離班別到班～離班最近的（重疊＝距離 0，一樣近選開始離到班較近的）；加班的班別＝那天出勤（emp_no, work_date）的班別，工作的班別＝派的人（工號排序）第一個那天有班別的人；沒有班別平移 0；`start_date = work_date + 平移天數`，`end_date = start_date`（結束早於等於開始再加一天）。**取消「整個班」的工作**：原本開始、結束時間空白的工作（整個班），回填時改成「派的人（工號排序）第一個那天有班別的人」的到班～離班，`start_date = work_date`，離班不晚於到班（夜班）時 `end_date = work_date + 1`。補完還有工作的時間是空白（那天沒派人、或派的人那天都沒有班別）時，migration 用 `RAISE EXCEPTION` 失敗並整個退回（列出筆數和工作編號，不刪資料），要先替那些工作填時間或刪掉再升級。`Down` 只把 `start_time`、`end_time` 改回可以空白，已補上的時間不還原。**跑之前先確認：回填後同一人的加班不能重疊，否則加上排除條件時 migration 會失敗；也先查有沒有找不到班別的整個班工作** |
 | `AppDbContextModelSnapshot.cs` | 目前資料表結構的快照，下次產生 migration 時用來比對差異 |
 
 拉到有新 migration 的版本後，要再跑一次 `dotnet ef database update`（見 README「拉到新版程式之後」）。
@@ -1069,7 +1069,7 @@ EF Core 和資料庫之間的橋樑。
 | `LeaveRow` | 同上 | 請假清單 | 一筆請假、姓名、假別、班別名稱、時數、是否整天 |
 | `LeaveTotalRow` | 同上 | 本月請假時數 | 工號、姓名、每種假別的時數；`Total` 合計 |
 | `LeavePageModel` | 同上 | 請假頁 | 月份、人員篩選、表單內容、使用中假別、清單、時數、篩選用人員清單 |
-| `TaskInput` | [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs) | 新增、修改工作 | 日期（所屬出勤日）、整個班、開始日期、開始、結束日期、結束、產線、機台、工作項目、說明、人員（多選）、`Overtime`（超出班的部分幫他報加班） |
+| `TaskInput` | [TasksController.cs](../src/Schedule.Web/Controllers/TasksController.cs) | 新增、修改工作 | 日期（所屬出勤日）、開始日期、開始、結束日期、結束、產線、機台、工作項目、說明、人員（多選）、`Overtime`（超出班的部分幫他報加班） |
 | `TaskBar` | 同上 | 分配表 | 一塊工作：id、上緣與高度（%）、車道、是否重疊、是否超出班、顏色、時間文字、字、說明、滑過說明 |
 | `TimeMark` | 同上 | 分配表 | 休息、請假、加班、不在班內的底色區塊：上緣與高度（%）、顏色、說明 |
 | `TaskPersonColumn` | 同上 | 分配表 | 一個人一直行：工號、姓名、班組、工作色塊、車道數、請假區塊、加班區塊 |
@@ -1222,7 +1222,11 @@ EF Core 和資料庫之間的橋樑。
 | `HourCount(shift 或 window)` | 要畫幾列：範圍的小時數，不滿一小時也算一列 |
 | `Hours(shift 或 window)` | 每一列的開始時間，每小時一列（夜班會跨過 00:00） |
 | `At(minutes)` | 時間軸上的分鐘換回時鐘時間 |
-| `Span(shift, start, end)` | 沒有日期的一段（請假、休息）在時間軸上的位置：選離班最近的那一天（日班到班前的在前面、夜班凌晨的在後面）；開始、結束空白 = 整個班 |\n| `Span(workDate, startDate, start, endDate, end)`、`Span(overtime)`、`Span(shift, task)` | **有日期的一段（加班、有時間的工作）**：軸的 0 點是所屬日 0 點，分鐘 = （日期 − 所屬日）× 1440 ＋ 當天的分鐘，不用再猜是哪一天（夜班隔天 02:00 是 1560、日班到班前 05:30 是 330）；整個班的工作（`Span(shift, task)`）＝班的到班～離班 |\n| `Minute(workDate, date, time)`、`FromMinute(workDate, minutes)` | 日期＋時間 ↔ 時間軸分鐘；換回去時日期 = 所屬日 + floor(分鐘 / 1440)（負的是前一天） |\n| `TimeText(task, L)` | 畫面上的時間文字：整個班；同一天是 `HH:mm–HH:mm`，跨日是 `12/15 22:00–12/16 02:00`（`TimeRange.Text` 的日期版） |
+| `Span(shift, start, end)` | 沒有日期的一段（請假、休息）在時間軸上的位置：選離班最近的那一天（日班到班前的在前面、夜班凌晨的在後面） |
+| `ShiftSpan(shift)` | 班別自己的到班～離班（夜班離班超過 1440），畫班、休息、休假的底色用 |
+| `Span(workDate, startDate, start, endDate, end)`、`Span(overtime)`、`Span(task)` | **有日期的一段（加班、有時間的工作）**：軸的 0 點是所屬日 0 點，分鐘 = （日期 − 所屬日）× 1440 ＋ 當天的分鐘，不用再猜是哪一天（夜班隔天 02:00 是 1560、日班到班前 05:30 是 330）；工作一定有開始、結束日期時間，沒有「整個班」 |
+| `Minute(workDate, date, time)`、`FromMinute(workDate, minutes)` | 日期＋時間 ↔ 時間軸分鐘；換回去時日期 = 所屬日 + floor(分鐘 / 1440)（負的是前一天） |
+| `TimeText(task, L)` | 畫面上的時間文字：同一天是 `HH:mm–HH:mm`，跨日是 `12/15 22:00–12/16 02:00`（`TimeRange.Text` 的日期版） |
 | `Percent(shift 或 window, span)` | 換成畫面上的上緣、高度百分比（以所有列的總分鐘為 100%），超出的部分切掉 |
 | `Covered(span, allowed)` | 這段是否完全落在這些時段（班、加班）裡，相連的時段算一段 |
 | `Uncovered(span, allowed, step)` | 這段沒被班、加班蓋到的部分（要另外報加班的時段），每段往外取整到 step 分鐘（預設 15） |
@@ -1230,7 +1234,6 @@ EF Core 和資料庫之間的橋樑。
 | `Overlapping(items)` | 和其他工作時間重疊的那些（相接不算） |
 | `Within(shift, start, end)` | 工作時間是否在到班～離班之內 |
 | `Fits(itemTypes, equipType)` | 工作項目能不能用在這個機台類型：項目沒限定、機台沒填類型、或類型相符（不分大小寫） |
-| `TimeText(start, end)` | 顯示用文字：`08:30–10:30` 或「整個班」 |
 
 資料類別：`TimeSpanOnShift`（Start、End 分鐘；`Overlaps` 判斷重疊）。
 
@@ -1422,7 +1425,8 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `LeaveCalculatorTests.DayHours_SubtractsLeave` | 當天工時扣掉請假 |
 | `TaskTimelineTests.Hours_StartAtAttendStart_PartialHourCounts` | 格子從到班時間開始，不滿一小時也算一格 |
 | `TaskTimelineTests.Hours_NightShiftWrapsMidnight` | 夜班的格子跨過 00:00 |
-| `TaskTimelineTests.Span_BlankTimes_IsWholeShift` | 沒填時間 = 整個班 |
+| `TaskTimelineTests.ShiftSpan_IsAttendToLeave` | 班別自己的到班～離班 |
+| `DatedRangeTests.工作沒填開始結束時間_驗證不通過` | 工作的開始、結束日期和時間沒填，`TaskInput` 驗證不通過 |
 | `TaskTimelineTests.Span_NightShiftAfterMidnight_IsNextDay` | 夜班凌晨的工作排在時間軸後段 |
 | `TaskTimelineTests.Percent_IsShareOfAllHourColumns` | 色塊的上緣與高度百分比 |
 | `TaskTimelineTests.Lanes_OverlappingGoBelow_FreeLaneReused` | 重疊的並排到下一條車道，空出來的車道再利用 |
