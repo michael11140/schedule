@@ -404,7 +404,7 @@
 |---|---|---|---|
 | `Index(int? year, int? month)` | `/Stats?year=2026&month=12` | 這個月有班表的每個人一列（含 0 小時），照工號排。沒給年月用這個月 | [Stats/Index.cshtml](#v-stats-index) |
 | `Csv(int? year, int? month)` | `/Stats/Csv?year=2026&month=12` | 同樣的資料匯出成 CSV，UTF-8 加 BOM（Excel 直接開不會亂碼），檔名 `加班統計_2026-12.csv` | 檔案 |
-| `ToCsv(rows)`（static） | — | CSV 內容：表頭「工號,姓名,固定加班,登記加班,國定假日,合計,上限,超過上限」，時數最多兩位小數（不受語系影響），有逗號、引號的欄位加引號，換行用 CRLF | 字串 |
+| `ToCsv(rows)`（static） | — | CSV 內容：表頭「工號,姓名,固定加班,登記加班,合計,上限,超過上限」，時數最多兩位小數（不受語系影響），有逗號、引號的欄位加引號，換行用 CRLF | 字串 |
 
 資料類別：`StatsRow`（工號、姓名、`MonthOvertime`）、`StatsPageModel`（月份第一天、各列）。
 
@@ -674,7 +674,7 @@
 
 - ‹ › 切換月份；右邊「匯出 CSV」（這個月沒資料時按不了）。
 - 說明合計怎麼算；有人超過時寫「超過上限 N 人、超過異常 M 人、超過最終 K 人」（每人只算在目前那一級，0 的省略）。
-- **表格**：人員（姓名＋工號）、固定加班、登記加班、國定假日、合計、狀態、上限（寫成「46 / 60 / 80」）。超過異常的列淡紅底，超過最終的列淡紅底加粗左邊框（`ot-row-lv2`、`ot-row-lv3`）；超過上限不上整列底色；合計和狀態文字依等級上色，合計另寫「超過 X」。
+- **表格**：人員（姓名＋工號）、固定加班、登記加班、合計、狀態、上限（寫成「46 / 60 / 80」）。超過異常的列淡紅底，超過最終的列淡紅底加粗左邊框（`ot-row-lv2`、`ot-row-lv3`）；超過上限不上整列底色；合計和狀態文字依等級上色，合計另寫「超過 X」。
 
 <a id="v-overtime-create"></a>
 ### [Views/Overtime/Create.cshtml](../src/Schedule.Web/Views/Overtime/Create.cshtml)
@@ -994,7 +994,7 @@
 EF Core 和資料庫之間的橋樑。
 
 - **DbSet**：每張表一個，例如 `db.Employees`、`db.Attendances`，Controller 和 Service 透過它們查詢、寫入。
-- `HolidayDatesAsync(from, to)`：這段期間的國定假日日期，排班、加班合計、月班表共用。
+- `HolidayDatesAsync(from, to)`：這段期間的國定假日日期，排班、月班表共用。
 - **OnModelCreating**：設定每張表的
   - 主鍵：例如 `attendances` 是（工號＋日期）
   - 外鍵：例如出勤的班組必須存在於 `crews`
@@ -1169,12 +1169,12 @@ EF Core 和資料庫之間的橋樑。
 | `FixedHours(shift)` | 班別每天的固定加班時數 |
 | `ShiftWorkHours(shift)` | 班別一天的上班時數：到班～離班扣掉休息 1、休息 2 |
 | `DayHours(attendance, shifts, dayOvertimes, dayLeaves)` | 當天工時與上限：上班日＝班別上班時數－當天請假時數＋當天加班；休息日、整天請假只算加班。上限用班別的 `DailyHourCap`，沒有班別（休息日）用 12 |
-| `MonthTotals(attendances, overtimes, shifts, holidays)` | 一個月每人的加班：非國定假日＝每個上班日加班別固定加班＋登記的加班；國定假日＝當天工作時數（上班且有班別的 `ShiftWorkHours`＋當天登記的加班）超過 8 小時的部分（`HolidayCounted`），不論原本有沒有排班，那天不再另外加固定加班和登記；上限（`Cap`、`AbnormalCap`、`FinalCap`）用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`、`AbnormalOtCap`、`FinalOtCap`，沒有就用 46／60／80 |
-| `HolidayCounted(dayHours)`、`HolidayFree(dayHoursBefore)`、`HolidayDayHours(attendance, shifts, dayOvertimes)` | 國定假日計入月合計的時數＝max(0, 當天工作時數 − 8)；`HolidayFree` 是這天還剩幾小時不計入（新增、修改加班表單的 `holidayFree`、工作分配的月額度用）；`HolidayDayHours` 是當天工作時數（和 `MonthTotals` 同一個算法） |
+| `MonthTotals(attendances, overtimes, shifts)` | 一個月每人的加班：每個上班日（有班別）加班別固定加班，加上登記的加班；國定假日和平常日算法相同；上限（`Cap`、`AbnormalCap`、`FinalCap`）用當月最後一個有班別的日子所屬班別的 `MonthlyOtCap`、`AbnormalOtCap`、`FinalOtCap`，沒有就用 46／60／80 |
+
 | `Level(total, cap, abnormal, final)` | 月加班等級（`OtLevel`）：0 上限內、1 超過上限、2 超過異常、3 超過最終；超過（嚴格大於）才算，等於不算。`MonthOvertime.Level` 用它，`IsOver` 仍是「超過上限」。畫面文字與 CSS class 在 `OtLevelUi`（`.ot-lv1`～`.ot-lv3`，site.css） |
 | `Format(hours)` | 顯示用，最多兩位小數：2 → 「2」、1.5 → 「1.5」、0.25 → 「0.25」（時間都是 5 分鐘的倍數，兩位小數不會讓加總對不上） |
 
-資料類別：`MonthOvertime`（工號、固定、登記、上限、國定假日 `Holiday`；`Total` 合計、`IsOver` 是否超過）。
+資料類別：`MonthOvertime`（工號、固定、登記、上限；`Total` 合計、`IsOver` 是否超過）。
 
 <a id="s-leave"></a>
 ### [Services/LeaveCalculator.cs](../src/Schedule.Web/Services/LeaveCalculator.cs)
@@ -1413,7 +1413,7 @@ xUnit 測試，執行 `dotnet test`。下表的是純計算的測試，不需要
 | `OvertimeCalculatorTests.Overlaps_TouchingIsNotOverlap` | 重疊判斷，相接不算、跨夜也算得對 |
 | `OvertimeCalculatorTests.DayHours_ShiftMinusBreaksPlusOvertime` | 當天工時＝班別扣休息＋加班；休息日只算加班、用預設上限 |
 | `OvertimeCalculatorTests.MonthTotals_AddsFixedOnWorkDaysAndUsesLastShiftCap` | 每月合計含固定加班，上限用月底的班別（虛構班別 DAY/NIGHT） |
-| `OvertimeCalculatorTests.MonthTotals_國定假日*`、`HolidayCounted_邊界` | 國定假日只算當天工作時數超過 8 小時的部分：上班 9.5 小時算 1.5（固定加班不重複）、再登記 2 小時算 3.5（登記欄不含）、原本休息登記 6 小時算 0、10 小時算 2；非國定假日照舊 |
+| `OvertimeCalculatorTests.MonthTotals_國定假日*` | 國定假日和平常日算法相同：固定加班、登記各自累計，原本休息的國定假日來加班登記全算 |
 | `StatsCsvTests.ToCsv_HeaderRowsTwoDecimalsAndOverFlag` | 統計 CSV：表頭、兩位小數、超過上限寫「是」、姓名有逗號和引號時加引號（虛構人員小明、小華） |
 | `LeaveCalculatorTests.Hours_SubtractsBreaks` | 上半天、下半天、整個班、跨過休息的請假時數 |
 | `LeaveCalculatorTests.Hours_NightShiftAcrossMidnight` | 跨夜班別的請假時數（扣掉午夜的休息） |

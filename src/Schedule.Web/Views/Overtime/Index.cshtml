@@ -91,7 +91,7 @@
                 @foreach (var t in Model.Totals)
                 {
                     var lv = t.Total.Level;
-                    <div class="ot-total" title="@L["固定 {0} ＋ 登記 {1}", OvertimeCalculator.Format(t.Total.Fixed), OvertimeCalculator.Format(t.Total.Registered)]@(t.Total.Holiday > 0 ? L[" ＋ 國定假日 {0}", OvertimeCalculator.Format(t.Total.Holiday)].Value : "") @L["小時"]">
+                    <div class="ot-total" title="@L["固定 {0} ＋ 登記 {1}", OvertimeCalculator.Format(t.Total.Fixed), OvertimeCalculator.Format(t.Total.Registered)] @L["小時"]">
                         <span class="text-truncate">@t.Name</span>
                         <div>
                             <partial name="_OtBar" model="t.Total" />

@@ -115,7 +115,6 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             .Where(a => a.WorkDate == day && a.Employee!.IsActive)
             .Include(a => a.Overtimes).Include(a => a.Leaves)
             .ToDictionaryAsync(a => a.EmpNo);
-        var isHoliday = (await db.HolidayDatesAsync(day, day)).Contains(day);
         var totals = await MonthTotals(first, shifts);
         // 休息日沒有班別：預設休息用他前後最近的班別（和新增頁預填一致）
         var near = (await db.Attendances
@@ -139,7 +138,6 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                     empNo = e.EmpNo, name = e.Name, hasSchedule = false,
                     label = L["這天沒有班表"].Value, color = "", working = false,
                     total, cap, abnormalCap, finalCap, dayHours = 0m, dayCap = OvertimeCalculator.DefaultDailyCap, start = (string?)null, end = (string?)null,
-                    holidayFree = isHoliday ? OvertimeCalculator.HolidayFreeHours : 0m,
                     breaks = BreaksOf(e.EmpNo)
                 };
 
@@ -157,8 +155,6 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                     ? st0.AttendStart.ToString("HH:mm") : null,
                 end = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } sc && shifts.TryGetValue(sc, out var st)
                     ? st.AttendEnd.ToString("HH:mm") : null,
-                // 國定假日：這天前 8 小時工作時數不計入月合計，這天還剩多少不計入（JS 用 max(0, 這次時數 - holidayFree) 算計入多少）
-                holidayFree = isHoliday ? OvertimeCalculator.HolidayFree(OvertimeCalculator.HolidayDayHours(a, shifts, a.Overtimes)) : 0m,
                 breaks = BreaksOf(e.EmpNo)
             };
         }).ToList();
@@ -413,21 +409,12 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         if (messages.Count > 0) TempData["Warning"] = string.Join("\n", messages);
     }
 
-    /// <summary>編輯表單用：這個人當月的累計（含這筆）、三個上限、這筆原本的時數、國定假日這天還剩多少不計入（holidayFree，不含這筆）；JS 扣掉原本計入的再加新計入的算「登記後」。</summary>
+    /// <summary>編輯表單用：這個人當月的累計（含這筆）、三個上限、這筆原本的時數；JS 扣掉原本的再加新的算「登記後」。</summary>
     private async Task<object> EditInfo(Overtime ot)
     {
         var first = new DateOnly(ot.WorkDate.Year, ot.WorkDate.Month, 1);
         var (shifts, _) = await LoadLooks();
         var t = (await MonthTotals(first, shifts)).GetValueOrDefault(ot.EmpNo);
-        // 國定假日：這天前 8 小時工作時數不計入月合計；算「這天其他工作時數」之後還剩多少不計入（不含這筆）
-        var holidayFree = 0m;
-        if ((await db.HolidayDatesAsync(ot.WorkDate, ot.WorkDate)).Contains(ot.WorkDate))
-        {
-            var others = await db.Overtimes.Where(o => o.EmpNo == ot.EmpNo && o.WorkDate == ot.WorkDate && o.Id != ot.Id).ToListAsync();
-            holidayFree = ot.Attendance is { } att
-                ? OvertimeCalculator.HolidayFree(OvertimeCalculator.HolidayDayHours(att, shifts, others))
-                : OvertimeCalculator.HolidayFreeHours;
-        }
         return new
         {
             total = t?.Total ?? 0,
@@ -435,7 +422,6 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
             abnormalCap = t?.AbnormalCap ?? OvertimeCalculator.DefaultAbnormalCap,
             finalCap = t?.FinalCap ?? OvertimeCalculator.DefaultFinalCap,
             orig = OvertimeCalculator.Hours(ot),
-            holidayFree,
             name = ot.Attendance?.Employee?.Name ?? ot.EmpNo,
             // 他那天班別的到班、離班：表單用來判斷選的時間是不是隔天（跨夜班）
             shiftStart = ot.Attendance?.ShiftCode is { } sc && shifts.TryGetValue(sc, out var sh) ? sh.AttendStart.ToString("HH:mm") : null,
@@ -451,7 +437,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
         var last = first.AddMonths(1).AddDays(-1);
         var attendances = await db.Attendances.Where(a => a.WorkDate >= first && a.WorkDate <= last).ToListAsync();
         var overtimes = await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync();
-        return OvertimeCalculator.MonthTotals(attendances, overtimes, shifts, await db.HolidayDatesAsync(first, last));
+        return OvertimeCalculator.MonthTotals(attendances, overtimes, shifts);
     }
 
     private async Task<OvertimePageModel> BuildPage(DateOnly first, string? emp, OvertimeInput input)
@@ -478,7 +464,7 @@ public class OvertimeController(AppDbContext db, ScheduleGenerator generator, Ti
                 OvertimeCalculator.Hours(o)))
             .ToList();
 
-        var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts, await db.HolidayDatesAsync(first, last)).Values
+        var totals = OvertimeCalculator.MonthTotals(attendances, all, shifts).Values
             .Where(t => t.Total > 0 && (string.IsNullOrEmpty(emp) || t.EmpNo == emp))
             .OrderByDescending(t => t.Total)
             .Select(t => new OvertimeTotalRow(t.EmpNo, names.GetValueOrDefault(t.EmpNo, t.EmpNo), t))

@@ -11,7 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CrewSegment> CrewSegments => Set<CrewSegment>();
     public DbSet<Holiday> Holidays => Set<Holiday>();
 
-    /// <summary>這段期間的國定假日日期（排班、加班合計、月班表共用）。</summary>
+    /// <summary>這段期間的國定假日日期（排班、月班表共用）。</summary>
     public async Task<HashSet<DateOnly>> HolidayDatesAsync(DateOnly from, DateOnly to) =>
         (await Holidays.Where(h => h.HolidayDate >= from && h.HolidayDate <= to).Select(h => h.HolidayDate).ToListAsync()).ToHashSet();
     public DbSet<Employee> Employees => Set<Employee>();

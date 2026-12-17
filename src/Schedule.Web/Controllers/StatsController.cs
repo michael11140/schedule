@@ -18,7 +18,7 @@ public class StatsPageModel
 }
 
 /// <summary>
-/// 統計：每月加班表（每人一列：固定、登記、國定假日、合計、上限），可匯出 CSV。
+/// 統計：每月加班表（每人一列：固定、登記、合計、上限），可匯出 CSV。
 /// 只看不改，不用登入。數字和加班頁的「本月累計」用同一個 OvertimeCalculator.MonthTotals。
 /// </summary>
 public class StatsController(AppDbContext db, TimeProvider clock, IStringLocalizer<SharedResource> L) : Controller
@@ -50,7 +50,7 @@ public class StatsController(AppDbContext db, TimeProvider clock, IStringLocaliz
         var attendances = await db.Attendances.Where(a => a.WorkDate >= first && a.WorkDate <= last).ToListAsync();
         var overtimes = await db.Overtimes.Where(o => o.WorkDate >= first && o.WorkDate <= last).ToListAsync();
         var shifts = await db.ShiftTypes.ToDictionaryAsync(s => s.Code);
-        var totals = OvertimeCalculator.MonthTotals(attendances, overtimes, shifts, await db.HolidayDatesAsync(first, last));
+        var totals = OvertimeCalculator.MonthTotals(attendances, overtimes, shifts);
         var names = await db.Employees.Where(e => totals.Keys.Contains(e.EmpNo)).ToDictionaryAsync(e => e.EmpNo, e => e.Name);
         return totals.Values
             .OrderBy(t => t.EmpNo)
@@ -63,11 +63,11 @@ public class StatsController(AppDbContext db, TimeProvider clock, IStringLocaliz
     {
         static string H(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
         static string Q(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
-        string[] header = [L["工號"].Value, L["姓名"].Value, L["固定加班"].Value, L["登記加班"].Value, L["國定假日"].Value,
+        string[] header = [L["工號"].Value, L["姓名"].Value, L["固定加班"].Value, L["登記加班"].Value,
             L["合計"].Value, L["上限"].Value, L["異常上限"].Value, L["最終上限"].Value, L["狀態"].Value];
         var sb = new StringBuilder(string.Join(",", header.Select(Q)) + "\r\n");
         foreach (var r in rows)
-            sb.Append(string.Join(",", Q(r.EmpNo), Q(r.Name), H(r.Ot.Fixed), H(r.Ot.Registered), H(r.Ot.Holiday),
+            sb.Append(string.Join(",", Q(r.EmpNo), Q(r.Name), H(r.Ot.Fixed), H(r.Ot.Registered),
                 H(r.Ot.Total), H(r.Ot.Cap), H(r.Ot.AbnormalCap), H(r.Ot.FinalCap), Q(L.Text(r.Ot.Level)))).Append("\r\n");
         return sb.ToString();
     }

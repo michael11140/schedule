@@ -124,92 +124,44 @@ public class OvertimeCalculatorTests
             FixedOtStart = T(17, 30), FixedOtEnd = T(18, 30), MonthlyOtCap = 46
         }
     };
-    private static readonly IReadOnlySet<DateOnly> Holiday1 = new HashSet<DateOnly> { D(1) };
 
+    // 國定假日和平常日算法相同：MonthTotals 不認得國定假日，同一份資料不論那天是不是國定假日結果都一樣
     [Fact]
-    public void MonthTotals_國定假日上班_只算超過8小時且固定加班不重複()
-    {
-        var attendances = new[]
-        {
-            new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "HD", AttendanceCode = "WORK" }, // 國定假日上班
-            new Attendance { EmpNo = "E1", WorkDate = D(2), ShiftCode = "HD", AttendanceCode = "WORK" },
-            new Attendance { EmpNo = "E2", WorkDate = D(1), ShiftCode = null, AttendanceCode = "HOLIDAY" } // 國定假日放假
-        };
-
-        var totals = OvertimeCalculator.MonthTotals(attendances, [], HolidayShifts(), Holiday1);
-
-        Assert.Equal(1.5m, totals["E1"].Holiday);
-        Assert.Equal(1m, totals["E1"].Fixed);        // 只有 1/2 號平日的固定加班，國定假日那天不再加
-        Assert.Equal(2.5m, totals["E1"].Total);
-        Assert.Equal(0m, totals["E2"].Total);
-    }
-
-    [Fact]
-    public void MonthTotals_國定假日上班又登記加班_登記欄不含這筆()
+    public void MonthTotals_國定假日上班_和平常日一樣算固定加班和登記()
     {
         var attendances = new[] { new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "HD", AttendanceCode = "WORK" } };
-        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 1, T(18, 30), T(20, 30))], HolidayShifts(), Holiday1)["E1"];
-
-        Assert.Equal(3.5m, t.Holiday);
-        Assert.Equal(0m, t.Registered);
-        Assert.Equal(0m, t.Fixed);
-        Assert.Equal(3.5m, t.Total);
-    }
-
-    [Theory]
-    [InlineData(6, 0)]
-    [InlineData(8, 0)]
-    [InlineData(10, 2)]
-    public void MonthTotals_國定假日原本休息來加班_超過8小時才算(int hours, double expected)
-    {
-        var attendances = new[] { new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = null, AttendanceCode = Codes.Attendance.Overtime } };
-        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 1, T(8), T(8 + hours))], HolidayShifts(), Holiday1)["E1"];
-
-        Assert.Equal((decimal)expected, t.Holiday);
-        Assert.Equal(0m, t.Registered);
-        Assert.Equal((decimal)expected, t.Total);
-    }
-
-    [Fact]
-    public void MonthTotals_國定假日有加班但沒出勤資料_也套規則()
-    {
-        var t = OvertimeCalculator.MonthTotals([], [Ot("E9", 1, T(8), T(18))], HolidayShifts(), Holiday1)["E9"];
-        Assert.Equal(2m, t.Holiday);
-        Assert.Equal(0m, t.Registered);
-    }
-
-    [Fact]
-    public void MonthTotals_非國定假日照舊_固定加班和登記都算()
-    {
-        var attendances = new[]
-        {
-            new Attendance { EmpNo = "E1", WorkDate = D(2), ShiftCode = "HD", AttendanceCode = "WORK" }
-        };
-        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 2, T(18, 30), T(20, 30))], HolidayShifts(), Holiday1)["E1"];
+        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 1, T(18, 30), T(20, 30))], HolidayShifts())["E1"];
 
         Assert.Equal(1m, t.Fixed);
         Assert.Equal(2m, t.Registered);
-        Assert.Equal(0m, t.Holiday);
+        Assert.Equal(3m, t.Total);
     }
 
-    [Theory]
-    [InlineData(0, 0)]
-    [InlineData(7.5, 0)]
-    [InlineData(8, 0)]      // 剛好 8 小時
-    [InlineData(8.25, 0.25)]
-    [InlineData(9.5, 1.5)]
-    public void HolidayCounted_邊界(double dayHours, double expected)
+    [Fact]
+    public void MonthTotals_上班日固定加班1點5小時加登記2小時_固定和登記各自累計()
     {
-        Assert.Equal((decimal)expected, OvertimeCalculator.HolidayCounted((decimal)dayHours));
+        var shifts = new Dictionary<string, ShiftType>
+        {
+            ["A8"] = new ShiftType { Code = "A8", AttendStart = T(8), AttendEnd = T(18, 30), Break1Start = T(12), Break1End = T(13),
+                FixedOtStart = T(17), FixedOtEnd = T(18, 30), MonthlyOtCap = 46 }
+        };
+        var attendances = new[] { new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = "A8", AttendanceCode = "WORK" } };
+        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 1, T(18, 30), T(20, 30))], shifts)["E1"];
+
+        Assert.Equal(1.5m, t.Fixed);
+        Assert.Equal(2m, t.Registered);
+        Assert.Equal(3.5m, t.Total);
     }
 
-    [Theory]
-    [InlineData(0, 8)]
-    [InlineData(6, 2)]
-    [InlineData(9.5, 0)]
-    public void HolidayFree_當天還剩的免計入額度(double dayHours, double expected)
+    [Fact]
+    public void MonthTotals_原本休息的國定假日來加班_登記全算()
     {
-        Assert.Equal((decimal)expected, OvertimeCalculator.HolidayFree((decimal)dayHours));
+        var attendances = new[] { new Attendance { EmpNo = "E1", WorkDate = D(1), ShiftCode = null, AttendanceCode = Codes.Attendance.Overtime } };
+        var t = OvertimeCalculator.MonthTotals(attendances, [Ot("E1", 1, T(8), T(18))], HolidayShifts())["E1"];
+
+        Assert.Equal(10m, t.Registered);
+        Assert.Equal(0m, t.Fixed);
+        Assert.Equal(10m, t.Total);
     }
 
     // ---- 月加班等級（46 / 60 / 80）----
@@ -251,7 +203,7 @@ public class OvertimeCalculatorTests
         var t = OvertimeCalculator.MonthTotals(attendances, overtimes, shifts)["E1"];
         Assert.Equal((40m, 50m, 70m), (t.Cap, t.AbnormalCap, t.FinalCap));
         Assert.Equal(OtLevel.Within, t.Level);
-        Assert.Equal(OtLevel.OverAbnormal, new MonthOvertime("E1", 0, 55, 40, 0, 50, 70).Level);
+        Assert.Equal(OtLevel.OverAbnormal, new MonthOvertime("E1", 0, 55, 40, 50, 70).Level);
     }
 
     [Fact]

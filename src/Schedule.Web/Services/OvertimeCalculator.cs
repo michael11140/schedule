@@ -6,11 +6,11 @@ namespace Schedule.Web.Services;
 /// <summary>月加班的等級：0 上限內、1 超過上限、2 超過異常、3 超過最終（等於上限不算超過）。</summary>
 public enum OtLevel { Within = 0, OverCap = 1, OverAbnormal = 2, OverFinal = 3 }
 
-/// <summary>某人某月的加班時數：班別固定加班＋登記的加班＋國定假日計入的部分（當天工作時數超過 8 小時），和三個上限比較。</summary>
-public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap, decimal Holiday = 0,
+/// <summary>某人某月的加班時數：班別固定加班＋登記的加班，和三個上限比較（國定假日和平常日算法相同）。</summary>
+public record MonthOvertime(string EmpNo, decimal Fixed, decimal Registered, decimal Cap,
     decimal AbnormalCap = OvertimeCalculator.DefaultAbnormalCap, decimal FinalCap = OvertimeCalculator.DefaultFinalCap)
 {
-    public decimal Total => Fixed + Registered + Holiday;
+    public decimal Total => Fixed + Registered;
     /// <summary>超過每月加班上限（＝等級 1 以上）。</summary>
     public bool IsOver => Total > Cap;
     public OtLevel Level => OvertimeCalculator.Level(Total, Cap, AbnormalCap, FinalCap);
@@ -131,84 +131,36 @@ public static class OvertimeCalculator
 
     /// <summary>
     /// 一個月內每個人的加班合計。attendances、overtimes 只放同一個月的資料。
-    /// 非國定假日：固定加班＝每個上班日加上該班別的固定加班，登記＝登記的加班。
-    /// 國定假日：當天工作時數（上班且有班別的班別上班時數＋當天登記的加班）超過 8 小時的部分算「國定假日」，
-    /// 不論原本有沒有排班；那天不再另外加固定加班和登記（班別上班時數已含固定加班的時段）。
+    /// 固定加班＝每個上班日（有班別）加上該班別的固定加班，登記＝登記的加班；國定假日和平常日算法相同。
     /// 上限：當月最後一個有班別的日子所屬班別的上限。
     /// </summary>
     public static Dictionary<string, MonthOvertime> MonthTotals(
         IEnumerable<Attendance> attendances,
         IEnumerable<Overtime> overtimes,
-        IReadOnlyDictionary<string, ShiftType> shifts,
-        IReadOnlySet<DateOnly>? holidays = null)
+        IReadOnlyDictionary<string, ShiftType> shifts)
     {
-        bool IsHoliday(DateOnly d) => holidays?.Contains(d) == true;
-
         var registered = new Dictionary<string, decimal>();
-        // 國定假日當天登記的加班：(人, 日期) → 時數
-        var holidayOt = new Dictionary<(string Emp, DateOnly Date), decimal>();
         foreach (var o in overtimes)
-        {
-            var h = Hours(o);
-            if (IsHoliday(o.WorkDate)) holidayOt[(o.EmpNo, o.WorkDate)] = holidayOt.GetValueOrDefault((o.EmpNo, o.WorkDate)) + h;
-            else registered[o.EmpNo] = registered.GetValueOrDefault(o.EmpNo) + h;
-        }
+            registered[o.EmpNo] = registered.GetValueOrDefault(o.EmpNo) + Hours(o);
 
         var result = new Dictionary<string, MonthOvertime>();
         foreach (var g in attendances.GroupBy(a => a.EmpNo))
         {
-            decimal fixedHours = 0, holidayHours = 0;
-            var holidayDays = new HashSet<DateOnly>();
+            decimal fixedHours = 0;
             var cap = DefaultCap; var abnormal = DefaultAbnormalCap; var final = DefaultFinalCap;
             foreach (var a in g.OrderBy(a => a.WorkDate))
             {
-                ShiftType? shift = null;
-                if (a.ShiftCode is not null && shifts.TryGetValue(a.ShiftCode, out var found))
-                {
-                    shift = found;
-                    (cap, abnormal, final) = (shift.MonthlyOtCap, shift.AbnormalOtCap, shift.FinalOtCap);
-                }
-                if (IsHoliday(a.WorkDate))
-                {
-                    var work = a.AttendanceCode == Codes.Attendance.Work && shift is not null ? ShiftWorkHours(shift) : 0;
-                    holidayHours += HolidayCounted(work + holidayOt.GetValueOrDefault((g.Key, a.WorkDate)));
-                    holidayDays.Add(a.WorkDate);
-                }
-                else if (shift is not null && a.AttendanceCode == Codes.Attendance.Work)
-                    fixedHours += FixedHours(shift);
+                if (a.ShiftCode is null || !shifts.TryGetValue(a.ShiftCode, out var shift)) continue;
+                (cap, abnormal, final) = (shift.MonthlyOtCap, shift.AbnormalOtCap, shift.FinalOtCap);
+                if (a.AttendanceCode == Codes.Attendance.Work) fixedHours += FixedHours(shift);
             }
-            // 國定假日有加班登記但那天沒有出勤資料（理論上不會發生）：也套規則
-            foreach (var (key, ot) in holidayOt)
-                if (key.Emp == g.Key && !holidayDays.Contains(key.Date)) holidayHours += HolidayCounted(ot);
-            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap, holidayHours, abnormal, final);
+            result[g.Key] = new MonthOvertime(g.Key, fixedHours, registered.GetValueOrDefault(g.Key), cap, abnormal, final);
         }
         // 有加班紀錄但當月沒有出勤資料的人（理論上不會發生，保險起見）
-        var extra = registered.Keys.Concat(holidayOt.Keys.Select(k => k.Emp)).Distinct().Where(e => !result.ContainsKey(e)).ToList();
-        foreach (var emp in extra)
-            result[emp] = new MonthOvertime(emp, 0, registered.GetValueOrDefault(emp), DefaultCap,
-                holidayOt.Where(k => k.Key.Emp == emp).Sum(k => HolidayCounted(k.Value)));
+        foreach (var emp in registered.Keys.Where(e => !result.ContainsKey(e)).ToList())
+            result[emp] = new MonthOvertime(emp, 0, registered[emp], DefaultCap);
         return result;
     }
-
-    /// <summary>國定假日出勤，當天工作時數的前幾小時不計入月加班合計（勞基法）。</summary>
-    public const decimal HolidayFreeHours = 8;
-
-    /// <summary>國定假日那天計入月合計的時數：當天工作時數超過 8 小時的部分。</summary>
-    public static decimal HolidayCounted(decimal dayHours) => Math.Max(0, dayHours - HolidayFreeHours);
-
-    /// <summary>某人某天的「國定假日工作時數」：上班且有班別的班別上班時數＋當天登記的加班（和 MonthTotals 同一個算法）。</summary>
-    public static decimal HolidayDayHours(Attendance a, IReadOnlyDictionary<string, ShiftType> shifts, IEnumerable<Overtime> dayOvertimes)
-    {
-        var work = a.AttendanceCode == Codes.Attendance.Work && a.ShiftCode is { } c && shifts.TryGetValue(c, out var shift)
-            ? ShiftWorkHours(shift) : 0;
-        return work + dayOvertimes.Sum(Hours);
-    }
-
-    /// <summary>
-    /// 國定假日當天還剩幾小時不計入（8 − 當天已有工作時數，最少 0）；這次新增的加班時數先用掉這個額度，超過的才計入。
-    /// 非國定假日傳 0。
-    /// </summary>
-    public static decimal HolidayFree(decimal dayHoursBefore) => Math.Max(0, HolidayFreeHours - dayHoursBefore);
 
     /// <summary>沒有班別可以參考時（例如休息日）的每日工時上限。</summary>
     public const decimal DefaultDailyCap = 12;

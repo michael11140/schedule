@@ -39,7 +39,6 @@
                 <th>@L["人員"]</th>
                 <th class="text-end">@L["固定加班"]</th>
                 <th class="text-end">@L["登記加班"]</th>
-                <th class="text-end">@L["國定假日"]</th>
                 <th class="text-end">@L["合計"]</th>
                 <th>@L["狀態"]</th>
                 <th class="text-end">@L["上限"]</th>
@@ -48,7 +47,7 @@
         <tbody>
         @if (Model.Rows.Count == 0)
         {
-            <tr><td colspan="7" class="text-center text-muted py-4">@L["這個月還沒有班表。"]</td></tr>
+            <tr><td colspan="6" class="text-center text-muted py-4">@L["這個月還沒有班表。"]</td></tr>
         }
         @foreach (var r in Model.Rows)
         {
@@ -57,7 +56,6 @@
                 <td class="text-nowrap">@r.Name <span class="text-muted small">@r.EmpNo</span></td>
                 <td class="text-end">@F(r.Ot.Fixed)</td>
                 <td class="text-end">@F(r.Ot.Registered)</td>
-                <td class="text-end">@F(r.Ot.Holiday)</td>
                 <td class="text-end fw-semibold @OtLevelUi.Css(lv)">
                     @F(r.Ot.Total)@if (r.Ot.IsOver) { <span class="small"> @L["超過 {0}", F(r.Ot.Total - r.Ot.Cap)]</span> }
                 </td>
